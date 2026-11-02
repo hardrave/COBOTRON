@@ -141,3 +141,52 @@ POINTER) and casts each argument itself. The generated C was inspected with
   groups, ints BY VALUE, `ioctl` request codes with `SIZE 8`.
 - `sgemm_`. It has the same calling convention as `sgemv_` and should behave
   the same way, but it has not been called yet.
+
+# M1: bugs the tests caught, and two checkpoint quirks
+
+Date: 2026-11-02.
+
+These are notes from building M1 (download, conversion, fixtures). The
+property tests found three real bugs in the Python tools, and the checkpoint
+itself had two surprises. Written down so M2 onward does not relearn them.
+
+## Bugs the tests found
+
+- **Duplicate vocab keys swallowed by `json.loads`.** The tokenizer converter
+  checks that no two Regular_Tokens have the same bytes. The GPT-2 byte table
+  is one-to-one, so the only way to hit this is the same key written twice in
+  `model.vocab`. But `json.loads` keeps only the last value of a repeated key,
+  so the check could never fire. Fix: parse `tokenizer.json` with an
+  `object_pairs_hook` that records every overwritten key, and feed those back
+  into the duplicate check.
+- **`False == 0` in the fixture writer.** `write_fixture` refuses to overwrite
+  an existing fixture whose content differs. It compared old and new with
+  Python `==`, where `False == 0` and `True == 1`. So a change from `false` to
+  `0` (a different JSON file) looked identical and would have been written over
+  silently. Fix: compare as JSON (`serialize(a) == serialize(b)`), so a
+  type change counts as a difference. The same blind spot was in the
+  field-diff helper.
+- **NaN in the greedy argmax.** `argmax_lowest` picks the lowest index among
+  the maximum logits. On a NaN logit it crashed with an unexplained
+  `IndexError`, because torch's `max()` returns NaN and nothing compares equal
+  to it. Fix: refuse NaN logits with a clear message. The real logits never
+  contain NaN, but the property test generates them.
+
+## Checkpoint quirks
+
+- **Host name "l".** This machine's host name is a single letter, `l`. The
+  determinism tests wanted to prove the converted files carry no host name,
+  but `l` occurs by chance in almost any tensor name or English text, so a
+  literal search could never pass. Fix: the determinism tests run their second
+  pass inside `unshare --user --map-root-user --uts` with a random fake host
+  name (`cobotron-det-host-<hex>`) and search for that instead. The real host
+  name is only searched when it is at least 6 bytes; otherwise a NOTE line
+  explains it is covered by the fake-host pass.
+- **eos differs between config.json and generation_config.json.** We use the
+  ungated unsloth mirror of Llama 3.2 1B Instruct. Its `config.json` has
+  `eos_token_id` 128009 only, while `generation_config.json` has
+  `[128001, 128008, 128009]`. Upstream meta-llama lists more in config.json.
+  Decision: the generation stop set comes from `generation_config.json`, not
+  `config.json`, here and in the M6 COBOL generation loop. The config check
+  was changed to match: `config.json` must contain 128009, and
+  `generation_config.json` must be exactly `[128001, 128008, 128009]`.
