@@ -1,0 +1,11 @@
+# Large or generated artifacts Kiro must never index or send as context
+models/
+build/
+.venv/
+*.safetensors
+*.npy
+*.npz
+dumps/
+reference/
+*.log
+.hf_token

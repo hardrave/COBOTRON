@@ -1,0 +1,21 @@
+---
+inclusion: always
+---
+
+# Roadmap
+
+One spec per milestone, written when get there. Each row has a gate: a command that has to pass before I start the next one. Details live in the specs, this is just the plan.
+
+| # | Milestone | Gate |
+| --- | --- | --- |
+| M1 | Toolchain, model download, conversion to my own binary formats, acceptance fixture from transformers | `make convert` twice gives identical files; `tests/fixtures/acceptance.json` exists |
+| M2 | COBOL wrappers for OpenBLAS and the few glibc calls (mmap, clock, flush, tty), with tests | `build/test-blas`, `build/test-platform` pass |
+| M3 | Weight loader in COBOL that validates the file and hands out tensor pointers; numpy reference ("oracle") that reads the same file; first real matrix product compared to numpy | spot-check bit-exact; `layer.0.wq` projection within tolerance |
+| M4 | Tokenizer in COBOL (UTF-8, pretokenizer, byte-level BPE, detokenizer) plus the chat template | id-for-id parity with Hugging Face `tokenizers` on fixtures and a random sweep; the acceptance prompt gives the 42 ids in the fixture |
+| M5 | One transformer layer in COBOL (RMSNorm, RoPE, attention with KV cache, SwiGLU), then all 16 and the logits | every stage of layer 0 matches the oracle; argmax of the final logits is the fixture's first token |
+| M6 | Generation loop, sampler, command line | greedy run prints the fixture answer with the exact ids; seeded sampling is deterministic |
+| M7 | Performance. Measure first; expect the stock compiler to be very slow on float math and decide what to do about it | a benchmark script and numbers in `docs/benchmarks.md` |
+| M8 | Streaming output, green-screen TUI, launcher script | tokens arrive incrementally; TUI restores the terminal |
+| M9 | Installer, lint, full test suite, clean-clone check, docs | `make test` green from a fresh clone |
+
+Open questions I expect to answer along the way: how slow is COBOL float arithmetic really (M7); how to hold a 4.9 GB weight file when COBOL data items have size limits (M3: mmap and pointers, probably); how to do the tokenizer's Unicode-aware regex without a regex engine (M4: class tables baked into the vocabulary file).

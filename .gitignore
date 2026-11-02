@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Model artifacts (never commit weights, caches, or converted blobs)
+models/
+*.safetensors
+*.gguf
+.cache/
+huggingface/
+
+# Build output (build/toolchain is rebuilt by `make toolchain`)
+build/
+*.o
+*.so
+bin/
+
+# Development dumps and logs
+dumps/
+*.npy
+*.npz
+reference/
+*.log
+nohup.out
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# HF token persisted by ./install.sh (opt-in, chmod 600)
+.hf_token
