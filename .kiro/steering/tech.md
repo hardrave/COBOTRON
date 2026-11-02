@@ -7,9 +7,24 @@ inclusion: always
 ## Runtime
 
 - GnuCOBOL 3.x, free-format source (`cobc -free`). Ubuntu 24.04 ships 3.1.2 as `gnucobol3`.
-- OpenBLAS (`libopenblas-dev`) for the weight-matrix products. The intent is to CALL it straight from COBOL. Whether that works, and how arguments have to be passed, is the first thing to find out (a spike before M1); the answer goes into this file and into `spikes/NOTES.md`.
-- The runtime will also need a few OS calls (mapping the weight file read-only, a monotonic clock, flushing stdout, later terminal control). Same intent: call glibc directly from COBOL. Same spike.
+- OpenBLAS (`libopenblas-dev`, 0.3.26, 32-bit integer interface) for the weight-matrix products, CALLed straight from COBOL.
+- glibc called straight from COBOL for the OS calls: open/fstat/mmap/munmap/close for the weight file, `clock_gettime(CLOCK_MONOTONIC)`, `fflush(NULL)`, later terminal control.
 - No C source in this repository. If a task looks like it needs C, stop and say so instead of writing it.
+
+## Calling C from COBOL (settled by the spike, details in `spikes/NOTES.md`)
+
+cobc calls every external function without a C prototype (`extern int f ();`) and casts each argument itself. That causes all of the rules below.
+
+- Compile flags: `cobc -x -free -fstatic-call ... -lopenblas`. Without `-fstatic-call`, libcob looks for a COBOL module named after the function at run time and fails with "module not found".
+- BLAS: use the Fortran interface only (`sgemv_`, `sgemm_`) and pass every argument BY REFERENCE. Do not use CBLAS. A COMP-1 passed BY VALUE is promoted to double, and CBLAS then reads alpha/beta as 0.
+- Do not call C functions that return a float or double (e.g. `sdot_`). cobc reads the integer return register, so the result is wrong. Get dot products from `sgemv_`/`sgemm_` or compute them in COBOL.
+- Fortran BLAS is column-major. A row-major `M x K` matrix is a column-major `K x M` one, so row-major `y = A x` is `sgemv_('T', K, M, 1, A, K, x, 1, 0, y, 1)`. The hidden Fortran string-length argument is not needed.
+- Types: `BINARY-LONG` = C `int`, `BINARY-DOUBLE` = `int64_t`, `BINARY-DOUBLE UNSIGNED` = `uint64_t`/`size_t`, `COMP-1` = `float`, `COMP-2` = `double`, `USAGE POINTER` = `void *`. Never pass `PIC 9 COMP`/`BINARY` fields to C. They are big-endian in GnuCOBOL.
+- Integers BY VALUE are passed as 32-bit unless the CALL says otherwise. Every `size_t`, `off_t`, `ssize_t`, `long` argument must be written `BY VALUE SIZE 8 x` or `BY VALUE UNSIGNED SIZE 8 x`. Without it, an mmap of a file larger than 4 GiB maps too little and crashes on access. POINTER items BY VALUE are already 64-bit.
+- Every CALL to C has `RETURNING <item>` or `RETURNING OMITTED`. Without one, the C return value (garbage for `void` functions) lands in RETURN-CODE, which STOP RUN uses as the exit status. Set `MOVE 0 TO RETURN-CODE` before a successful STOP RUN.
+- C strings: `Z"..."` literals or a NUL-terminated PIC X item. C structs: COBOL groups at the right offsets (x86-64 `struct stat` is 144 bytes, `st_size` int64 at offset 48; `struct timespec` is two int64).
+- Memory from C (mmap): `RETURNING` a POINTER, then `SET ADDRESS OF <linkage item> TO ptr`. Use `SET ptr UP BY n` for offsets. `MAP_FAILED` is all bits set (`SET p TO NULL`, `SET p DOWN BY 1`).
+- stdout: DISPLAY output is buffered on pipes and files. Call `fflush` `USING BY VALUE 0` wherever output must appear now (each streamed token).
 
 ## Offline tooling
 
