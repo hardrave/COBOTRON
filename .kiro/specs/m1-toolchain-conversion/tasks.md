@@ -363,7 +363,7 @@ Conventions for every task:
   - Run the gates of 12.1, 12.2, 12.3 and 13.1, and show their last lines and exit codes.
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 15. Reference fixtures
+- [x] 15. Reference fixtures
   - [x] 15.1 Write `tools/tokenizer_cases.json` and the tokenizer part of `tools/make_fixtures.py`
     - The 24 starting cases of the design in eight categories; no `128256`, `500000` or `128006` in the file
     - `serialize`, `write_fixture` (refuse-on-difference with field paths, else `atomic_output`), case-source validation (all rules of Requirement 17 criteria 1 and 8), pretokens by longest Special_Token match then the full pre-tokenizer, ids, decoded text, byte-exact decode check for cases without Special_Token text; `main` with `--out-dir` and `--only acceptance|tokenizer`
@@ -424,14 +424,14 @@ Conventions for every task:
     - _Requirements: 18.1_
     - Gate: `make -s help && for t in $(make -s help | awk '{print $1}'); do make -n "$t" >/dev/null || echo "HELP: bad $t"; done; echo "HELP: all targets defined"` → last line `HELP: all targets defined`, with no `HELP: bad` line and the listing covering `bootstrap venv venv-check toolchain-check download check-config convert inspect-weights inspect-tokenizer fixtures lint test test-fixtures-determinism`
 
-- [ ] 18. Milestone gate and commit
+- [x] 18. Milestone gate and commit
   - [x] 18.1 Run the M1 milestone gate
     - Check `df -B1 models` shows at least 10 GB free; run `tests/integration/convert-determinism.sh` (two `make convert` runs, identical hashes), `test -f tests/fixtures/acceptance.json && echo "ACCEPTANCE FIXTURE: present"`, then `make test`; show the last lines and exit codes of all three
     - If any stage fails, fix the earliest failing stage first; never edit a fixture or loosen a check
     - _Requirements: 14.2, 14.4, 16.5, 18.2, 18.6_
     - Gate: `tests/integration/convert-determinism.sh && test -f tests/fixtures/acceptance.json && make test` → last line `M1 TESTS: all passed`
 
-  - [-] 18.2 Commit the milestone
+  - [x] 18.2 Commit the milestone
     - `git add` the M1 files by name; confirm `git diff --cached --name-only | grep -E '^(models|build|\.venv)/'` prints nothing; commit with `feat(m1): toolchain, checkpoint download, binary conversion and reference fixtures`; do not push
     - _Requirements: 19.3_
     - Gate: `git log -1 --format=%s` → last line `feat(m1): toolchain, checkpoint download, binary conversion and reference fixtures`

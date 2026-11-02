@@ -605,7 +605,7 @@ def main(argv) -> int   # --out-dir (default tests/fixtures), --only acceptance|
    - `ids[0] == BOS_ID` and BOS occurs once;
    - `text` ends with `<|start_header_id|>assistant<|end_header_id|>\n\n` and not with three newlines;
    - `text` contains the line `Today Date: 26 Jul 2024`.
-6. `model = AutoModelForCausalLM.from_pretrained(checkpoint, torch_dtype=torch.float32, attn_implementation="eager", low_cpu_mem_usage=True).eval()`. If any parameter's dtype is not `float32`, print the parameter's name and refuse.
+6. `model = AutoModelForCausalLM.from_pretrained(checkpoint, torch_dtype=torch.float32, attn_implementation="eager").eval()`. If any parameter's dtype is not `float32`, print the parameter's name and refuse.
 7. Greedy loop under `torch.inference_mode()`:
    - `out = model(input_ids=ids_tensor, use_cache=True)`.
    - Each step: `logits = out.logits[0, -1]`, `m = logits.max()`, `next = int((logits == m).nonzero()[0])`, which picks the lowest id on ties. Append it. Stop if `next in eos_ids`, where `eos_ids` is `generation_config.json`'s `eos_token_id` as a list. The stop set for generation, here and in the COBOL generation loop in M6, comes from `generation_config.json` `eos_token_id`, not from `config.json`, because the mirror's `config.json` lists only 128009. Otherwise run `out = model(input_ids=[[next]], past_key_values=out.past_key_values, use_cache=True)`.
@@ -825,7 +825,7 @@ Each check assumes that all earlier checks passed. Errors read `WeightFormatErro
 | 4 | `dtype` | `dtype_code` is not 1 (float32) |
 | 5 | `tensor_count` | not 146 |
 | 6 | `directory_layout` | `dir_offset` is not `header_size`, `dir_entry_size` is not 128, or `data_offset` is not a multiple of 64 or is below the end of the directory |
-| 7 | `file_size` | the `file_size` field is not the size from `os.fstat` |
+| 7 | `file_size` | the `file_size` field is not the size from `os.fstat`, or the file ends before the directory does |
 | 8 | `header_checksum` | the recomputed Header_Checksum is not the stored one |
 | 9 | `architecture` | any stored constant or code is not the `constants.py` value (f64 compared bit for bit) |
 | 10 | `canonical_order` | an entry's name, ndim, dims (unused dims must be 0) or name padding is not the Canonical_Order entry |
