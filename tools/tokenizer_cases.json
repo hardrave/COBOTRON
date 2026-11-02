@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {"category": "ascii-prose", "text": "The quick brown fox jumps over the lazy dog."},
+    {"category": "ascii-prose", "text": "What is the capital of Poland?"},
+    {"category": "ascii-prose", "text": "Hello, world! This is COBOTRON speaking."},
+    {"category": "polish", "text": "Zażółć gęślą jaźń."},
+    {"category": "polish", "text": "Stolicą Polski jest Warszawa, a Kraków leży nad Wisłą."},
+    {"category": "polish", "text": "ŁÓDŹ, ŚWIĘTOKRZYSKIE i Gdańsk"},
+    {"category": "emoji", "text": "I love COBOL \ud83d\udda5\ufe0f\u2764\ufe0f"},
+    {"category": "emoji", "text": "Family: \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 and flag \ud83c\uddf5\ud83c\uddf1"},
+    {"category": "emoji", "text": "\ud83d\ude00\ud83d\ude03\ud83d\ude04 tears \ud83d\ude02"},
+    {"category": "whitespace", "text": "col1\tcol2\t\tcol3"},
+    {"category": "whitespace", "text": "line one\r\nline two\r\n\r\n"},
+    {"category": "whitespace", "text": "   leading spaces and trailing   "},
+    {"category": "whitespace", "text": "a\n\n\nb  \n c"},
+    {"category": "numbers", "text": "Pi is 3.14159265358979"},
+    {"category": "numbers", "text": "1234567890 and 0987654321"},
+    {"category": "numbers", "text": "x=12345, y=-6789.0001"},
+    {"category": "code", "text": "def main():\n    print(\"hi\")\n    return 0\n"},
+    {"category": "code", "text": "IDENTIFICATION DIVISION.\nPROGRAM-ID. HELLO.\nPROCEDURE DIVISION.\n    DISPLAY 'HELLO'.\n    STOP RUN.\n"},
+    {"category": "code", "text": "for (int i = 0; i < n; ++i) { y[i] += a * x[i]; }"},
+    {"category": "contractions", "text": "It's what they'd've said, isn't it? We're sure you'll see I'm right."},
+    {"category": "contractions", "text": "DON'T SHOUT, YOU'RE LOUD; SHE'LL KNOW, I'VE SEEN, HE'D GO, IT'S MINE"},
+    {"category": "contractions", "text": "HE'S here, it'\u017f odd, we'Re ok"},
+    {"category": "special-tokens", "text": "<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\nHi<|eot_id|>"},
+    {"category": "special-tokens", "text": "Text with <|eot_id|> inside and <|python_tag|> too"}
+  ]
+}

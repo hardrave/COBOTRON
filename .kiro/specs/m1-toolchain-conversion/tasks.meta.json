@@ -1,0 +1,1288 @@
+{
+  "pbtResults": {
+    "6.5 Add the token precedence and redaction property test to `tests/python/test_download_plan.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793648137592
+    },
+    "8.2 Write the atomic output property test `tests/python/check_atomic.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793649499330
+    },
+    "7.4 Add the broken-field property test to `tests/python/test_config_check.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793649565441
+    },
+    "9.9 Add the invalid safetensors header property test to `tests/python/test_weight_content.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793650578909
+    },
+    "9.12 Add the Payload_Checksum property test to `tests/python/test_weight_reader.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793651148407
+    },
+    "10.9 Write the Merge_Table invariant property test in `tests/python/test_tokenizer_merges.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793651834620
+    },
+    "10.10 Add the merge defect property test to `tests/python/test_tokenizer_merges.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793652332225
+    },
+    "13.1 Write the documentation consistency property test `tests/python/test_format_docs.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793653985066
+    },
+    "15.5 Write the greedy tie-break property test in `tests/python/test_acceptance_fixture.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793655415689
+    },
+    "15.6 Add the serialization and no-clobber property test to `tests/python/test_acceptance_fixture.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793656046639
+    }
+  },
+  "executionHistory": {
+    "1.1 Create the Makefile skeleton and ignore rules": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639943599
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639956643
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640026880
+      }
+    ],
+    "1.2 Write `scripts/bootstrap.sh` and the `bootstrap` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639943777
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640030606
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640227381
+      }
+    ],
+    "1.3 Write `tests/integration/bootstrap-cases.sh`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944022
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640232366
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640470683
+      }
+    ],
+    "2.1 Write `requirements.in` and `scripts/freeze-requirements.sh`, and produce `requirements.lock`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944118
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640232717
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640471568
+      }
+    ],
+    "2.2 Write `tools/__init__.py`, `tools/venv_check.py`, `scripts/venv.sh`, and the `venv` and `venv-check` targets": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944190
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640478430
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640780281
+      }
+    ],
+    "2.3 Write `tests/python/harness.py` and the venv comparison property test": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944254
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640785106
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641291316
+      }
+    ],
+    "3.1 Write `ruff.toml` and the `lint` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944324
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640785730
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641439671
+      }
+    ],
+    "3.2 Write `tests/integration/lint-cases.sh`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944378
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641453039
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641607990
+      }
+    ],
+    "4.1 Write `tests/cobol/test-toolchain.cob` and the `toolchain-check` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944471
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641299220
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641440503
+      }
+    ],
+    "4.2 Write `tests/integration/toolchain-mismatch.sh`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944544
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641612930
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647200236
+      }
+    ],
+    "5. Checkpoint: setup gates": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944608
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653034114
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653347737
+      }
+    ],
+    "6.1 Write `tools/checkpoint.py` and the pure parts of `tools/download.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944659
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641613749
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647201037
+      }
+    ],
+    "6.2 Write the download plan property test in `tests/python/test_download_plan.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944708
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647216931
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647440748
+      }
+    ],
+    "6.3 Write `tools/lock_checkpoint.py` and produce `checkpoint-lock.json`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944777
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647217122
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647441031
+      }
+    ],
+    "6.4 Implement the Downloader run in `tools/download.py` and the `download` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944869
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647451227
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647906075
+      }
+    ],
+    "6.5 Add the token precedence and redaction property test to `tests/python/test_download_plan.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639944966
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647912205
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793648181913
+      }
+    ],
+    "6.6 Add fake-session `main()` cases to `tests/python/test_download_plan.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945094
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793648188909
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793648589634
+      }
+    ],
+    "7.1 Write `tools/constants.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945199
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647913269
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793648182775
+      }
+    ],
+    "7.2 Write `tools/check_config.py` and the `check-config` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945304
+      },
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793648189711
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649112174
+      }
+    ],
+    "7.3 Write the field matching property test in `tests/python/test_config_check.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945408
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649117414
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649337068
+      }
+    ],
+    "7.4 Add the broken-field property test to `tests/python/test_config_check.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945503
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649343632
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649585367
+      }
+    ],
+    "8.1 Write `tools/atomic.py` and switch the Downloader to it": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945572
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649118302
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649337331
+      }
+    ],
+    "8.2 Write the atomic output property test `tests/python/check_atomic.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945622
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649344397
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649586662
+      }
+    ],
+    "9.1 Write `tools/binfmt.py` and the layout, codec and checksum parts of `tools/weight_format.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945674
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649345315
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649587520
+      }
+    ],
+    "9.2 Write `docs/weight-format.md`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945770
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649611491
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649890481
+      }
+    ],
+    "9.3 Write `tools/convert_weights.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639945891
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649611566
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649890619
+      }
+    ],
+    "9.4 Add the Weight_Reader to `tools/weight_format.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946003
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649902816
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650091413
+      }
+    ],
+    "9.5 Write `tools/inspect_weights.py` and the `inspect-weights` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946084
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650096397
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650347398
+      }
+    ],
+    "9.6 Write the layout invariant property test in `tests/python/test_weight_layout.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946142
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650097590
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650347245
+      }
+    ],
+    "9.7 Add the Header_Checksum property test to `tests/python/test_weight_layout.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946207
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650356887
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650657142
+      }
+    ],
+    "9.8 Write the bit-exact conversion property test in `tests/python/test_weight_content.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946258
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650098726
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650348101
+      }
+    ],
+    "9.9 Add the invalid safetensors header property test to `tests/python/test_weight_content.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946323
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650357679
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650658207
+      }
+    ],
+    "9.10 Write `tests/python/synthetic_weights.py` and the earliest-check property test in `tests/python/test_weight_reader.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946440
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650358535
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650659378
+      }
+    ],
+    "9.11 Add the codec round-trip property test to `tests/python/test_weight_reader.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946509
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650665797
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651015076
+      }
+    ],
+    "9.12 Add the Payload_Checksum property test to `tests/python/test_weight_reader.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946589
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651022199
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651252710
+      }
+    ],
+    "10.1 Write `tools/byte_level.py` and `tools/tokenizer_format.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946642
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793650666287
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651016051
+      }
+    ],
+    "10.2 Write `tools/classprobe.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946723
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651022978
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651253627
+      }
+    ],
+    "10.3 Write `tools/convert_tokenizer.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946791
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651260960
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651576815
+      }
+    ],
+    "10.4 Write `docs/tokenizer-format.md`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946892
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651582224
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651921088
+      }
+    ],
+    "10.5 Write `tools/inspect_tokenizer.py` and the `inspect-tokenizer` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639946973
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651583778
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651922327
+      }
+    ],
+    "10.6 Write the vocabulary round-trip property test (vocab part) in `tests/python/test_tokenizer_vocab.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947058
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651585390
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651923492
+      }
+    ],
+    "10.7 Add the Sorted_Index and byte table property test to `tests/python/test_tokenizer_vocab.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947191
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652087397
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652477232
+      }
+    ],
+    "10.8 Add the malformed-input property test to `tests/python/test_tokenizer_vocab.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947291
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652484586
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653015130
+      }
+    ],
+    "10.9 Write the Merge_Table invariant property test in `tests/python/test_tokenizer_merges.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947395
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651586546
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651924581
+      }
+    ],
+    "10.10 Add the merge defect property test to `tests/python/test_tokenizer_merges.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947525
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652088634
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652477363
+      }
+    ],
+    "10.11 Write the class table well-formedness property test in `tests/python/test_class_tables.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947644
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651587448
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651925614
+      }
+    ],
+    "10.12 Add the class agreement property test to `tests/python/test_class_tables.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947708
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652089553
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652477818
+      }
+    ],
+    "10.13 Write the reader round-trip property test (reader part) in `tests/python/test_tokenizer_reader.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947809
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651938878
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652082408
+      }
+    ],
+    "10.14 Add the corrupted-file property test to `tests/python/test_tokenizer_reader.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639947969
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652090613
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652478667
+      }
+    ],
+    "10.15 Add the in-process build determinism check to `tests/python/test_tokenizer_reader.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948101
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793652485419
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653015952
+      }
+    ],
+    "11. Checkpoint: download, config, weight and tokenizer gates": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948190
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653034272
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653348667
+      }
+    ],
+    "12.1 Write `scripts/convert.sh` and the phony `convert` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948269
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653349400
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653554892
+      }
+    ],
+    "12.2 Write the convert determinism test `tests/integration/convert-determinism.sh`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948362
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653562145
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654326939
+      }
+    ],
+    "12.3 Write the convert interruption test `tests/integration/convert-interrupt.sh`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948474
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654335294
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654663570
+      }
+    ],
+    "13.1 Write the documentation consistency property test `tests/python/test_format_docs.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948606
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653562959
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654327102
+      }
+    ],
+    "14. Checkpoint: conversion and documentation gates": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948739
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654674104
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654916128
+      }
+    ],
+    "15.1 Write `tools/tokenizer_cases.json` and the tokenizer part of `tools/make_fixtures.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639948942
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654335999
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654663842
+      }
+    ],
+    "15.2 Write the Tokenizer_Fixture invariant property test in `tests/python/test_tokenizer_fixture.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949024
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654674173
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654916973
+      }
+    ],
+    "15.3 Add the case source validation property test to `tests/python/test_tokenizer_fixture.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949130
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793655148698
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793655449724
+      }
+    ],
+    "15.4 Write the acceptance part of `tools/make_fixtures.py` and the `fixtures` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949241
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654930335
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793655140917
+      }
+    ],
+    "15.5 Write the greedy tie-break property test in `tests/python/test_acceptance_fixture.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949362
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793655149234
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793655450166
+      }
+    ],
+    "15.6 Add the serialization and no-clobber property test to `tests/python/test_acceptance_fixture.py`": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949455
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793655457414
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656082546
+      }
+    ],
+    "15.7 Write `tests/integration/fixtures-determinism.sh` and the `test-fixtures-determinism` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949507
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793655458157
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656082678
+      }
+    ],
+    "16.1 Write `tests/integration/repo-hygiene.sh` and stage the M1 files": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949576
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656089644
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656236083
+      }
+    ],
+    "17.1 Write `scripts/run-tests.sh` and the `test` target": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949708
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656236799
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656720355
+      }
+    ],
+    "17.2 Complete and verify the `make help` listing": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949811
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656720901
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656884445
+      }
+    ],
+    "18.1 Run the M1 milestone gate": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949900
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656885552
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793657454695
+      }
+    ],
+    "18.2 Commit the milestone": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793639949984
+      },
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793657454850
+      }
+    ],
+    "1. Makefile skeleton and system packages": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793640470841
+      }
+    ],
+    "2. Python environment with exact pins": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641291419
+      }
+    ],
+    "3. Python lint": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793641608133
+      }
+    ],
+    "4. COBOL toolchain smoke test": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793647200345
+      }
+    ],
+    "6. Checkpoint lock and downloader": [
+      {
+        "executionId": "80c391af-70f3-4548-8034-34597ecd41c1",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793648589788
+      }
+    ],
+    "7. Architecture constants and config check": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649585450
+      }
+    ],
+    "8. Atomic output": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793649586720
+      }
+    ],
+    "9. Weight file: format, documentation, converter, reader, inspector and tests": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793651252863
+      }
+    ],
+    "10. Tokenizer file: format, class probes, converter, documentation, reader, inspector and tests": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793653016113
+      }
+    ],
+    "13. Format documentation test": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654327199
+      }
+    ],
+    "12. Conversion orchestration, determinism and interruption": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793654663721
+      }
+    ],
+    "16. Repository hygiene": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656236186
+      }
+    ],
+    "17. Test runner and target listing": [
+      {
+        "executionId": "643fb1be-ab6d-4f9c-9eaa-490ca3011d80",
+        "chatSessionId": "sess_8da399c8-cbd6-43c1-8774-ebdc941de59d",
+        "timestamp": 1793656884560
+      }
+    ]
+  }
+}

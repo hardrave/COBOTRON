@@ -1,0 +1,12 @@
+# Top-level pins for the offline Python tooling (.venv). The full set,
+# including transitive dependencies, is in requirements.lock, which
+# scripts/freeze-requirements.sh regenerates from this file.
+# torch is installed separately from the PyTorch CPU wheel index.
+torch==2.6.0
+transformers==4.48.3
+tokenizers==0.21.0
+safetensors==0.5.2
+numpy==2.2.3
+huggingface_hub==0.28.1
+ruff==0.9.6
+hypothesis==6.125.3

@@ -28,12 +28,13 @@ cobc calls every external function without a C prototype (`extern int f ();`) an
 
 ## Offline tooling
 
-- Python 3.12 in `.venv` (`make venv`): `torch==2.6.0` (CPU wheel), `transformers==4.48.3`, `safetensors`, `numpy`, `tokenizers`. Pin these; the reference numbers depend on them.
+- Python 3.12 in `.venv` (`make venv`): `torch==2.6.0` (CPU wheel), `transformers==4.48.3`, `safetensors`, `numpy`, `tokenizers`, `hypothesis` (property-based tests). Pin these; the reference numbers depend on them.
 - Used only for: downloading the checkpoint, inspecting `config.json`, converting weights and the tokenizer into our own binary files, generating reference tensors and fixtures, and the test harness. Never at inference time.
 
 ## Model
 
-Llama 3.2 1B Instruct from Hugging Face (`meta-llama/Llama-3.2-1B-Instruct`; `unsloth/Llama-3.2-1B-Instruct` is an ungated mirror with the same weights). Architecture constants, to be confirmed against `config.json` in M1 and then treated as fixed: hidden 2048, 16 layers, 32 heads, 8 KV heads, head_dim 64, intermediate 8192, vocab 128256, RMSNorm eps 1e-5, RoPE theta 500000 with Llama 3 scaling, tied input/output embeddings. Special tokens: `<|begin_of_text|>` 128000, `<|end_of_text|>` 128001, `<|start_header_id|>` 128006, `<|end_header_id|>` 128007, `<|eot_id|>` 128009.
+Llama 3.2 1B Instruct from Hugging Face (`meta-llama/Llama-3.2-1B-Instruct`; `unsloth/Llama-3.2-1B-Instruct` is an ungated mirror with the same weights). Architecture constants, to be confirmed against `config.json` in M1 and then treated as fixed: hidden 2048, 16 layers, 32 heads, 8 KV heads, head_dim 64, intermediate 8192, vocab 128256, RMSNorm eps 1e-5, RoPE theta 500000 with Llama 3 scaling (`rope_type` `llama3`, factor 32.0, low_freq_factor 1.0, high_freq_factor 4.0, original_max_position_embeddings 8192), SiLU activation (`hidden_act` `silu`), tied input/output embeddings. Special tokens: `<|begin_of_text|>` 128000, `<|end_of_text|>` 128001, `<|start_header_id|>` 128006, `<|end_header_id|>` 128007, `<|eot_id|>` 128009.
+We use the unsloth mirror; its `config.json` has `eos_token_id` 128009 only, while upstream lists more ids, so the stop ids are taken from `generation_config.json` (`[128001, 128008, 128009]`).
 
 Model files live under `models/` (git-ignored): the downloaded checkpoint and the converted files COBOL reads. The layout of those files is decided in M1 and documented under `docs/`.
 
