@@ -9,6 +9,7 @@ in the M1 design.
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -22,8 +23,16 @@ from hypothesis.reporting import with_reporter
 # its Unicode tables in its home directory; keep that under build/ instead.
 set_hypothesis_home_dir(str(Path(__file__).resolve().parents[2] / "build" / "hypothesis"))
 
+# Two property profiles, selected by the COBOTRON_PBT environment variable
+# (M2 design, Testing Strategy): `fast` (~50 examples) is what each per-task
+# gate runs; `full` (the default, ~200 examples) is what the M2 checkpoints
+# and the milestone gate run. Any unset or unrecognised value is treated as
+# `full`, so an ordinary run keeps the pre-M2 example count.
+_PBT_PROFILE = os.environ.get("COBOTRON_PBT", "full").strip().lower()
+PBT_MAX_EXAMPLES = 50 if _PBT_PROFILE == "fast" else 200
+
 PBT = settings(
-    max_examples=200,
+    max_examples=PBT_MAX_EXAMPLES,
     derandomize=True,
     database=None,
     deadline=None,
