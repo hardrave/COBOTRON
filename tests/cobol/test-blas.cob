@@ -1,3 +1,4 @@
+*> M2 BLAS gate driver.
 *> tests/cobol/test-blas.cob -> build/test-blas  (M2, Requirements 1,2,3,8,9)
 *> Gate driver for the BLAS wrapper (cobol/blas.cob). It runs a fixed list
 *> of cases through the BL-GEMV, BL-GEMM and BL-THREAD-COUNT entries. Each

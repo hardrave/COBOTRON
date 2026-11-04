@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "FFI Audit on COBOL Save",
+      "trigger": "PostFileSave",
+      "description": "When a .cob file is saved, runs the FFI audit (tests/python/test_ffi_audit.py) and reports its findings.",
+      "matcher": "\\.cob$",
+      "action": {
+        "type": "command",
+        "command": "out=$(env PYTHONPATH=. PYTHONPYCACHEPREFIX=build/pycache .venv/bin/python tests/python/test_ffi_audit.py 2>&1); rc=$?; echo \"FFI audit (exit $rc):\"; echo \"$out\"; exit 0",
+        "timeout": 60
+      }
+    }
+  ]
+}

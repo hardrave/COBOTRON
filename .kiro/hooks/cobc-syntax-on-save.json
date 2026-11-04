@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "COBOL Syntax Check on Save",
+      "trigger": "PostFileSave",
+      "description": "On saving a .cob file, runs cobc -fsyntax-only -free -fstatic-call -I cobol/copy against it and reports any errors.",
+      "matcher": "\\.cob$",
+      "action": {
+        "type": "command",
+        "command": "f=$(python3 -c 'import sys,json,re\nd=json.load(sys.stdin)\ndef find(o):\n if isinstance(o,str):\n  return o if re.search(r\"\\.cob$\",o) else None\n if isinstance(o,dict):\n  for v in o.values():\n   r=find(v)\n   if r:return r\n if isinstance(o,list):\n  for v in o:\n   r=find(v)\n   if r:return r\n return None\np=find(d) or \"\"\nprint(p)'); [ -z \"$f\" ] && exit 0; out=$(cobc -fsyntax-only -free -fstatic-call -I cobol/copy \"$f\" 2>&1); rc=$?; [ $rc -eq 0 ] && { echo \"cobc: $f OK\"; exit 0; }; echo \"cobc syntax errors in $f:\"; echo \"$out\"; exit 0",
+        "timeout": 60
+      }
+    }
+  ]
+}

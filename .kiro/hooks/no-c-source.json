@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "No C Source Allowed",
+      "trigger": "PreToolUse",
+      "description": "Blocks any write that would create or modify a .c or .h file. This project is C-free; OS and BLAS calls go through the COBOL wrappers (cobol/blas.cob, cobol/platform.cob).",
+      "matcher": "fs_write|fs_append|str_replace|smart_relocate",
+      "action": {
+        "type": "command",
+        "command": "hit=$(python3 -c 'import sys,json,re\nd=json.load(sys.stdin)\nkeys=(\"path\",\"targetFile\",\"destinationPath\",\"sourcePath\")\nfound=[]\ndef walk(o):\n if isinstance(o,dict):\n  for k,v in o.items():\n   if k in keys and isinstance(v,str) and re.search(r\"\\.[ch]$\",v,re.I):\n    found.append(v)\n   walk(v)\n elif isinstance(o,list):\n  for v in o: walk(v)\nwalk(d)\nprint(found[0] if found else \"\")'); if [ -n \"$hit\" ]; then echo \"Blocked: $hit is a C/H source file. This project is C-free (see steering: tech). Do it in COBOL through the wrappers (cobol/platform.cob for glibc, cobol/blas.cob for OpenBLAS). If a C file already exists, delete it.\" >&2; exit 2; fi; exit 0",
+        "timeout": 30
+      }
+    }
+  ]
+}
