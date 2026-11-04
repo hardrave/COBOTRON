@@ -1,0 +1,566 @@
+{
+  "pbtResults": {
+    "9.2 Add the CALL-target classification property test to `tests/python/test_ffi_audit_classify.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1793688850735
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the M2 variables, file rules and phony targets to the Makefile": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661888417
+      },
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661898289
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793683874162
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793683881230
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684042562
+      }
+    ],
+    "2.1 Write `cobol/blas.cob` and `cobol/copy/blas.cpy`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661888603
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684049391
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684277728
+      }
+    ],
+    "2.2 Write `tests/cobol/test-blas.cob` with the hand-literal and thread cases": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661888736
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684282772
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684692800
+      }
+    ],
+    "3.1 Write the file-mapping half of `cobol/platform.cob` and `cobol/copy/platform.cpy`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661888825
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684283854
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684693971
+      }
+    ],
+    "3.2 Write the clock, output and terminal half of `cobol/platform.cob`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661888902
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684698440
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684979841
+      }
+    ],
+    "4.1 Write `tests/cobol/test-platform.cob` with the mapping, clock, output and error cases": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661888985
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684985199
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793686999695
+      }
+    ],
+    "4.2 Add the >4 GiB sparse-map and pseudo-terminal cases to `tests/cobol/test-platform.cob`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889073
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687011068
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687221101
+      }
+    ],
+    "5.1 Write `tests/integration/make-wrappers.sh`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889175
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687226316
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687646970
+      }
+    ],
+    "5.2 Write `tests/python/test_ffi_audit.py` (the FFI_Audit) and its planted cases": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889296
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684986027
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687000827
+      }
+    ],
+    "6. Checkpoint: wrappers, gate drivers and audit": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889374
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687672092
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687778729
+      }
+    ],
+    "7.1 Write the thin COBOL harnesses and their make rules": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889422
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687783960
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688303656
+      }
+    ],
+    "7.2 Write the GEMV numpy-reference property test in `tests/python/test_blas_gemv.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889595
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688313898
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688595377
+      }
+    ],
+    "7.3 Add the GEMV bit-exact property test to `tests/python/test_blas_gemv.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889691
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688737732
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688971768
+      }
+    ],
+    "7.4 Add the GEMV transpose metamorphic property test to `tests/python/test_blas_gemv.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889762
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688981823
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793689175016
+      }
+    ],
+    "7.5 Write the GEMM numpy-reference property test in `tests/python/test_blas_gemm.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889841
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688315306
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688596706
+      }
+    ],
+    "7.6 Add the GEMM bit-exact property test to `tests/python/test_blas_gemm.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661889944
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688738158
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688972496
+      }
+    ],
+    "7.7 Add the GEMM transpose metamorphic property test to `tests/python/test_blas_gemm.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890045
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688982385
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793689176129
+      }
+    ],
+    "7.8 Write the thread-independence property test in `tests/python/test_blas_threads.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890125
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688316274
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688598116
+      }
+    ],
+    "8.1 Write the Result_Code-domain property test in `tests/python/test_wrapper_contract.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890232
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688317246
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688599061
+      }
+    ],
+    "8.2 Add the failed-operation output-preservation property test to `tests/python/test_wrapper_contract.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890330
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688739061
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688973969
+      }
+    ],
+    "8.3 Write the map/read round-trip property test in `tests/python/test_platform_map.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890393
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688318366
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688600140
+      }
+    ],
+    "8.4 Write the monotonic-clock property test in `tests/python/test_platform_clock.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890455
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688613830
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688726490
+      }
+    ],
+    "9.1 Write the C-source-flagging property test in `tests/python/test_ffi_audit_classify.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890508
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688614824
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688727419
+      }
+    ],
+    "9.2 Add the CALL-target classification property test to `tests/python/test_ffi_audit_classify.py`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890572
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688740126
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688974953
+      }
+    ],
+    "10.1 Write `docs/wrappers.md`": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890623
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793689180682
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793689315880
+      }
+    ],
+    "11. Checkpoint: full property profile": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890674
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793689326557
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793691636303
+      }
+    ],
+    "12.1 Run the M2 milestone gate": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890723
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793691641291
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793693428410
+      }
+    ],
+    "12.2 Commit the milestone": [
+      {
+        "executionId": "db197229-516e-4d44-8427-fa8bd59b4383",
+        "chatSessionId": "sess_2448a997-2a35-4d26-a225-14616f53207c",
+        "timestamp": 1793661890788
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793693433066
+      },
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793693486217
+      }
+    ],
+    "1. Makefile wiring and build rules": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684042802
+      }
+    ],
+    "2. BLAS wrapper and gate driver": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684693093
+      }
+    ],
+    "3. Platform wrapper": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793684980126
+      }
+    ],
+    "4. Platform gate driver": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687221539
+      }
+    ],
+    "5. Makefile behaviour and FFI audit": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793687647310
+      }
+    ],
+    "8. Property layer: wrapper contract and platform": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688974266
+      }
+    ],
+    "9. Property layer: FFI audit classification": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793688975275
+      }
+    ],
+    "7. Property layer: harnesses and the BLAS products": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793689176557
+      }
+    ],
+    "10. Reference documentation": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793689316326
+      }
+    ],
+    "12. Milestone gate and commit": [
+      {
+        "executionId": "33c5538c-f4c7-48a3-8093-2f6cd6a0f268",
+        "chatSessionId": "sess_64f21e1d-b49f-4f94-8b8d-3757e5c73187",
+        "timestamp": 1793693486453
+      }
+    ]
+  }
+}
