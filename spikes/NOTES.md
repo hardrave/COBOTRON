@@ -190,3 +190,48 @@ itself had two surprises. Written down so M2 onward does not relearn them.
   `config.json`, here and in the M6 COBOL generation loop. The config check
   was changed to match: `config.json` must contain 128009, and
   `generation_config.json` must be exactly `[128001, 128008, 128009]`.
+
+# M2: the segfault that taught us GOBACK, and two housekeeping notes
+
+Date: 2026-11-04.
+
+Notes from building the M2 wrappers (cobol/blas.cob, cobol/platform.cob).
+
+## The platform.cob segfault: ENTRY fell through into the next paragraph
+
+PF-MAP-FILE crashed with SIGSEGV, but only when another entry was called right
+after it. The cause was control flow, not the mmap call. COBOL does not stop at
+the end of a paragraph or an ENTRY: it keeps running straight into whatever code
+comes next in the file. PF-MAP-FILE had no GOBACK at its end, so after it
+finished its own work it ran on into the next paragraph's code with the wrong
+data set up, and fell over.
+
+Fix: every ENTRY ends with its own GOBACK, and all the helper paragraphs are
+placed after the last ENTRY, not between entries. GOBACK returns to whoever
+CALLed the entry; without it there is nothing to stop execution from spilling
+into the following lines. This is now one of the rules in the foreign-calls
+steering note.
+
+## Two FFI-audit exceptions, and why they exist
+
+The FFI audit (tests/python/test_ffi_audit.py) insists every library call live
+in one of the two wrappers. Two older COBOL files are exempt from that CALL
+scan, because they were written before the wrappers existed and call libraries
+directly on purpose:
+
+- spikes/spike-ffi.cob, the throwaway FFI probe from M0 (the spike above).
+- tests/cobol/test-toolchain.cob, the M1 toolchain smoke test.
+
+The exemption is only from the "all library calls go through a wrapper" scan.
+The no-C-source rule still applies to both, and every other COBOL file,
+including the two wrappers themselves, is audited in full. New exceptions are
+not added without asking first.
+
+## When the save hooks actually run
+
+The two PostFileSave hooks (cobc syntax check, FFI audit) fire when the file is
+saved in the editor, by a person. They do not fire on edits the agent makes to a
+file. So after the agent changes a .cob file, open it and save it to see the
+hook output, or run the commands by hand. The PreToolUse no-C-source hook is
+different: it runs on the agent's write attempts and blocks any .c/.h file
+before it is created.
