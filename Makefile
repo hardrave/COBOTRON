@@ -2,7 +2,9 @@
 
 PY        := .venv/bin/python
 COBC      := cobc
-COBFLAGS  := -x -free -fstatic-call
+# -I cobol/copy so COPY "<name>.cpy" finds the shared copybooks (the M3
+# loader and its test drivers are the first COBOL sources to use COPY).
+COBFLAGS  := -x -free -fstatic-call -I cobol/copy
 BLAS_LIB  := -lopenblas
 CONFIG    ?=
 LINT_DIRS := tools tests/python
@@ -17,12 +19,29 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
 
 .PHONY: help bootstrap venv venv-check toolchain-check download check-config convert inspect-weights \
         inspect-tokenizer fixtures lint test test-fixtures-determinism \
-        test-m1 test-m2 test-blas test-platform test-ffi-audit
+        test-m1 test-m2 test-blas test-platform test-ffi-audit \
+        test-m3 test-weight-loader test-query-projection
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
                        test_wrapper_contract test_platform_map test_platform_clock \
                        test_ffi_audit_classify
+
+# The M3 property and drift drivers that test-m3 runs at COBOTRON_PBT=full
+# alongside the two COBOL gate drivers, the Oracle verification, and the
+# broken-file refusal driver.
+M3_PROPERTY_DRIVERS := test_weight_loader_canonical test_weight_loader_arch \
+                       test_compare_dump test_break_weights \
+                       test_weight_loader_checksum test_weight_loader_read \
+                       test_weight_loader_name \
+                       test_oracle
+
+# Shared prerequisites of the M3 COBOL binaries: the loader, the two wrappers it
+# calls, and the three copybooks they COPY. Listing the copybooks as
+# prerequisites means a copybook change recompiles only the binaries that use it.
+WL_SOURCES := cobol/weight-loader.cob cobol/platform.cob cobol/blas.cob
+WL_COPYBOOKS := cobol/copy/weight-loader.cpy cobol/copy/architecture.cpy \
+                cobol/copy/canonical-order.cpy
 
 help: ## List the make targets with a one-line description each
 	@awk 'BEGIN { FS = ":.*## " } \
@@ -132,10 +151,32 @@ test-platform: build/test-platform ## Run build/test-platform piped, then under 
 test-ffi-audit: ## Run the FFI audit: no C source, no stray library calls
 	@$(PY) tests/python/test_ffi_audit.py
 
-test: ## Run test-m1 then test-m2; final line M2 TESTS: all passed
+test-m3: ## Run M3 COBOL gates, Oracle verify, refusals, full properties
+	@failed=""; \
+	for t in test-weight-loader test-query-projection; do \
+	    "$(SUBMAKE)" -s --no-print-directory $$t || failed="$$failed $$t"; \
+	done; \
+	$(PY) -m tools.oracle --verify || failed="$$failed oracle-verify"; \
+	for d in $(M3_PROPERTY_DRIVERS); do \
+	    COBOTRON_PBT=full $(PY) tests/python/$$d.py || failed="$$failed $$d"; \
+	done; \
+	if [ -n "$$failed" ]; then \
+	    echo "M3 TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	echo "M3 TESTS: all passed"
+
+test-weight-loader: build/test-weight-loader ## Run the Weight_Loader spot-check and broken-file refusals
+	@build/test-weight-loader
+
+test-query-projection: build/test-query-projection ## Run the layer.0.wq query projection vs the Oracle
+	@build/test-query-projection
+
+test: ## Run test-m1, test-m2, test-m3; final line M3 TESTS: all passed
 	@st=0; \
 	"$(SUBMAKE)" --no-print-directory test-m1 || st=1; \
 	"$(SUBMAKE)" --no-print-directory test-m2 || st=1; \
+	"$(SUBMAKE)" --no-print-directory test-m3 || st=1; \
 	exit $$st
 
 test-fixtures-determinism: ## Run make fixtures twice in place; acceptance.json hashes must be equal
@@ -173,4 +214,34 @@ build/platform-harness: cobol/platform.cob tests/cobol/platform-harness.cob
 	@mkdir -p $(@D)
 	@rm -f $@
 	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/platform-harness.cob cobol/platform.cob $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+# The canonical-order copybook is generated from the Python layout, so it
+# rebuilds only when tools.weight_format, tools.constants, or the generator
+# itself changes, never on an unrelated edit.
+cobol/copy/canonical-order.cpy: tools/weight_format.py tools/constants.py tools/gen_canonical_cpy.py
+	@mkdir -p $(@D)
+	$(PY) -m tools.gen_canonical_cpy > $@
+
+# The M3 loader binaries. Each depends on the loader, the two wrappers, the
+# three copybooks, and its own driver; a copybook or wrapper change recompiles
+# only these, and an unchanged source triggers no rebuild. Same
+# temp-name-then-rename discipline as the M2 gate drivers, so a cobc failure
+# leaves no stale or partial binary behind.
+build/test-weight-loader: $(WL_SOURCES) $(WL_COPYBOOKS) tests/cobol/test-weight-loader.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/test-weight-loader.cob $(WL_SOURCES) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+build/test-query-projection: $(WL_SOURCES) $(WL_COPYBOOKS) tests/cobol/test-query-projection.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/test-query-projection.cob $(WL_SOURCES) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+build/weight-loader-harness: $(WL_SOURCES) $(WL_COPYBOOKS) tests/cobol/weight-loader-harness.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/weight-loader-harness.cob $(WL_SOURCES) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@

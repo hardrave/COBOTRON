@@ -404,15 +404,20 @@ On any disagreement the Oracle exits non-zero and does not alter the fixture or 
 
 **Measured_And_Margin bounds (populated by the verification task's first run and committed with it).** The concrete numbers below do not exist until the verification task runs against the real weights; the task measures them once, fills in the cells, and commits them with its run. Each `bound` cell is `measured max abs diff × 4`, rounded up to a round number — but only if the first run cleared the hard 1e-3 sanity ceiling above. If any measured max abs diff (any layer hidden state or the final logits) exceeds 1e-3, the task records no bounds and leaves these cells empty: a breach of the ceiling means an Oracle bug to fix, not a bound to commit.
 
-| Comparison point | Measured max abs diff | Bound (= measured × 4) |
-| --- | --- | --- |
-| hidden state after layer 0 | _(task fills in)_ | _(task fills in)_ |
-| hidden state after layer 1 | _(task fills in)_ | _(task fills in)_ |
-| … (layers 2–14) | _(task fills in)_ | _(task fills in)_ |
-| hidden state after layer 15 | _(task fills in)_ | _(task fills in)_ |
-| final logits | _(task fills in)_ | _(task fills in)_ |
+Measured by task 7.1's first run against the real weights for the 42-token acceptance prompt. Every measured max abs diff cleared the 1e-3 sanity ceiling (the largest is the final logits at 8.0 × 10⁻⁵), so the bounds are recorded. `bound = measured × 4`, rounded up to one significant figure; they also live in `tools/oracle.py` `VERIFY_BOUNDS`.
 
-The input-embeddings state (comparison point 0) is read straight from `tok_embeddings` on both sides and is expected to agree to zero or near-zero difference; it is listed with the layer states for completeness and gets the same measured-and-margin treatment.
+| Comparison point | Measured max abs diff | Bound (= measured × 4, rounded up) |
+| --- | --- | --- |
+| input embeddings | 0.0 | 0.0 |
+| hidden state after layer 0 | 6.68 × 10⁻⁶ | 3 × 10⁻⁵ |
+| hidden state after layer 1 | 6.10 × 10⁻⁵ | 3 × 10⁻⁴ |
+| … (layers 2–14, each) | 6.10 × 10⁻⁵ | 3 × 10⁻⁴ |
+| final norm (after layer 15) | 3.96 × 10⁻⁵ | 2 × 10⁻⁴ |
+| final logits | 8.01 × 10⁻⁵ | 4 × 10⁻⁴ |
+
+The input-embeddings state (comparison point 0) is read straight from `tok_embeddings` on both sides and agrees exactly (measured 0.0, bound 0.0 — a bit-exact regression guard, since both sides read the identical float32 weights).
+
+**Hugging Face normalizes the last `output_hidden_states`.** `transformers` returns 17 residual-stream states, but its last one (`hidden_states[16]`) is captured *after* the model's final RMSNorm, not as the raw layer-15 output. So the 17 Oracle-vs-Reference points are: the input embeddings, the raw output of decoder layers 0…14 (HF states 1…15), and then the Oracle's `final_norm` against HF's post-norm state 16 — a like-for-like comparison. This still catches a layer-15 error (it would perturb `final_norm`), and the final logits point then exercises the tied-embedding projection on top. The per-layer row labeled "layer 15" in earlier drafts is this `final norm (after layer 15)` row.
 
 **Why measured-and-margin, not a guessed constant.** Both sides are float32, but they differ in summation order (numpy/BLAS reductions vs. the Reference's kernels) and in the exact RoPE/softmax expression order. Float32 unit roundoff is ε ≈ 1.19 × 10⁻⁷. A dot product of length K accumulates error on the order of √K·ε relative to the operand magnitude; the contraction lengths here are 2048 (attention/output/logits) and 8192 (FFN), so √K·ε ≈ 5 × 10⁻⁶, compounding across 16 layers' residual stream and the final `[128256 × 2048]` logits projection. Rather than pick a single loose constant for all of this, each bound is derived from one real measurement of the actual Oracle-vs-Reference gap at that comparison point, times a safety margin of 4 (rounded up). This is tight enough that a regression at any layer trips the bound, yet has headroom for legitimate float32 reassociation; the margin factor and the measured numbers live in the Oracle source / this design and are not widened to pass (R13.5). The per-layer bounds catch an error at the earliest layer it appears, well before it could perturb an argmax. The argmax-at-every-position and greedy-ids checks remain the binding gate; the float bounds are a guard against numeric drift that argmax would hide.
 
