@@ -25,3 +25,4 @@ M1 took most of a day, mostly re-running slow checks. From M2 on:
 - Independent tasks (separate test drivers, generators) can run in parallel with subagents.
 - Aim for 20 to 30 tasks per spec. Group small steps into one task.
 - Ask me only when a requirement and reality disagree. Smaller choices: pick one, write it in the design, keep going.
+- don't build COBOL in parallel. Two make runs at the same time break each other (happened in M3). COBOL tasks one by one, only Python tasks in parallel.
