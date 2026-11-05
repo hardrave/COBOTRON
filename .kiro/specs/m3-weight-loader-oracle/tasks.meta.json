@@ -1,0 +1,469 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add the M3 variables, file rules and phony targets to the Makefile": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834924198
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834972603
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793835688986
+      }
+    ],
+    "1.2 Write `tools/gen_canonical_cpy.py`, generate `cobol/copy/canonical-order.cpy`, and the drift test": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834924801
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834973110
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793835690406
+      }
+    ],
+    "1.3 Write `cobol/copy/architecture.cpy` and its drift test": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834925218
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834974550
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793835691813
+      }
+    ],
+    "2.1 Write `tools/compare_dump.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834925508
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834975424
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793835692765
+      }
+    ],
+    "2.2 Add the allclose-agreement property test to `tests/python/test_compare_dump.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834925790
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836236190
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836998155
+      }
+    ],
+    "2.3 Add the malformed-input-rejection property test to `tests/python/test_compare_dump.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834926037
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837017196
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837666710
+      }
+    ],
+    "3.1 Write `tools/break_weights.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834926329
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834976341
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793835693676
+      }
+    ],
+    "3.2 Write the generator property test in `tests/python/test_break_weights.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834926578
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836236876
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836999586
+      }
+    ],
+    "4.1 Write the loader skeleton, overlays, Header_Checksum, and the harness": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834926795
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836238053
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837000627
+      }
+    ],
+    "4.2 Write the Header_Checksum property test in `tests/python/test_weight_loader_checksum.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834927039
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837018093
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793840344106
+      }
+    ],
+    "4.3 Implement `WL-LOAD` validation, map/unmap, and the broken-file refusals": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834927266
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837019505
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793839631753
+      }
+    ],
+    "4.4 Implement the `WL-TENSOR-PTR` positive path": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834927511
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793839649493
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793839910144
+      }
+    ],
+    "4.5 Write the tensor-read fidelity property test in `tests/python/test_weight_loader_read.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834927771
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793839935198
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793840342716
+      }
+    ],
+    "4.6 Write the name-lookup property test in `tests/python/test_weight_loader_name.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834927981
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793839936210
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793840345015
+      }
+    ],
+    "4.7 Add the bit-exact spot-check to `tests/cobol/test-weight-loader.cob` — milestone gate (bit-exact)": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834928176
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793840359652
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793840910659
+      }
+    ],
+    "5.1 Write the Transformer_Layer in `tools/oracle.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834928384
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793835730678
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836225017
+      }
+    ],
+    "5.2 Add the Forward_Pass and the dump mode to `tools/oracle.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834928584
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836238887
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837001780
+      }
+    ],
+    "5.3 Add the Oracle determinism property test to `tests/python/test_oracle.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834928798
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837020976
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837667979
+      }
+    ],
+    "5.4 Add the dedicated raw-embedding query-projection reference helper to `tools/oracle.py`": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834929038
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837021826
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837665730
+      }
+    ],
+    "6.1 Write `tests/cobol/test-query-projection.cob` and its gate": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834929274
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793840921758
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793841242487
+      }
+    ],
+    "7.1 Implement and run the Oracle verification mode": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834929510
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837698675
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793838791794
+      }
+    ],
+    "8. Checkpoint: full property profile and the M3 suite": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834929746
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793841289325
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793842216286
+      }
+    ],
+    "9.1 Run the M3 milestone gate": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834929999
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793842233885
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793843982615
+      }
+    ],
+    "9.2 Commit the milestone": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793834930226
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793843991451
+      },
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793844267015
+      }
+    ],
+    "1. Makefile wiring and the loader's copybooks": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793835691960
+      }
+    ],
+    "3. Broken_File_Generator": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793836999845
+      }
+    ],
+    "2. Comparison_Tool": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837666966
+      }
+    ],
+    "5. Oracle": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793837668161
+      }
+    ],
+    "7. Oracle verification against Hugging Face (checkpoint)": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793838792112
+      }
+    ],
+    "4. Weight_Loader": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793840910943
+      }
+    ],
+    "6. Query_Projection_Test — milestone gate (layer.0.wq within tolerance)": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793841242697
+      }
+    ],
+    "9. Milestone gate and commit": [
+      {
+        "executionId": "25958859-8b7b-480f-8b1c-0851dd1067e2",
+        "chatSessionId": "sess_1feed8d7-158e-4396-9906-c3ae09d9ea42",
+        "timestamp": 1793844267209
+      }
+    ]
+  }
+}
