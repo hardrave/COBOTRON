@@ -6,6 +6,7 @@ inclusion: always
 
 - One spec per roadmap milestone (`roadmap.md` in steering). A new spec starts only after the previous milestone's gate passes.
 - Every task ends with a command I can run and a line it must print. Run it, show me the last lines and the exit code, then mark the task done. A clean compile is not a passing gate.
+- Always run tests through `make`, never by calling `python`, `env` or `.venv/bin/python` directly: use `make t T=<path>` for a single Python test (COBOTRON_PBT defaults to fast) or a `make test-*` target. Every command I approve should be a `make` command, so I can trust `make` alone.
 - Correctness is numeric. When COBOL output disagrees with the transformers/numpy reference, the reference is right until proven otherwise. Never change a fixture or a tolerance to make a test pass; fix the code or explain, with evidence, why the reference is wrong.
 - When several stages fail, fix the earliest one first. Later stages inherit errors.
 - Keep COBOL doing the model work. If something is slow in COBOL, find a better COBOL algorithm or table; do not move it to another language.

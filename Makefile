@@ -245,3 +245,11 @@ build/weight-loader-harness: $(WL_SOURCES) $(WL_COPYBOOKS) tests/cobol/weight-lo
 	@rm -f $@
 	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/weight-loader-harness.cob $(WL_SOURCES) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
+
+# Run a single Python test through make with the venv env the Makefile
+# already exports (PYTHONPATH, PYTHONPYCACHEPREFIX). COBOTRON_PBT comes from
+# the environment, defaulting to fast, so every test goes through make.
+.PHONY: t
+t: ## Run one Python test in the venv env: make t T=tests/python/foo.py
+	@test -n "$(T)" || { echo "t: set T=<path to a python test>"; exit 2; }
+	@COBOTRON_PBT=$${COBOTRON_PBT:-fast} $(PY) $(T)
