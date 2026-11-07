@@ -1,0 +1,583 @@
+{
+  "pbtResults": {
+    "5.4 Write the class/contraction membership property test in `tests/python/test_tokenizer_classes.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006509592
+    },
+    "7.2 Write the decode round-trip property test in `tests/python/test_tokenizer_roundtrip.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006491057
+    },
+    "3.2 Write the generator property test in `tests/python/test_break_tokenizer.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006506629
+    },
+    "4.2 Write the broken-file refusal property test in `tests/python/test_tokenizer_refuse.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006507237
+    },
+    "5.2 Write the strict-UTF-8 property test in `tests/python/test_tokenizer_utf8.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006508561
+    },
+    "5.6 Write the merge-lookup property test in `tests/python/test_tokenizer_merge_lookup.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006510920
+    },
+    "6.3 Write the fixture Parity_Test in `tests/python/test_tokenizer_parity.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006512365
+    },
+    "6.4 Write the no-special-id property test in `tests/python/test_tokenizer_nospecial.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006513786
+    },
+    "6.6 Write the random Sweep_Test in `tests/python/test_tokenizer_sweep.py`": {
+      "status": "passed",
+      "lastRunTimestamp": 1794006514677
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the M4 variables, file rules and phony targets to the Makefile": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982294307
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982332596
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982657760
+      }
+    ],
+    "1.2 Write `tools/gen_tokenizer_fixture_cpy.py`, generate `cobol/copy/tokenizer-fixture.cpy`, and its drift test": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982295000
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982666927
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793983792988
+      }
+    ],
+    "1.3 Write `tools/gen_acceptance_ids_cpy.py`, generate `cobol/copy/acceptance-ids.cpy`, and its drift test": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982295389
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982668280
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793983794318
+      }
+    ],
+    "2.1 Add `COBOL_EXTRA_CHECKS` / `verify_cobol_checks` to `tools/tokenizer_format.py` without touching the frozen M1 contract": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982295708
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982669359
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793983795357
+      }
+    ],
+    "3.1 Write `tools/break_tokenizer.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982295983
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793983806210
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995290742
+      }
+    ],
+    "3.2 Write the generator property test in `tests/python/test_break_tokenizer.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982296182
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995301306
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995507220
+      }
+    ],
+    "4.1 Write `cobol/copy/tokenizer.cpy`, `cobol/tokenizer-init.cob`, guarded stub entries for the other three programs, and `tests/cobol/tok-cli.cob`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982296421
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793983807473
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995292277
+      }
+    ],
+    "4.2 Write the broken-file refusal property test in `tests/python/test_tokenizer_refuse.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982296642
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995302209
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995508232
+      }
+    ],
+    "5.1 Implement strict UTF8_Decode in `cobol/tokenizer-encode.cob` and the harness `utf8` probe": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982296996
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995522574
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793996206615
+      }
+    ],
+    "5.2 Write the strict-UTF-8 property test in `tests/python/test_tokenizer_utf8.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982297266
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793996225993
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793996499738
+      }
+    ],
+    "5.3 Implement class and contraction membership and the harness `membership` probe": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982297542
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793996508855
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793997294894
+      }
+    ],
+    "5.4 Write the class/contraction membership property test in `tests/python/test_tokenizer_classes.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982297836
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793997304506
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793997547554
+      }
+    ],
+    "5.5 Implement the Merge_Table and Sorted_Index binary searches and the harness `merge` probe": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982298148
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793997558190
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793998118568
+      }
+    ],
+    "5.6 Write the merge-lookup property test in `tests/python/test_tokenizer_merges.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982298392
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793998296847
+      }
+    ],
+    "6.1 Implement the hand-written pretokenizer `TK-NEXT-PRETOKEN` and its boundary test": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982298624
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793999562272
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794001585205
+      }
+    ],
+    "6.2 Implement `TK-BPE-PIECE` and wire the full `TK-ENCODE`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982298859
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794001595770
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002116419
+      }
+    ],
+    "6.3 Write the fixture Parity_Test in `tests/python/test_tokenizer_parity.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982299086
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002137807
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002379128
+      }
+    ],
+    "6.4 Write the no-special-id property test in `tests/python/test_tokenizer_nospecial.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982299322
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002388378
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002849220
+      }
+    ],
+    "6.5 Write the Alternative_Probe_Test in `tests/python/test_tokenizer_altprobe.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982299555
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002389816
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002850628
+      }
+    ],
+    "6.6 Write the random Sweep_Test in `tests/python/test_tokenizer_sweep.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982299795
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002390768
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002851562
+      }
+    ],
+    "7.1 Implement `cobol/tokenizer-decode.cob` and wire `tok-cli decode`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982300068
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002861311
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794003118762
+      }
+    ],
+    "7.2 Write the decode round-trip property test in `tests/python/test_tokenizer_roundtrip.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982300343
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794003131182
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794003317171
+      }
+    ],
+    "8.1 Implement `cobol/tokenizer-chat.cob`, wire `tok-cli chat`, and the budget example test": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982300593
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794003328750
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794003901617
+      }
+    ],
+    "8.2 Write `tests/cobol/test-tokenizer.cob` — encode, round trip, special-id decode and the acceptance prompt": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982300798
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794003912592
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794004345207
+      }
+    ],
+    "8.3 Write the Python acceptance test in `tests/python/test_acceptance_prompt.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982300991
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794004354150
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794004505197
+      }
+    ],
+    "9. Checkpoint: full property profile, full parity/sweep, and the M4 suite": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982301192
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794004553154
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794006553480
+      }
+    ],
+    "10.1 Run the M4 milestone gate": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982301384
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794006562914
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794058371113
+      }
+    ],
+    "10.2 Commit the milestone": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793982301625
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794058399979
+      },
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794058572747
+      }
+    ],
+    "1. Makefile wiring and the generated fixture copybooks": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793983794354
+      }
+    ],
+    "2. Additive Python reader layer for the two COBOL-added checks": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793983795392
+      }
+    ],
+    "3. Broken_File_Generator": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995507289
+      }
+    ],
+    "4. Tokenizer_Init, the shared copybook, and the parity CLI skeleton": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793995508321
+      }
+    ],
+    "5.6 Write the merge-lookup property test in `tests/python/test_tokenizer_merge_lookup.py`": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793999551905
+      }
+    ],
+    "5. Encode building blocks: strict UTF-8, class membership, and the table searches": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1793999551987
+      }
+    ],
+    "6. Pretokenizer, byte-level BPE, and encoder parity": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794002851636
+      }
+    ],
+    "7. Tokenizer_Decode and the byte-exact round trip": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794003317272
+      }
+    ],
+    "8. Chat template, the COBOL driver, and the acceptance check": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794004505266
+      }
+    ],
+    "10. Milestone gate and commit": [
+      {
+        "executionId": "f85d3608-a111-4b3c-8d91-90d04eae1963",
+        "chatSessionId": "sess_114bc89e-86fe-4eaa-b310-0cb5598c75ea",
+        "timestamp": 1794058572798
+      }
+    ]
+  }
+}
