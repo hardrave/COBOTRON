@@ -20,7 +20,8 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
 .PHONY: help bootstrap venv venv-check toolchain-check download check-config convert inspect-weights \
         inspect-tokenizer fixtures lint test test-fixtures-determinism \
         test-m1 test-m2 test-blas test-platform test-ffi-audit \
-        test-m3 test-weight-loader test-query-projection
+        test-m3 test-weight-loader test-query-projection \
+        test-m4 test-tokenizer
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -42,6 +43,37 @@ M3_PROPERTY_DRIVERS := test_weight_loader_canonical test_weight_loader_arch \
 WL_SOURCES := cobol/weight-loader.cob cobol/platform.cob cobol/blas.cob
 WL_COPYBOOKS := cobol/copy/weight-loader.cpy cobol/copy/architecture.cpy \
                 cobol/copy/canonical-order.cpy
+
+# The M4 tokenizer run unit: the four tokenizer programs plus the platform
+# wrapper they map the file through. No blas.cob and no -lopenblas: M4 touches
+# no floating-point math (R15.1), and reuses the project COBFLAGS unchanged
+# (-x -free -fstatic-call -I cobol/copy), with no C source among the inputs.
+TOK_SOURCES := cobol/tokenizer-init.cob cobol/tokenizer-encode.cob \
+               cobol/tokenizer-decode.cob cobol/tokenizer-chat.cob \
+               cobol/platform.cob
+TOK_COPY := cobol/copy/tokenizer.cpy
+
+# The fast-profile per-task property drivers test-tokenizer runs (R15.6, R15.7):
+# every M4 property driver except the SHA-256 acceptance check. Run at
+# COBOTRON_PBT=fast; the sweep runs its fast profile here, its full ~300-string
+# profile only in test-m4.
+TOK_PROPERTY_DRIVERS := test_break_tokenizer test_tokenizer_refuse \
+                        test_tokenizer_utf8 test_tokenizer_classes \
+                        test_tokenizer_merge_lookup test_tokenizer_pretok \
+                        test_tokenizer_parity test_tokenizer_nospecial \
+                        test_tokenizer_altprobe test_tokenizer_sweep \
+                        test_tokenizer_roundtrip test_tokenizer_budget
+
+# The full-profile property and parity drivers test-m4 runs at COBOTRON_PBT=full
+# (R15.5): the Parity_Test, Sweep_Test, Alternative_Probe_Test and the remaining
+# property drivers. The Python acceptance test (SHA-256 + the 42 prompt ids) is
+# run separately in the test-m4 recipe, not here, and the per-task-only pretok
+# and budget examples are not re-run at the checkpoint.
+M4_PROPERTY_DRIVERS := test_break_tokenizer test_tokenizer_refuse \
+                       test_tokenizer_utf8 test_tokenizer_classes \
+                       test_tokenizer_merge_lookup test_tokenizer_parity \
+                       test_tokenizer_nospecial test_tokenizer_altprobe \
+                       test_tokenizer_sweep test_tokenizer_roundtrip
 
 help: ## List the make targets with a one-line description each
 	@awk 'BEGIN { FS = ":.*## " } \
@@ -172,11 +204,42 @@ test-weight-loader: build/test-weight-loader ## Run the Weight_Loader spot-check
 test-query-projection: build/test-query-projection ## Run the layer.0.wq query projection vs the Oracle
 	@build/test-query-projection
 
-test: ## Run test-m1, test-m2, test-m3; final line M3 TESTS: all passed
+test-tokenizer: ## Per-task gate: fast property drivers, then Tokenizer_Test
+	@for b in build/test-tokenizer build/tok-cli build/tokenizer-harness; do \
+	    "$(SUBMAKE)" -s --no-print-directory $$b || exit 1; \
+	done
+	@failed=""; \
+	for d in $(TOK_PROPERTY_DRIVERS); do \
+	    COBOTRON_PBT=fast $(PY) tests/python/$$d.py || failed="$$failed $$d"; \
+	done; \
+	if [ -n "$$failed" ]; then \
+	    echo "TOKENIZER TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	build/test-tokenizer
+
+test-m4: ## Run M4 Tokenizer_Test, full parity/sweep/properties, acceptance
+	@for b in build/test-tokenizer build/tok-cli build/tokenizer-harness; do \
+	    "$(SUBMAKE)" -s --no-print-directory $$b || { echo "M4 TESTS: FAILED: build $$b"; exit 1; }; \
+	done
+	@failed=""; \
+	build/test-tokenizer || failed="$$failed test-tokenizer"; \
+	for d in $(M4_PROPERTY_DRIVERS); do \
+	    COBOTRON_PBT=full $(PY) tests/python/$$d.py || failed="$$failed $$d"; \
+	done; \
+	$(PY) tests/python/test_acceptance_prompt.py || failed="$$failed test_acceptance_prompt"; \
+	if [ -n "$$failed" ]; then \
+	    echo "M4 TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	echo "M4 TESTS: all passed"
+
+test: ## Run test-m1, test-m2, test-m3, test-m4; final line M4 TESTS: all passed
 	@st=0; \
 	"$(SUBMAKE)" --no-print-directory test-m1 || st=1; \
 	"$(SUBMAKE)" --no-print-directory test-m2 || st=1; \
 	"$(SUBMAKE)" --no-print-directory test-m3 || st=1; \
+	"$(SUBMAKE)" --no-print-directory test-m4 || st=1; \
 	exit $$st
 
 test-fixtures-determinism: ## Run make fixtures twice in place; acceptance.json hashes must be equal
@@ -222,6 +285,44 @@ build/platform-harness: cobol/platform.cob tests/cobol/platform-harness.cob
 cobol/copy/canonical-order.cpy: tools/weight_format.py tools/constants.py tools/gen_canonical_cpy.py
 	@mkdir -p $(@D)
 	$(PY) -m tools.gen_canonical_cpy > $@
+
+# The two generated M4 fixture copybooks, each derived from its committed JSON
+# fixture by its own generator. A generated copybook rebuilds only when its JSON
+# or its generator changes, never on an unrelated edit, the same idiom as
+# canonical-order.cpy above.
+cobol/copy/tokenizer-fixture.cpy: tests/fixtures/tokenizer-cases.json tools/gen_tokenizer_fixture_cpy.py
+	@mkdir -p $(@D)
+	$(PY) -m tools.gen_tokenizer_fixture_cpy > $@
+
+cobol/copy/acceptance-ids.cpy: tests/fixtures/acceptance.json tools/gen_acceptance_ids_cpy.py
+	@mkdir -p $(@D)
+	$(PY) -m tools.gen_acceptance_ids_cpy > $@
+
+# The M4 tokenizer binaries. Each depends on the four tokenizer programs, the
+# platform wrapper, the shared copybook and its own driver; build/test-tokenizer
+# also depends on the two generated fixture copybooks it COPYs. A copybook or
+# program change recompiles only the binaries that use it, and an unchanged
+# input triggers no rebuild. Same temp-name-then-rename discipline as the M2/M3
+# gate drivers (R15.2, R15.4): compile to $@.tmp, rename only on success, and
+# drop any stale binary first, so a cobc failure leaves no stale or partial
+# binary a later run could execute. No -lopenblas: M4 links no BLAS.
+build/test-tokenizer: $(TOK_SOURCES) $(TOK_COPY) cobol/copy/tokenizer-fixture.cpy cobol/copy/acceptance-ids.cpy tests/cobol/test-tokenizer.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/test-tokenizer.cob $(TOK_SOURCES) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+build/tok-cli: $(TOK_SOURCES) $(TOK_COPY) tests/cobol/tok-cli.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/tok-cli.cob $(TOK_SOURCES) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+build/tokenizer-harness: $(TOK_SOURCES) $(TOK_COPY) tests/cobol/tokenizer-harness.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/tokenizer-harness.cob $(TOK_SOURCES) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
 
 # The M3 loader binaries. Each depends on the loader, the two wrappers, the
 # three copybooks, and its own driver; a copybook or wrapper change recompiles

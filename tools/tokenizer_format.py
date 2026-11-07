@@ -155,6 +155,11 @@ READER_CHECKS: tuple[str, ...] = (
     "entry_counts",
 )
 
+# The two further checks the COBOL reader (M4) runs after the seven READER_CHECKS
+# on an already-parsed, already-valid file. `verify_cobol_checks` runs them from
+# Python so the Broken_File_Generator and its tests can target them by name.
+COBOL_EXTRA_CHECKS: tuple[str, ...] = ("sorted_index_order", "class_tables")
+
 _NUMPY_TYPES = {"i32": "<i4", "u32": "<u4", "u64": "<u8", "f64": "<f8"}
 
 
@@ -403,10 +408,10 @@ def build(tokenizer_json: dict, class_sets: dict[str, list[int]]) -> bytes:
 
 
 class TokenizerFormatError(Exception):
-    """A Tokenizer_File failed check `check` (a name from READER_CHECKS)."""
+    """A Tokenizer_File failed check `check` (a READER_CHECKS or COBOL_EXTRA_CHECKS name)."""
 
     def __init__(self, check: str, section: str | None, detail: str = "") -> None:
-        if check not in READER_CHECKS:
+        if check not in READER_CHECKS and check not in COBOL_EXTRA_CHECKS:
             raise ValueError(f"unknown check {check!r}")
         if section is not None and section not in SECTIONS:
             raise ValueError(f"unknown section {section!r}")
@@ -607,3 +612,51 @@ def open_tokenizer(path) -> TokenizerData:
         size = os.fstat(f.fileno()).st_size
         data = f.read()
     return parse(data, size)
+
+
+def verify_cobol_checks(data: TokenizerData) -> None:
+    """Run the two COBOL_EXTRA_CHECKS on an already-parsed, already-valid file.
+
+    `data` is a TokenizerData from `parse`/`open_tokenizer`, so the seven
+    READER_CHECKS have already passed. These two checks are the extra ordering
+    and class-table invariants the COBOL reader verifies before it uses a table;
+    running them here lets the Broken_File_Generator and its tests target them
+    by name. Raises TokenizerFormatError naming the failing check (one of
+    COBOL_EXTRA_CHECKS) and the affected section on the first violation; returns
+    None when both checks pass.
+
+    - `sorted_index_order`: every adjacent Sorted_Index pair is strictly
+      increasing by Token_Bytes under the unsigned, shorter-first byte-wise rule
+      (exactly Python's `bytes` comparison).
+    - `class_tables`: each of the eleven class/contraction sections is present,
+      and within each the ranges satisfy `start` <= `end` and
+      `start` > previous `end` + 1 (sorted, non-overlapping, non-touching).
+    """
+    tokens = data.tokens
+    index = data.sorted_index
+    for pos in range(1, len(index)):
+        prev_id, cur_id = index[pos - 1], index[pos]
+        if not tokens[prev_id] < tokens[cur_id]:
+            raise TokenizerFormatError(
+                "sorted_index_order",
+                "sorted_index",
+                f"entries {pos - 1} (id {prev_id}) and {pos} (id {cur_id}) "
+                f"are not strictly increasing",
+            )
+
+    for name in CLASS_SECTIONS:
+        if name not in data.classes:
+            raise TokenizerFormatError("class_tables", name, "section missing")
+        prev_end: int | None = None
+        for i, (start, end) in enumerate(data.classes[name]):
+            if start > end:
+                raise TokenizerFormatError(
+                    "class_tables", name, f"range {i}: start {start} greater than end {end}"
+                )
+            if prev_end is not None and start <= prev_end + 1:
+                raise TokenizerFormatError(
+                    "class_tables",
+                    name,
+                    f"range {i}: start {start} not greater than previous end {prev_end} + 1",
+                )
+            prev_end = end

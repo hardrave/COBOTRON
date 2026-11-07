@@ -404,3 +404,13 @@ A sketch of the descriptions (names are illustrative):
 - To get the value of one byte, use `FUNCTION ORD (byte) - 1`: `ORD` returns the 1-based position of a character in the character set, so subtracting 1 gives 0 to 255.
 - In a binary search, `COMPUTE MID = (LO + HI) / 2` into an integer item drops the fraction (COBOL truncates unless `ROUNDED` is written), which is what a midpoint needs.
 - The `regex` section has no NUL terminator. The COBOL tokenizer does not need it, but anything that passes it to C must copy it into a buffer and add a NUL byte (`X"00"`).
+## COBOL reader extra checks (M4)
+
+After the seven `READER_CHECKS` above, the COBOL reader runs two further checks before it uses any table. `verify_cobol_checks` in `tools/tokenizer_format.py` runs the same two from Python on an already-parsed, already-valid file (the Broken_File_Generator and its tests target them by name). Their names are the `COBOL_EXTRA_CHECKS` tuple; they are not part of `READER_CHECKS`, so the M1 check order above is unchanged.
+
+| Check | Fails when | Section reported |
+| --- | --- | --- |
+| sorted_index_order | an adjacent Sorted_Index pair is not strictly increasing by Token_Bytes under the unsigned, shorter-first byte-wise rule of "Sorted_Index ordering" above | `sorted_index` |
+| class_tables | one of the eleven class/contraction sections is absent, or a range has `start` greater than `end`, or a `start` is not greater than the previous range's `end` + 1 (overlapping or touching) | the section |
+
+The two checks assume the seven earlier checks have passed, so the sections exist with their stated entry counts. `sorted_index_order` reuses the comparison of "Sorted_Index ordering" (a prefix sorts before a longer string sharing it); `class_tables` reuses the range invariants of the "Class range" structure. The builder always produces a file that passes both; the checks guard against a hand-edited or corrupted file.
