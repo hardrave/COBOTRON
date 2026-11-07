@@ -25,9 +25,17 @@
 *>    4.9 GB weight file would be too small and fault on its last byte.
 *>  - A USAGE POINTER passed BY VALUE is already 64-bit, so the mmap addr
 *>    and the munmap pointer need no SIZE phrase.
-*>  - MAP_FAILED is (void *) -1 (all bits set), distinct from NULL; it is
-*>    built with SET PF-FAILED TO NULL then SET PF-FAILED DOWN BY 1 and
-*>    compared against the mmap result.
+*>  - mmap failure is MAP_FAILED = (void *) -1 (all 64 bits set), distinct
+*>    from NULL. Both the mmap-result check and the null-argument guards
+*>    compare the full 64 bits of a pointer by overlaying a POINTER with a
+*>    BINARY-DOUBLE UNSIGNED (PF-PTR-CHK / PF-PTR-BITS) and testing the
+*>    integer. GnuCOBOL 3.1.2's native `pointer = NULL` compare narrows to
+*>    the low 32 bits, so a valid mmap address whose low 32 bits happen to
+*>    be zero (a 4 GiB-aligned mapping, ~0.05% of the time) would be
+*>    wrongly rejected; the full-width integer test avoids that. The
+*>    mmap-result check rejects both 0 (NULL) and 0xFFFFFFFFFFFFFFFF
+*>    (MAP_FAILED); a NULL-only test would let a -1 pointer through and
+*>    fault on first access.
 *>  - Every CALL ends with RETURNING (into PF-FD / PF-RC / PF-RAW-PTR) so no
 *>    C return value leaks into RETURN-CODE, which the caller reads as the
 *>    Result_Code.
@@ -54,7 +62,12 @@ WORKING-STORAGE SECTION.
 01 PF-FD               BINARY-LONG.
 01 PF-RC               BINARY-LONG.
 01 PF-RAW-PTR          USAGE POINTER.
-01 PF-FAILED           USAGE POINTER.
+*> Full-64-bit pointer compare scratch: a POINTER overlaid by an integer
+*> so a pointer's whole width is tested (GnuCOBOL 3.1.2's `= NULL` narrows
+*> to 32 bits). MAP_FAILED = (void *) -1 = all 64 bits set.
+01 PF-PTR-CHK          USAGE POINTER.
+01 PF-PTR-BITS         REDEFINES PF-PTR-CHK BINARY-DOUBLE UNSIGNED.
+01 PF-MAP-FAILED-BITS  BINARY-DOUBLE UNSIGNED VALUE 18446744073709551615.
 01 PF-WS-LEN           BINARY-DOUBLE UNSIGNED.
 01 PF-MODE-SHIFTED     BINARY-LONG.
 01 PF-MODE-TYPE        BINARY-LONG.
@@ -139,7 +152,9 @@ MAIN-ENTRY.
 *> ---- PF-MAP-FILE: map a whole file read-only -----------------------
 ENTRY "PF-MAP-FILE" USING PF-PATH-PTR PF-MAP-PTR PF-MAP-LEN.
     *> Reject a null path pointer; outputs untouched, no system call.
-    IF PF-PATH-PTR = NULL
+    *> Full-width compare so the 32-bit `= NULL` narrowing cannot misfire.
+    SET PF-PTR-CHK TO PF-PATH-PTR
+    IF PF-PTR-BITS = 0
         MOVE -1 TO RETURN-CODE
         GOBACK
     END-IF
@@ -197,10 +212,11 @@ ENTRY "PF-MAP-FILE" USING PF-PATH-PTR PF-MAP-PTR PF-MAP-LEN.
                       BY VALUE SIZE 8 PF-OFFSET-0
                 RETURNING PF-RAW-PTR
     END-CALL
-    *> Build MAP_FAILED = (void *) -1 and reject it (and NULL).
-    SET PF-FAILED TO NULL
-    SET PF-FAILED DOWN BY 1
-    IF PF-RAW-PTR = PF-FAILED OR PF-RAW-PTR = NULL
+    *> Reject MAP_FAILED (all 64 bits set) and NULL (0). Full-width integer
+    *> compare: GnuCOBOL 3.1.2's `= NULL` narrows to the low 32 bits and
+    *> would wrongly reject a valid 4 GiB-aligned mapping (low 32 bits 0).
+    SET PF-PTR-CHK TO PF-RAW-PTR
+    IF PF-PTR-BITS = 0 OR PF-PTR-BITS = PF-MAP-FAILED-BITS
         PERFORM PF-CLOSE-FD
         MOVE -1 TO RETURN-CODE
         GOBACK

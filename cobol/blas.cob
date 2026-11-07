@@ -45,8 +45,12 @@ WORKING-STORAGE SECTION.
 *> Thread count received from OpenBLAS; copied to the caller only after the
 *> >= 1 check passes, so a bad count leaves the caller's item untouched.
 01 BL-WS-THREADS       BINARY-LONG.
-*> Scratch pointer for null-checking a BY REFERENCE group argument.
+*> Scratch pointer for null-checking a BY REFERENCE group or pointer
+*> argument. BL-ADDR-BITS overlays its full 64 bits as an integer so the
+*> null test compares the whole width; GnuCOBOL 3.1.2's `= NULL` narrows
+*> to the low 32 bits, which can misjudge a 4 GiB-aligned address.
 01 BL-ADDR-CHK         USAGE POINTER.
+01 BL-ADDR-BITS        REDEFINES BL-ADDR-CHK BINARY-DOUBLE UNSIGNED.
 
 LINKAGE SECTION.
 *> ---- GEMV_Operation parameters -------------------------------------
@@ -92,17 +96,19 @@ ENTRY "BL-GEMV" USING BL-W-PTR BL-X BL-Y BL-N BL-K.
         MOVE -1 TO RETURN-CODE
         GOBACK
     END-IF
-    IF BL-W-PTR = NULL
+    *> Full-width null tests; the 32-bit `= NULL` compare could misfire.
+    SET BL-ADDR-CHK TO BL-W-PTR
+    IF BL-ADDR-BITS = 0
         MOVE -1 TO RETURN-CODE
         GOBACK
     END-IF
     SET BL-ADDR-CHK TO ADDRESS OF BL-X
-    IF BL-ADDR-CHK = NULL
+    IF BL-ADDR-BITS = 0
         MOVE -1 TO RETURN-CODE
         GOBACK
     END-IF
     SET BL-ADDR-CHK TO ADDRESS OF BL-Y
-    IF BL-ADDR-CHK = NULL
+    IF BL-ADDR-BITS = 0
         MOVE -1 TO RETURN-CODE
         GOBACK
     END-IF
@@ -133,7 +139,19 @@ ENTRY "BL-GEMM" USING BL-A-PTR BL-B-PTR BL-C-PTR BL-M BL-K BL-N.
         MOVE -1 TO RETURN-CODE
         GOBACK
     END-IF
-    IF BL-A-PTR = NULL OR BL-B-PTR = NULL OR BL-C-PTR = NULL
+    *> Full-width null tests; the 32-bit `= NULL` compare could misfire.
+    SET BL-ADDR-CHK TO BL-A-PTR
+    IF BL-ADDR-BITS = 0
+        MOVE -1 TO RETURN-CODE
+        GOBACK
+    END-IF
+    SET BL-ADDR-CHK TO BL-B-PTR
+    IF BL-ADDR-BITS = 0
+        MOVE -1 TO RETURN-CODE
+        GOBACK
+    END-IF
+    SET BL-ADDR-CHK TO BL-C-PTR
+    IF BL-ADDR-BITS = 0
         MOVE -1 TO RETURN-CODE
         GOBACK
     END-IF
