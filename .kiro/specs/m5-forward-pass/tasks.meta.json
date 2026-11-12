@@ -1,0 +1,351 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add the M5 variables, object-module rules, binary rules and phony targets to the Makefile": [
+      {
+        "executionId": "ab9415c9-38d0-41fc-9d08-c9cf939f0a04",
+        "chatSessionId": "sess_3902fec9-df9f-45f7-84b2-d4f16ac3a304",
+        "timestamp": 1794326355565
+      },
+      {
+        "executionId": "ab9415c9-38d0-41fc-9d08-c9cf939f0a04",
+        "chatSessionId": "sess_3902fec9-df9f-45f7-84b2-d4f16ac3a304",
+        "timestamp": 1794327316098
+      }
+    ],
+    "1.3 Add the per-operator reference writers to `tools/oracle.py`": [
+      {
+        "executionId": "ab9415c9-38d0-41fc-9d08-c9cf939f0a04",
+        "chatSessionId": "sess_3902fec9-df9f-45f7-84b2-d4f16ac3a304",
+        "timestamp": 1794326362075
+      },
+      {
+        "executionId": "ab9415c9-38d0-41fc-9d08-c9cf939f0a04",
+        "chatSessionId": "sess_3902fec9-df9f-45f7-84b2-d4f16ac3a304",
+        "timestamp": 1794327323510
+      }
+    ],
+    "1.2 Add the `WL-HEADER-SCALARS` accessor to the Weight_Loader and verify it against the architecture copybook": [
+      {
+        "executionId": "ab9415c9-38d0-41fc-9d08-c9cf939f0a04",
+        "chatSessionId": "sess_3902fec9-df9f-45f7-84b2-d4f16ac3a304",
+        "timestamp": 1794327334748
+      },
+      {
+        "executionId": "ab9415c9-38d0-41fc-9d08-c9cf939f0a04",
+        "chatSessionId": "sess_3902fec9-df9f-45f7-84b2-d4f16ac3a304",
+        "timestamp": 1794327814885
+      }
+    ],
+    "1. Makefile wiring, the loader header-scalar accessor, and the Oracle references": [
+      {
+        "executionId": "ab9415c9-38d0-41fc-9d08-c9cf939f0a04",
+        "chatSessionId": "sess_3902fec9-df9f-45f7-84b2-d4f16ac3a304",
+        "timestamp": 1794327814938
+      }
+    ],
+    "2.1 Write the three copybooks, the seven runtime skeletons, the `cobotron` main stub, the harness, and implement `RN-NORM`": [
+      {
+        "executionId": "77e4f0ad-4f50-4e10-b0bf-111ab732e47b",
+        "chatSessionId": "sess_d760d59d-2aad-4526-963d-2337bb14e481",
+        "timestamp": 1794328036460
+      },
+      {
+        "executionId": "77e4f0ad-4f50-4e10-b0bf-111ab732e47b",
+        "chatSessionId": "sess_d760d59d-2aad-4526-963d-2337bb14e481",
+        "timestamp": 1794329612228
+      }
+    ],
+    "2.2 Write the RMSNorm property test in `tests/python/test_rmsnorm_prop.py`": [
+      {
+        "executionId": "662d598f-cc54-46ca-9e4c-abd6b6556344",
+        "chatSessionId": "sess_5bbcef98-2ba5-42cf-866a-455d14285c9c",
+        "timestamp": 1794351405330
+      },
+      {
+        "executionId": "662d598f-cc54-46ca-9e4c-abd6b6556344",
+        "chatSessionId": "sess_5bbcef98-2ba5-42cf-866a-455d14285c9c",
+        "timestamp": 1794351726945
+      }
+    ],
+    "2. RMSNorm, the operator skeletons, the shared copybooks, and the probe harness": [
+      {
+        "executionId": "662d598f-cc54-46ca-9e4c-abd6b6556344",
+        "chatSessionId": "sess_5bbcef98-2ba5-42cf-866a-455d14285c9c",
+        "timestamp": 1794351727002
+      }
+    ],
+    "3.1 Implement `RP-INIT` and compare the tables to the Oracle": [
+      {
+        "executionId": "036da64c-b327-45fd-ba3d-5dd9fa9ae861",
+        "chatSessionId": "sess_540cd044-e7b0-47c4-85c9-f453a035b6c7",
+        "timestamp": 1794351807283
+      },
+      {
+        "executionId": "036da64c-b327-45fd-ba3d-5dd9fa9ae861",
+        "chatSessionId": "sess_540cd044-e7b0-47c4-85c9-f453a035b6c7",
+        "timestamp": 1794352898194
+      }
+    ],
+    "3.2 Implement `RP-ROTATE` and compare rotated heads to the Oracle": [
+      {
+        "executionId": "036da64c-b327-45fd-ba3d-5dd9fa9ae861",
+        "chatSessionId": "sess_540cd044-e7b0-47c4-85c9-f453a035b6c7",
+        "timestamp": 1794352905928
+      },
+      {
+        "executionId": "036da64c-b327-45fd-ba3d-5dd9fa9ae861",
+        "chatSessionId": "sess_540cd044-e7b0-47c4-85c9-f453a035b6c7",
+        "timestamp": 1794353900564
+      }
+    ],
+    "3.3 Write the RoPE property test in `tests/python/test_rope_prop.py`": [
+      {
+        "executionId": "036da64c-b327-45fd-ba3d-5dd9fa9ae861",
+        "chatSessionId": "sess_540cd044-e7b0-47c4-85c9-f453a035b6c7",
+        "timestamp": 1794353907592
+      },
+      {
+        "executionId": "036da64c-b327-45fd-ba3d-5dd9fa9ae861",
+        "chatSessionId": "sess_540cd044-e7b0-47c4-85c9-f453a035b6c7",
+        "timestamp": 1794354789006
+      }
+    ],
+    "3. RoPE tables and rotate-half application": [
+      {
+        "executionId": "036da64c-b327-45fd-ba3d-5dd9fa9ae861",
+        "chatSessionId": "sess_540cd044-e7b0-47c4-85c9-f453a035b6c7",
+        "timestamp": 1794354789058
+      }
+    ],
+    "4.1 Implement `KV-RESET`/`KV-STORE`/`KV-READ` and an example round-trip test": [
+      {
+        "executionId": "d9cc85c6-9d28-43a2-836f-3668198217c5",
+        "chatSessionId": "sess_dba52c0f-67cb-48f4-bbcc-9ae98934a0e1",
+        "timestamp": 1794355912009
+      },
+      {
+        "executionId": "d9cc85c6-9d28-43a2-836f-3668198217c5",
+        "chatSessionId": "sess_dba52c0f-67cb-48f4-bbcc-9ae98934a0e1",
+        "timestamp": 1794356562014
+      }
+    ],
+    "4.2 Write the KV-cache property test in `tests/python/test_kv_cache_prop.py`": [
+      {
+        "executionId": "d9cc85c6-9d28-43a2-836f-3668198217c5",
+        "chatSessionId": "sess_dba52c0f-67cb-48f4-bbcc-9ae98934a0e1",
+        "timestamp": 1794356568351
+      },
+      {
+        "executionId": "d9cc85c6-9d28-43a2-836f-3668198217c5",
+        "chatSessionId": "sess_dba52c0f-67cb-48f4-bbcc-9ae98934a0e1",
+        "timestamp": 1794356858521
+      }
+    ],
+    "4. Key/value cache in shared storage": [
+      {
+        "executionId": "d9cc85c6-9d28-43a2-836f-3668198217c5",
+        "chatSessionId": "sess_dba52c0f-67cb-48f4-bbcc-9ae98934a0e1",
+        "timestamp": 1794356858588
+      }
+    ],
+    "5.1 Implement `AT-ATTEND` and compare the attention stages to the Oracle": [
+      {
+        "executionId": "42546525-6922-4408-87d9-f55e15df2ff8",
+        "chatSessionId": "sess_02fea81b-ab84-4c22-b793-aed1e8f99741",
+        "timestamp": 1794357124208
+      },
+      {
+        "executionId": "42546525-6922-4408-87d9-f55e15df2ff8",
+        "chatSessionId": "sess_02fea81b-ab84-4c22-b793-aed1e8f99741",
+        "timestamp": 1794358236489
+      }
+    ],
+    "5.2 Write the attention property test in `tests/python/test_attention_prop.py`": [
+      {
+        "executionId": "ac268cbc-aa53-42dd-a6d7-419fbd92d096",
+        "chatSessionId": "sess_166ab522-4a8b-404a-8ccf-f3b19daf8a2a",
+        "timestamp": 1794358331038
+      },
+      {
+        "executionId": "ac268cbc-aa53-42dd-a6d7-419fbd92d096",
+        "chatSessionId": "sess_166ab522-4a8b-404a-8ccf-f3b19daf8a2a",
+        "timestamp": 1794358833451
+      }
+    ],
+    "5. Grouped-query attention with a stable softmax": [
+      {
+        "executionId": "ac268cbc-aa53-42dd-a6d7-419fbd92d096",
+        "chatSessionId": "sess_166ab522-4a8b-404a-8ccf-f3b19daf8a2a",
+        "timestamp": 1794358833482
+      }
+    ],
+    "6.1 Implement `FN-SWIGLU` and compare the swiglu stage to the Oracle": [
+      {
+        "executionId": "49fd06b4-be51-45b0-9794-515df3c89b08",
+        "chatSessionId": "sess_0cab409a-ded5-4b91-baac-b93a2429e362",
+        "timestamp": 1794360250219
+      },
+      {
+        "executionId": "49fd06b4-be51-45b0-9794-515df3c89b08",
+        "chatSessionId": "sess_0cab409a-ded5-4b91-baac-b93a2429e362",
+        "timestamp": 1794361645529
+      }
+    ],
+    "6.2 Write the SwiGLU property test in `tests/python/test_ffn_prop.py`": [
+      {
+        "executionId": "b49f5648-1492-4c86-ac36-46ec5b15c791",
+        "chatSessionId": "sess_c7e2e258-48c9-48d9-9824-f3b5323a9769",
+        "timestamp": 1794361704912
+      },
+      {
+        "executionId": "b49f5648-1492-4c86-ac36-46ec5b15c791",
+        "chatSessionId": "sess_c7e2e258-48c9-48d9-9824-f3b5323a9769",
+        "timestamp": 1794361953946
+      }
+    ],
+    "6. SwiGLU feed-forward activation": [
+      {
+        "executionId": "b49f5648-1492-4c86-ac36-46ec5b15c791",
+        "chatSessionId": "sess_c7e2e258-48c9-48d9-9824-f3b5323a9769",
+        "timestamp": 1794361954024
+      }
+    ],
+    "7.1 Implement `FW-TOKEN` and compare a single-position forward to the Oracle": [
+      {
+        "executionId": "ecc23bf9-afe5-4e27-aef2-7e120e688d0d",
+        "chatSessionId": "sess_b002a803-334b-482f-b9db-ce53994c4994",
+        "timestamp": 1794362024851
+      },
+      {
+        "executionId": "ecc23bf9-afe5-4e27-aef2-7e120e688d0d",
+        "chatSessionId": "sess_b002a803-334b-482f-b9db-ce53994c4994",
+        "timestamp": 1794366010575
+      }
+    ],
+    "7.2 Write the forward-pass property test in `tests/python/test_forward_determinism.py`": [
+      {
+        "executionId": "ecc23bf9-afe5-4e27-aef2-7e120e688d0d",
+        "chatSessionId": "sess_b002a803-334b-482f-b9db-ce53994c4994",
+        "timestamp": 1794366023708
+      },
+      {
+        "executionId": "03ba20cf-7254-4d2d-871f-a7eaa24faf82",
+        "chatSessionId": "sess_995ccc61-78fa-4c29-9dc9-b1c2b32eeb7c",
+        "timestamp": 1794366948195
+      },
+      {
+        "executionId": "03ba20cf-7254-4d2d-871f-a7eaa24faf82",
+        "chatSessionId": "sess_995ccc61-78fa-4c29-9dc9-b1c2b32eeb7c",
+        "timestamp": 1794369135117
+      }
+    ],
+    "7. Compose the forward pass and wire the seven projections": [
+      {
+        "executionId": "03ba20cf-7254-4d2d-871f-a7eaa24faf82",
+        "chatSessionId": "sess_995ccc61-78fa-4c29-9dc9-b1c2b32eeb7c",
+        "timestamp": 1794369135203
+      }
+    ],
+    "8.1 Write `tests/cobol/forward-dump.cob` and a fast format check": [
+      {
+        "executionId": "bab618bc-95e4-42a4-a946-74a09e28a114",
+        "chatSessionId": "sess_f87c47ae-69bc-477e-bcf8-9cb08d86ccb8",
+        "timestamp": 1794372272072
+      },
+      {
+        "executionId": "bab618bc-95e4-42a4-a946-74a09e28a114",
+        "chatSessionId": "sess_f87c47ae-69bc-477e-bcf8-9cb08d86ccb8",
+        "timestamp": 1794373608177
+      }
+    ],
+    "8. Stage_Dumper for the gate": [
+      {
+        "executionId": "bab618bc-95e4-42a4-a946-74a09e28a114",
+        "chatSessionId": "sess_f87c47ae-69bc-477e-bcf8-9cb08d86ccb8",
+        "timestamp": 1794373608237
+      }
+    ],
+    "9.1 Write `tools/m5_gate.py` and unit-test its comparison, triangle extraction and argmax": [
+      {
+        "executionId": "19e6bd33-d5cd-4159-953b-599c747288d8",
+        "chatSessionId": "sess_87be4f6f-ed3a-4e63-97f1-ecdbc46019cb",
+        "timestamp": 1794440951407
+      },
+      {
+        "executionId": "19e6bd33-d5cd-4159-953b-599c747288d8",
+        "chatSessionId": "sess_87be4f6f-ed3a-4e63-97f1-ecdbc46019cb",
+        "timestamp": 1794441670881
+      }
+    ],
+    "9. The M5_Gate orchestrator": [
+      {
+        "executionId": "19e6bd33-d5cd-4159-953b-599c747288d8",
+        "chatSessionId": "sess_87be4f6f-ed3a-4e63-97f1-ecdbc46019cb",
+        "timestamp": 1794441670918
+      }
+    ],
+    "10.1 Link `build/cobotron` and confirm the FFI audit stays green": [
+      {
+        "executionId": "ed602990-1728-4cd7-82d4-a5317b920ede",
+        "chatSessionId": "sess_1d45d002-1e06-4923-b425-4eeb4c99dc1b",
+        "timestamp": 1794442157703
+      },
+      {
+        "executionId": "ed602990-1728-4cd7-82d4-a5317b920ede",
+        "chatSessionId": "sess_1d45d002-1e06-4923-b425-4eeb4c99dc1b",
+        "timestamp": 1794442289251
+      }
+    ],
+    "10. Build integration and the FFI audit": [
+      {
+        "executionId": "ed602990-1728-4cd7-82d4-a5317b920ede",
+        "chatSessionId": "sess_1d45d002-1e06-4923-b425-4eeb4c99dc1b",
+        "timestamp": 1794442289302
+      }
+    ],
+    "11. Checkpoint: the full 42-position M5_Gate, full property profiles, and the M5 suite": [
+      {
+        "executionId": "b69f1595-5ecd-4a46-9b89-ab5f664724d0",
+        "chatSessionId": "sess_b05d84e7-16d0-4b8c-b73a-e051502a51ee",
+        "timestamp": 1794442422445
+      },
+      {
+        "executionId": "b69f1595-5ecd-4a46-9b89-ab5f664724d0",
+        "chatSessionId": "sess_b05d84e7-16d0-4b8c-b73a-e051502a51ee",
+        "timestamp": 1794448014032
+      }
+    ],
+    "12.1 Run the M5 milestone gate": [
+      {
+        "executionId": "6a9fde77-0a78-4a70-aec9-f2e41e0495f9",
+        "chatSessionId": "sess_b60f6f2a-598b-4205-bd5c-133e2288a2da",
+        "timestamp": 1794452110917
+      },
+      {
+        "executionId": "6a9fde77-0a78-4a70-aec9-f2e41e0495f9",
+        "chatSessionId": "sess_b60f6f2a-598b-4205-bd5c-133e2288a2da",
+        "timestamp": 1794455538360
+      }
+    ],
+    "12.2 Commit the milestone": [
+      {
+        "executionId": "6a9fde77-0a78-4a70-aec9-f2e41e0495f9",
+        "chatSessionId": "sess_b60f6f2a-598b-4205-bd5c-133e2288a2da",
+        "timestamp": 1794455545506
+      },
+      {
+        "executionId": "6a9fde77-0a78-4a70-aec9-f2e41e0495f9",
+        "chatSessionId": "sess_b60f6f2a-598b-4205-bd5c-133e2288a2da",
+        "timestamp": 1794455650880
+      }
+    ],
+    "12. Milestone gate and commit": [
+      {
+        "executionId": "6a9fde77-0a78-4a70-aec9-f2e41e0495f9",
+        "chatSessionId": "sess_b60f6f2a-598b-4205-bd5c-133e2288a2da",
+        "timestamp": 1794455650966
+      }
+    ]
+  }
+}
