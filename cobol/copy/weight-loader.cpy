@@ -41,3 +41,18 @@
 01 WL-TENSOR-POINTER    USAGE POINTER.
 01 WL-TENSOR-DIM0       BINARY-LONG.
 01 WL-TENSOR-DIM1       BINARY-LONG.
+*> ---- Header_Scalars accessor parameter (M5, additive) --------------
+*> WL-SCALARS : out - the six validated header scalars the forward pass
+*> needs, filled by CALL "WL-HEADER-SCALARS" USING WL-SCALARS after a
+*> successful WL-LOAD. When no load is active the accessor returns -1 and
+*> leaves this record untouched. The five rope/eps values are COMP-2 (C
+*> double, f64) copied bit-for-bit from the header fields; WL-S-ROPE-ORIG-MAX
+*> is BINARY-LONG (C int) copied from the i32 original_max_position field.
+*> Purely additive: the three M3 records above are unchanged.
+01 WL-SCALARS.
+   05 WL-S-RMS-NORM-EPS    COMP-2.
+   05 WL-S-ROPE-THETA      COMP-2.
+   05 WL-S-ROPE-FACTOR     COMP-2.
+   05 WL-S-ROPE-LOW-FREQ   COMP-2.
+   05 WL-S-ROPE-HIGH-FREQ  COMP-2.
+   05 WL-S-ROPE-ORIG-MAX   BINARY-LONG.

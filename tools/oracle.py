@@ -441,6 +441,125 @@ def write_query_projection_reference(weights, out_path: Path) -> int:
     return int(q.shape[0])
 
 
+# --- per-operator references (task 1.3, Requirement 10.4) -------------------
+
+# The token whose embedding row seeds the single-vector operator references
+# (RMSNorm, RoPE, SwiGLU): the first acceptance-prompt id, <|begin_of_text|> =
+# 128000, matching the query-projection reference and the per-operator drivers.
+REF_TOKEN = QUERY_REF_TOKEN
+
+# The RoPE operator reference rotates a head at this position by default: a
+# non-zero position, so the rotation is a genuine change and not the identity.
+ROPE_REF_POSITION = 7
+
+
+def _save_npy(array: np.ndarray, out_path: Path) -> int:
+    """Write `array` as a C-contiguous float32 `.npy` atomically; return its size."""
+    array = np.ascontiguousarray(array, dtype=np.float32)
+    with atomic_output(out_path) as handle:
+        np.save(handle, array, allow_pickle=False)
+    return int(array.size)
+
+
+def write_rmsnorm_reference(weights, out_path: Path) -> int:
+    """Write `rms_norm(E[128000], layer.0.attn_norm)` as a 2048-element `.npy`.
+
+    The dedicated reference for the RMSNorm per-operator gate: the raw
+    `tok_embeddings` row for the first acceptance-prompt id, normalised by the
+    Oracle's `rms_norm` with the `layer.0.attn_norm` weight. This is exactly the
+    Oracle's `attn_norm` Stage for a one-token prompt of that id, and the COBOL
+    `test-rmsnorm` driver compares its RMSNorm output against it. Written
+    atomically so a failure leaves no partial file (R10.4).
+    """
+    emb = embeddings(weights, [REF_TOKEN])[0]  # [hidden]
+    weight = np.asarray(weights.tensor("layer.0.attn_norm"), dtype=np.float32)  # [hidden]
+    return _save_npy(rms_norm(emb, weight), out_path)  # [2048]
+
+
+def write_rope_table_reference(weights, out_path: Path) -> int:
+    """Write the RoPE cos/sin tables as a `[2, 2048, 32]` float32 `.npy`.
+
+    Index 0 is the cosine table and index 1 the sine table; entry `[.., p, i]`
+    holds cos/sin(p * inv_freqᵢ) for position p in 0..2047 and pair i in 0..31,
+    with the Llama 3-scaled inverse frequencies the Oracle uses
+    (`llama3_inv_freq`). The COBOL RoPE_Init fills `RP-COS`/`RP-SIN` of the same
+    2048x32 shape, so its dump is this array's bytes (the whole cosine table
+    then the whole sine table). `weights` is accepted for a uniform writer
+    signature; the tables come from the Architecture_Constants, which the
+    weight-file header is validated to match. Written atomically (R10.4).
+    """
+    inv_freq = llama3_inv_freq()  # [32]
+    positions = np.arange(MAX_POSITIONS, dtype=np.float32)  # [2048]
+    freqs = positions[:, None] * inv_freq[None, :]  # [2048, 32]
+    table = np.stack([np.cos(freqs), np.sin(freqs)], axis=0)  # [2, 2048, 32]
+    return _save_npy(table, out_path)
+
+
+def write_rope_reference(
+    weights, out_dir: Path, position: int = ROPE_REF_POSITION
+) -> dict[str, int]:
+    """Write the RoPE per-operator references under `out_dir`; return {name: count}.
+
+    Three `.npy` files, all derived from the same weights and all for layer 0,
+    that the COBOL `test-rope` driver consumes with one `compare_dump.py` each:
+
+    - `rope_head.npy` [64]: the Oracle `apply_rope` of query head 0 (the first
+      64 elements of the `wq` projection of `attn_norm(E[128000])`) rotated at
+      `position`. A non-zero position, so the result is a real rotation; the
+      COBOL driver rotates the same head with `RP-ROTATE` and compares.
+    - `q_rope.npy` [2048] and `k_rope.npy` [512]: the Oracle layer-0 `q_rope`
+      and `k_rope` Stage rows for a one-token (position 0) prompt of 128000, the
+      RoPE-in-context rows the COBOL forward path reproduces at position 0.
+
+    Each file is written atomically, one at a time (R10.4).
+    """
+    stages: dict[str, np.ndarray] = {}
+    run_layer(weights, [REF_TOKEN], index=0, stages=stages)
+    head0 = stages["wq"][0][: C.HEAD_DIM]  # [64], the pre-RoPE query head 0
+    cos, sin = rope_cos_sin(np.asarray([position], dtype=np.int64), llama3_inv_freq())
+    rotated = apply_rope(head0[None, None, :], cos, sin)[0, 0]  # [64]
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    arrays = (
+        ("rope_head", rotated),
+        ("q_rope", stages["q_rope"][0]),  # [2048]
+        ("k_rope", stages["k_rope"][0]),  # [512]
+    )
+    return {name: _save_npy(array, out_dir / f"{name}.npy") for name, array in arrays}
+
+
+def write_attention_reference(weights, out_path: Path) -> int:
+    """Write the layer-0 `attn_context` for query head 0 over a two-position cache.
+
+    The dedicated reference for the attention per-operator gate. The first two
+    acceptance-prompt ids are run through Oracle layer 0; the reference is the
+    `attn_context` Stage row for the second (query) position restricted to query
+    head 0. Grouped-query head 0 attends to key/value head 0 over the two causal
+    positions, keys from the Oracle `k_rope` and values from `wv`. 64 elements.
+    Written atomically (R10.4).
+    """
+    prompt = acceptance_prompt_ids()[:2]
+    stages: dict[str, np.ndarray] = {}
+    run_layer(weights, prompt, index=0, stages=stages)
+    context = stages["attn_context"]  # [2, 2048]
+    return _save_npy(context[1][: C.HEAD_DIM], out_path)  # head 0 at position 1, [64]
+
+
+def write_ffn_reference(weights, out_path: Path) -> int:
+    """Write the layer-0 `swiglu` row 0 as an 8192-element `.npy`.
+
+    The dedicated reference for the SwiGLU per-operator gate: the Oracle layer-0
+    `swiglu` Stage for a one-token (position 0) prompt of 128000, i.e.
+    `silu(w1 row 0) * w3 row 0` elementwise over the 8192 intermediate channels.
+    The COBOL `test-ffn` driver feeds the Oracle `w1`/`w3` row 0 to `FN-SWIGLU`
+    and compares against this. Written atomically (R10.4).
+    """
+    stages: dict[str, np.ndarray] = {}
+    run_layer(weights, [REF_TOKEN], index=0, stages=stages)
+    return _save_npy(stages["swiglu"][0], out_path)  # [8192]
+
+
 # --- verification mode (task 7.1, Requirement 13) ---------------------------
 
 
@@ -790,6 +909,50 @@ def _run_query_ref(args) -> int:
     return 0
 
 
+def _run_rmsnorm_ref(args) -> int:
+    out_path = Path(args.rmsnorm_ref)
+    with load_weights(args.weights) as weights:
+        count = write_rmsnorm_reference(weights, out_path)
+    print(f"{PREFIX} RMSNORM-REF: wrote {count} values to {args.rmsnorm_ref}", flush=True)
+    return 0
+
+
+def _run_rope_table_ref(args) -> int:
+    out_path = Path(args.rope_table_ref)
+    with load_weights(args.weights) as weights:
+        count = write_rope_table_reference(weights, out_path)
+    print(f"{PREFIX} ROPE-TABLE-REF: wrote {count} values to {args.rope_table_ref}", flush=True)
+    return 0
+
+
+def _run_rope_ref(args) -> int:
+    out_dir = Path(args.rope_ref)
+    with load_weights(args.weights) as weights:
+        counts = write_rope_reference(weights, out_dir, position=args.rope_pos)
+    summary = ", ".join(f"{name} ({count})" for name, count in counts.items())
+    print(
+        f"{PREFIX} ROPE-REF: wrote {summary} under {args.rope_ref} at position {args.rope_pos}",
+        flush=True,
+    )
+    return 0
+
+
+def _run_attention_ref(args) -> int:
+    out_path = Path(args.attention_ref)
+    with load_weights(args.weights) as weights:
+        count = write_attention_reference(weights, out_path)
+    print(f"{PREFIX} ATTENTION-REF: wrote {count} values to {args.attention_ref}", flush=True)
+    return 0
+
+
+def _run_ffn_ref(args) -> int:
+    out_path = Path(args.ffn_ref)
+    with load_weights(args.weights) as weights:
+        count = write_ffn_reference(weights, out_path)
+    print(f"{PREFIX} FFN-REF: wrote {count} values to {args.ffn_ref}", flush=True)
+    return 0
+
+
 def _run_verify(args) -> int:
     with load_weights(args.weights) as weights:
         passed = verify(weights, Path(args.checkpoint))
@@ -827,6 +990,37 @@ def main(argv: list[str] | None = None) -> int:
         help="write the raw-embedding WQ·E[128000] query-projection reference to PATH",
     )
     parser.add_argument(
+        "--rmsnorm-ref",
+        metavar="PATH",
+        help="write the rms_norm(E[128000], layer.0.attn_norm) reference to PATH",
+    )
+    parser.add_argument(
+        "--rope-table-ref",
+        metavar="PATH",
+        help="write the [2, 2048, 32] RoPE cos/sin tables reference to PATH",
+    )
+    parser.add_argument(
+        "--rope-ref",
+        metavar="DIR",
+        help="write the RoPE rope_head/q_rope/k_rope references as .npy files under DIR",
+    )
+    parser.add_argument(
+        "--rope-pos",
+        type=int,
+        default=ROPE_REF_POSITION,
+        help=f"position for the --rope-ref rotated head (default {ROPE_REF_POSITION})",
+    )
+    parser.add_argument(
+        "--attention-ref",
+        metavar="PATH",
+        help="write the layer-0 attn_context (query head 0, two-position cache) to PATH",
+    )
+    parser.add_argument(
+        "--ffn-ref",
+        metavar="PATH",
+        help="write the layer-0 swiglu row 0 reference to PATH",
+    )
+    parser.add_argument(
         "--verify",
         action="store_true",
         help="verify the Forward_Pass against Hugging Face transformers (checkpoint run)",
@@ -843,6 +1037,16 @@ def main(argv: list[str] | None = None) -> int:
             return _run_verify(args)
         if args.query_ref is not None:
             return _run_query_ref(args)
+        if args.rmsnorm_ref is not None:
+            return _run_rmsnorm_ref(args)
+        if args.rope_table_ref is not None:
+            return _run_rope_table_ref(args)
+        if args.rope_ref is not None:
+            return _run_rope_ref(args)
+        if args.attention_ref is not None:
+            return _run_attention_ref(args)
+        if args.ffn_ref is not None:
+            return _run_ffn_ref(args)
         if args.dump is None:
             args.dump = str(DEFAULT_DUMP_DIR)
         return _run_dump(args)

@@ -13,6 +13,7 @@
 *>                               WL-TENSOR-DIM0 WL-TENSOR-DIM1
 *>   CALL "WL-UNMAP"
 *>   CALL "WL-CHECKSUM-BUF" USING <buf-ptr> <out-A> <out-B>
+*>   CALL "WL-HEADER-SCALARS" USING WL-SCALARS   (M5, additive)
 *> Every operation leaves 0 in RETURN-CODE on success and -1 otherwise.
 *>
 *> ---- Task 4.1 scope -------------------------------------------------
@@ -125,6 +126,20 @@ LINKAGE SECTION.
 01 WL-CB-PTR            USAGE POINTER.
 01 WL-CB-LOW            BINARY-DOUBLE UNSIGNED.
 01 WL-CB-HIGH           BINARY-DOUBLE UNSIGNED.
+
+*> ---- Header_Scalars accessor parameter (M5, additive) --------------
+*> WL-SCALARS: out - the six validated header scalars the forward pass
+*> reads via WL-HEADER-SCALARS. The caller-side description lives in
+*> cobol/copy/weight-loader.cpy; this LINKAGE description must match its
+*> layout byte for byte (five COMP-2 f64 then one BINARY-LONG i32 = 44
+*> bytes), since CALL ... USING passes the record BY REFERENCE.
+01 WL-SCALARS.
+   05 WL-S-RMS-NORM-EPS    COMP-2.
+   05 WL-S-ROPE-THETA      COMP-2.
+   05 WL-S-ROPE-FACTOR     COMP-2.
+   05 WL-S-ROPE-LOW-FREQ   COMP-2.
+   05 WL-S-ROPE-HIGH-FREQ  COMP-2.
+   05 WL-S-ROPE-ORIG-MAX   BINARY-LONG.
 
 *> ---- Header overlay (laid over the mapping start) ------------------
 *> Field offsets are those of docs/weight-format.md; native usages read
@@ -350,6 +365,34 @@ ENTRY "WL-CHECKSUM-BUF" USING WL-CB-PTR WL-CB-LOW WL-CB-HIGH.
     PERFORM WL-COMPUTE-CHECKSUM
     MOVE WL-CK-A TO WL-CB-LOW
     MOVE WL-CK-B TO WL-CB-HIGH
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- WL-HEADER-SCALARS: hand out the validated header scalars ------
+*> An additional ENTRY is a second callable name in the SAME program that
+*> shares this program's WORKING-STORAGE and the header overlay WL-LOAD
+*> laid over the mapping, so it returns the six header fields the loader
+*> already parsed and validated with no second read of the file. Before a
+*> successful load (and after WL-UNMAP) WL-LOADED-FLAG is not "Y": it then
+*> returns -1 and leaves WL-SCALARS untouched. Otherwise it copies the five
+*> f64 rope/eps values (COMP-2 to COMP-2, a bit-for-bit double copy) and the
+*> i32 original_max_position (BINARY-LONG) and returns 0. Like every ENTRY
+*> it ends in GOBACK and sits before the helper paragraphs: an ENTRY does
+*> not end the paragraph it precedes, so a helper placed ahead of it would
+*> fall through into this body (the ordering whose violation crashed
+*> PF-MAP-FILE in M2). This is a purely additive M5 accessor; the three M3
+*> entries above and their behaviour are unchanged.
+ENTRY "WL-HEADER-SCALARS" USING WL-SCALARS.
+    IF WL-LOADED-FLAG NOT = "Y"
+        MOVE -1 TO RETURN-CODE
+        GOBACK
+    END-IF
+    MOVE WL-H-RMS-NORM-EPS    TO WL-S-RMS-NORM-EPS
+    MOVE WL-H-ROPE-THETA      TO WL-S-ROPE-THETA
+    MOVE WL-H-ROPE-FACTOR     TO WL-S-ROPE-FACTOR
+    MOVE WL-H-ROPE-LOW-FREQ   TO WL-S-ROPE-LOW-FREQ
+    MOVE WL-H-ROPE-HIGH-FREQ  TO WL-S-ROPE-HIGH-FREQ
+    MOVE WL-H-ROPE-ORIG-MAX   TO WL-S-ROPE-ORIG-MAX
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
