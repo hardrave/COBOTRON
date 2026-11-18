@@ -254,6 +254,23 @@ The header field `ignore_merges` is 1 when `model.ignore_merges` is true in `tok
 
 Special_Tokens never come out of BPE: no merge result is a Special_Token id. In the input, Hugging Face finds the Special_Token texts first (as literal strings) and splits the text around them; only the text between them goes through the pretokenizer and BPE. The chat template of M4 is built from these Special_Tokens. The Special token entries give the literal text of each id, for that matching and for the detokenizer.
 
+### Chat template entries (`TK-CHAT`, `TK-CHAT-SYS`)
+
+`cobol/tokenizer-chat.cob` (program `TOKENIZER-CHAT`) assembles a chat prompt from one user question. It exposes two entries that share one assembly path (`CH-ASSEMBLE`) and differ only in the system message:
+
+- `TK-CHAT` uses the pinned default Llama system message.
+- `TK-CHAT-SYS` (added in M6) uses a caller-supplied `--system` message. Its `USING` list is `TK-CHAT-Q TK-CHAT-Q-LEN TK-SYS TK-SYS-LEN TK-CHAT-IDS TK-CHAT-CAP TK-CHAT-COUNT TK-CHAT-DIAG` — the two extra records `TK-SYS` (`PIC X(1048576)`, the message bytes) and `TK-SYS-LEN` sit ahead of `TK-CHAT`'s id buffer; the rest is `TK-CHAT`'s list unchanged. It reuses `TK-CHAT`'s result codes.
+
+Both assemble the same framing: `<|begin_of_text|>`, then the system / user / assistant header blocks (`<|start_header_id|>` id, role word, `<|end_header_id|>` id), the system and user blocks ending in `<|eot_id|>`, and the assistant block opening with `"\n\n"` and no `<|eot_id|>` (the model continues). The system-block body is exactly
+
+```text
+"\n\n" + S + "\n\n"
+```
+
+where `S` is the system message text. For `TK-CHAT`, `S` is the pinned default `"Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024"` (the dates are literals; the host clock is never read). For `TK-CHAT-SYS`, `S` is the caller's `--system` text. `S` is routed through `TK-ENCODE` like every other text run, so a Special_Token literal inside `S` becomes Regular_Token ids, never a special id.
+
+Because the two entries share `CH-ASSEMBLE` and differ only in `S`, feeding the exact default `S` through `TK-CHAT-SYS` reproduces `TK-CHAT`'s ids byte for byte (the M6 `build/test-chat-sys` parity test pins this). `TK-CHAT-SYS` is purely additive: the two new `TK-SYS` / `TK-SYS-LEN` records allocate no storage, the existing records are byte-identical, and the M4 framing, acceptance ids, and tokenizer fixtures are unchanged.
+
 ## Pretokenizer_Regex
 
 The `Split` step of `tokenizer.json` uses this pattern (`EXPECTED_PATTERN` in `tools/tokenizer_format.py`; shown exactly, with single backslashes, as the file stores it):

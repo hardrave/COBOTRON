@@ -188,6 +188,17 @@ LINKAGE SECTION.
     05  TK-CHAT-REQUIRED BINARY-LONG.
     05  TK-CHAT-BUDGET   BINARY-LONG.
 
+*> TK-CHAT-SYS extra parameters (additive, M6). TK-CHAT-SYS takes the two
+*> records below ahead of TK-CHAT's TK-CHAT-IDS, so its USING list is
+*> TK-CHAT-Q TK-CHAT-Q-LEN TK-SYS TK-SYS-LEN TK-CHAT-IDS TK-CHAT-CAP
+*> TK-CHAT-COUNT TK-CHAT-DIAG. TK-SYS(1:TK-SYS-LEN) is the custom system
+*> message text (the S of the "\n\n" + S + "\n\n" system block). Adding
+*> these two LINKAGE records allocates no storage and leaves every existing
+*> record byte-identical, so the four M4 tokenizer programs compile over
+*> the same layouts and still produce byte-identical output.
+01  TK-SYS       PIC X(1048576).
+01  TK-SYS-LEN   BINARY-LONG.
+
 *> ==== Read-only overlays laid over the mapped file ====
 *> Each is pointed at an address in the mapping with SET ADDRESS OF ... TO
 *> <pointer>; no storage is allocated for a LINKAGE item. Field offsets are

@@ -22,7 +22,8 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-m1 test-m2 test-blas test-platform test-ffi-audit \
         test-m3 test-weight-loader test-query-projection \
         test-m4 test-tokenizer \
-        test-m5 test-rmsnorm test-rope test-attention test-ffn test-header-scalars
+        test-m5 test-rmsnorm test-rope test-attention test-ffn test-header-scalars \
+        test-sampler test-chat-sys test-m6
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -280,6 +281,12 @@ test-ffn: build/test-ffn ## Per-task gate: SwiGLU vs the Oracle swiglu row
 test-header-scalars: build/test-header-scalars ## Per-task gate: WL-HEADER-SCALARS vs arch cpy
 	@build/test-header-scalars
 
+test-sampler: build/test-sampler ## Per-task gate: Sampler selection rules on constructed logits
+	@build/test-sampler
+
+test-chat-sys: build/test-chat-sys ## Per-task gate: TK-CHAT-SYS parity with TK-CHAT
+	@build/test-chat-sys
+
 test-m5: ## Build cobotron+drivers; run operators, full props, FFI audit, M5_Gate
 	@for b in build/cobotron build/test-rmsnorm build/test-rope build/test-attention \
 	          build/test-ffn build/forward-dump build/forward-harness; do \
@@ -311,6 +318,18 @@ test: ## Run test-m1 … test-m5 in order; final line M5 TESTS: all passed
 
 test-fixtures-determinism: ## Run make fixtures twice in place; acceptance.json hashes must be equal
 	@bash tests/integration/fixtures-determinism.sh
+
+# test-m6: the end-to-end M6 gate (task 5.1). build/cobotron is a real
+# prerequisite, so a changed runtime source relinks the binary before the gate
+# runs and nothing rebuilds when the sources are unchanged. The script runs the
+# model (one unbounded greedy acceptance decode plus two bounded temperature
+# runs) with a fixed OPENBLAS_NUM_THREADS, so this is a checkpoint-level target,
+# not a per-task test. On any failed check the script names it and exits
+# non-zero, which aborts the recipe before the success echo; the final
+# `M6 TESTS: all passed` line prints only when every check passed.
+test-m6: build/cobotron ## Run the end-to-end M6 gate: greedy acceptance, determinism, budget, bad args
+	@bash tests/integration/m6-gate.sh
+	@echo "M6 TESTS: all passed"
 
 build/test-toolchain: tests/cobol/test-toolchain.cob
 	@mkdir -p $(@D)
@@ -379,6 +398,21 @@ build/test-tokenizer: $(TOK_SOURCES) $(TOK_COPY) cobol/copy/tokenizer-fixture.cp
 	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/test-tokenizer.cob $(TOK_SOURCES) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
 
+# build/test-chat-sys: the M6 TK-CHAT-SYS parity test (task 3.1). Links the
+# four tokenizer programs and the platform wrapper (TOK_SOURCES), exactly like
+# build/test-tokenizer, with no BLAS and no -lopenblas (M4/M6 tokenizer code
+# touches no float math). The shared tokenizer copybook (TOK_COPY =
+# cobol/copy/tokenizer.cpy, now carrying the additive TK-SYS records) and the
+# generated acceptance-ids copybook the driver COPYs are prerequisites, so a
+# copybook or program change (the tokenizer.cpy edit of this task included)
+# recompiles the binary. Same temp-name-then-rename discipline as the other
+# tokenizer binaries, so a cobc failure leaves no stale or partial binary.
+build/test-chat-sys: $(TOK_SOURCES) $(TOK_COPY) cobol/copy/acceptance-ids.cpy tests/cobol/test-chat-sys.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/test-chat-sys.cob $(TOK_SOURCES) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
 build/tok-cli: $(TOK_SOURCES) $(TOK_COPY) tests/cobol/tok-cli.cob
 	@mkdir -p $(@D)
 	@rm -f $@
@@ -425,18 +459,43 @@ build/obj/%.o: cobol/%.cob $(FW_COPY)
 	@mkdir -p $(@D)
 	$(COBC) -c $(OBJ_COBFLAGS) -o $@ $<
 
-# build/cobotron: the M5 run unit. cobol/cobotron.cob is the main (compiled by
-# the -x link step), linked with the seven operator objects (FW_OBJECTS) so all
-# seven runtime programs are registered in build/cobotron (R13.2), plus the M3
-# loader and the two FFI wrappers it reaches (WL_SOURCES = weight-loader,
-# platform, blas) and -lopenblas. No C source among the inputs (R13.1). Same
-# temp-name-then-rename discipline as the M2/M3/M4 binaries: compile to $@.tmp,
-# rename only on success, drop any stale binary first, so a cobc failure leaves
-# no stale or partial binary behind.
-build/cobotron: cobol/cobotron.cob $(FW_OBJECTS) $(FW_COPY) $(WL_SOURCES) $(WL_COPYBOOKS)
+# build/obj/sampler.o: the pure-COBOL Sampler object (M6 task 1.1). An explicit
+# rule overriding the generic build/obj/%.o pattern so it depends on the sampler
+# source and its copybook only (not $(FW_COPY)); a sampler edit then recompiles
+# only this object, and build/cobotron's later link (M6 task 4.3) sees a
+# sampler-only recompile. Compiled with OBJ_COBFLAGS (no -x), a GnuCOBOL module
+# object like the M5 operators; the single main() is supplied by the -x link
+# step of whatever executable includes it.
+build/obj/sampler.o: cobol/sampler.cob cobol/copy/sampler.cpy
+	@mkdir -p $(@D)
+	$(COBC) -c $(OBJ_COBFLAGS) -o $@ $<
+
+# The four M4 tokenizer programs build/cobotron links so cobol/cobotron.cob can
+# CALL TK-LOAD / TK-CHAT / TK-CHAT-SYS / TK-DECODE (M6 task 4.2): TOK_SOURCES
+# without cobol/platform.cob, which build/cobotron already links exactly once
+# via WL_SOURCES. Listing the four here (and not platform.cob, blas.cob or
+# weight-loader.cob, which stay in WL_SOURCES) keeps each library-reaching
+# program a single link input, so there is no duplicate symbol.
+COBOTRON_TOK := $(filter-out cobol/platform.cob,$(TOK_SOURCES))
+
+# build/cobotron: the M5/M6 run unit. cobol/cobotron.cob is the main (compiled
+# by the -x link step), linked with the seven operator objects (FW_OBJECTS) so
+# all seven runtime programs are registered in build/cobotron (R13.2), the
+# pure-COBOL Sampler object (build/obj/sampler.o, so the Generator can CALL
+# SM-SEED / SM-SAMPLE, M6 task 4.3), plus the M3 loader and the two FFI wrappers
+# it reaches (WL_SOURCES = weight-loader, platform, blas), the four M4 tokenizer
+# programs (COBOTRON_TOK, so the CLI can build and decode the prompt), and
+# -lopenblas. No C source among the inputs (R13.1); the Sampler adds no library
+# (it is pure COBOL). platform.cob, blas.cob and weight-loader.cob each appear
+# once (via WL_SOURCES) and sampler.o once, so there is no duplicate symbol.
+# cobol/copy/sampler.cpy is a prerequisite so a sampler.cpy edit relinks the
+# binary. Same temp-name-then-rename discipline as the M2/M3/M4 binaries:
+# compile to $@.tmp, rename only on success, drop any stale binary first, so a
+# cobc failure leaves no stale or partial binary behind.
+build/cobotron: cobol/cobotron.cob $(FW_OBJECTS) $(FW_COPY) build/obj/sampler.o cobol/copy/sampler.cpy $(WL_SOURCES) $(WL_COPYBOOKS) $(COBOTRON_TOK) $(TOK_COPY)
 	@mkdir -p $(@D)
 	@rm -f $@
-	$(COBC) $(COBFLAGS) -o $@.tmp cobol/cobotron.cob $(FW_OBJECTS) $(WL_SOURCES) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	$(COBC) $(COBFLAGS) -o $@.tmp cobol/cobotron.cob $(FW_OBJECTS) build/obj/sampler.o $(WL_SOURCES) $(COBOTRON_TOK) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
 
 # The four per-operator test drivers, the Stage_Dumper and the property harness.
@@ -488,6 +547,31 @@ build/forward-harness: $(FW_OBJECTS) $(FW_COPY) $(WL_SOURCES) $(WL_COPYBOOKS) te
 	@mkdir -p $(@D)
 	@rm -f $@
 	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/forward-harness.cob $(FW_OBJECTS) $(WL_SOURCES) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+# build/sampler-harness: the thin probe the sampler property tests drive on
+# constructed logit vectors (M6 task 1.1). The Sampler is pure COBOL, so this
+# links its driver source and cobol/sampler.cob only, with no BLAS and no
+# platform wrapper. The copybook is a prerequisite so a sampler.cpy edit
+# recompiles the harness. Same temp-name-then-rename discipline as the other
+# drivers, so a cobc failure leaves no stale or partial binary behind.
+build/sampler-harness: cobol/sampler.cob cobol/copy/sampler.cpy tests/cobol/sampler-harness.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/sampler-harness.cob cobol/sampler.cob || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+# build/test-sampler: the Sampler COBOL unit test (M6 task 1.6), which drives
+# SAMPLER on constructed logits with no model. The Sampler is pure COBOL, so
+# this links its driver source and cobol/sampler.cob only, with no BLAS and no
+# platform wrapper, exactly like build/sampler-harness above. The copybook is a
+# prerequisite so a sampler.cpy edit recompiles the test. Same
+# temp-name-then-rename discipline, so a cobc failure leaves no stale or partial
+# binary behind.
+build/test-sampler: cobol/sampler.cob cobol/copy/sampler.cpy tests/cobol/test-sampler.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/test-sampler.cob cobol/sampler.cob || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
 
 # Run a single Python test through make with the venv env the Makefile

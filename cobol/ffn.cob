@@ -10,6 +10,19 @@
 *> activations FN-OUT are what FORWARD then reduces to 2048 with the w2 (down)
 *> projection through BL-GEMV; this program does no matrix product (R6.5).
 *>
+*> Saturation guard (ffn-swiglu-exp-overflow bugfix). FUNCTION EXP is only
+*> evaluated for an in-range argument |-gate| <= FN-EXP-MAX = ln(FLT_MAX);
+*> GnuCOBOL 3.1.2 evaluates FUNCTION EXP of a large-magnitude argument unsafely
+*> (SIGFPE, or an unbounded allocation that aborts with OOM / double free), and
+*> a moderately out-of-range argument returns garbage. Outside the safe range
+*> the fix produces the numpy/transformers float32 SiLU directly, which there
+*> saturates: for -gate >  FN-EXP-MAX, expf(-gate) = +inf so sigmoid = 0 and
+*> SiLU = 0; for -gate < -FN-EXP-MAX (gate large positive), expf(-gate) rounds
+*> to 0 so sigmoid = 1 and SiLU = gate (out = gate x up). Every channel inside
+*> the safe range runs the identical five COMPUTE statements as before, so the
+*> safe range is bit-identical and the greedy acceptance ids are unchanged. No
+*> new CALL, library, or C source is added, so the FFI audit still holds.
+*>
 *> Result_Code (RETURN-CODE): 0 on success (R6.5); -1 on a length other than
 *> Intermediate_Size (8192), leaving the caller's FN-OUT untouched (the M2/M3
 *> wrapper contract).
@@ -36,6 +49,9 @@ PROGRAM-ID. FFN.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
+*> ln(FLT_MAX): expf is finite only for |x| <= this. A 78 level is a named
+*> compile-time literal (substituted wherever used), not a storage item.
+78  FN-EXP-MAX          VALUE 88.72284.
 01 FN-I                 BINARY-LONG.
 *> Per-channel float32 intermediates (one SiLU, step by step).
 01 FN-NEG               COMP-1.   *> -gate (float32, exact negation)
@@ -70,14 +86,30 @@ ENTRY "FN-SWIGLU" USING FN-GATE FN-UP FN-OUT FN-LEN.
         GOBACK
     END-IF
     *> Elementwise SiLU(gate) x up (R6.1, R6.2, R6.3), each sub-step rounded
-    *> to float32 to match the Oracle's silu/swiglu rounding points.
+    *> to float32 to match the Oracle's silu/swiglu rounding points. The
+    *> three-way guard keeps FUNCTION EXP's argument inside +/-FN-EXP-MAX and
+    *> produces the saturated reference value directly outside it (see header).
     PERFORM VARYING FN-I FROM 1 BY 1 UNTIL FN-I > 8192
         COMPUTE FN-NEG = 0 - FN-GATE-EL (FN-I)
-        COMPUTE FN-EXP = FUNCTION EXP (FN-NEG)
-        COMPUTE FN-DEN = 1 + FN-EXP
-        COMPUTE FN-SIG = 1 / FN-DEN
-        COMPUTE FN-SILU = FN-GATE-EL (FN-I) * FN-SIG
-        COMPUTE FN-OUT-EL (FN-I) = FN-SILU * FN-UP-EL (FN-I)
+        IF FN-NEG > FN-EXP-MAX
+            *> exp(-gate) overflows float32 -> sigmoid = 0 -> SiLU = 0,
+            *> matching numpy; also avoids FUNCTION EXP of a large argument,
+            *> which GnuCOBOL 3.1.2 evaluates unsafely (SIGFPE / OOM).
+            MOVE 0 TO FN-OUT-EL (FN-I)
+        ELSE
+            IF FN-NEG < -FN-EXP-MAX
+                *> exp(-gate) underflows to 0 -> sigmoid = 1 -> SiLU = gate.
+                COMPUTE FN-OUT-EL (FN-I) =
+                    FN-GATE-EL (FN-I) * FN-UP-EL (FN-I)
+            ELSE
+                *> in-range: unchanged from the original, bit-identical.
+                COMPUTE FN-EXP = FUNCTION EXP (FN-NEG)
+                COMPUTE FN-DEN = 1 + FN-EXP
+                COMPUTE FN-SIG = 1 / FN-DEN
+                COMPUTE FN-SILU = FN-GATE-EL (FN-I) * FN-SIG
+                COMPUTE FN-OUT-EL (FN-I) = FN-SILU * FN-UP-EL (FN-I)
+            END-IF
+        END-IF
     END-PERFORM
     MOVE 0 TO RETURN-CODE
     GOBACK.

@@ -92,7 +92,12 @@ The SwiGLU operator (`cobol/ffn.cob`, `FN-SWIGLU`) is the `swiglu` stage: an
 elementwise `SiLU(gate) × up` over the 8192 channels, one `FUNCTION EXP` per
 channel. The `test-ffn` gate reconstructs the layer-0 position-0 `w1`/`w3`
 inputs in COBOL and compares the activation against the Oracle `swiglu` row 0
-under the `swiglu` row above.
+under the `swiglu` row above. `FN-SWIGLU` saturates the activation at
+`±ln(FLT_MAX)` (`FN-EXP-MAX = 88.72284`): outside that range it returns `0`
+(overflow side) or `gate × up` (underflow side) directly, matching numpy's
+float32 `exp` saturation and avoiding GnuCOBOL 3.1.2's unsafe `FUNCTION EXP` on
+large-magnitude arguments; every safe-range channel is computed by the original
+statements and stays bit-identical.
 
 The Forward_Pass (`cobol/forward.cob`, `FW-TOKEN`) establishes the remaining
 stage rows above. `embeddings` is the bit-exact token row (zero tolerance); the

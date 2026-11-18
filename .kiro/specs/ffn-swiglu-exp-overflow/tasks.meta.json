@@ -1,0 +1,128 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration test (BEFORE implementing the fix)": {
+      "status": "passed",
+      "failingExample": "Exploration test FAILED on the unfixed code exactly as intended (this confirms the bug). Falsifying example from Hypothesis:\n\n  prop(large_gate=-1000000000000.0, seed=0)   # gate[0] = -1e12\n\nSignature: `build/forward-harness` exited 8 after the GnuCOBOL runtime caught a fatal arithmetic error:\n  fatal arithmetic error (signal SIGFPE)\n  Last statement of FFN unknown\n  Last statement of FORWARD-HARNESS unknown\n\nFN-SWIGLU never returned a record (run_ffn raised RuntimeError on the non-zero subprocess exit), so the assertion of Result_Code 0 / reference-correct output could not be reached. This is the exact SIGFPE / \"Last statement of FFN unknown\" signature the design predicts: FN-SWIGLU calls FUNCTION EXP on FN-NEG = 0 - gate = 1e12, and GnuCOBOL 3.1.2 cannot evaluate FUNCTION EXP of a large-magnitude argument. make t exit code: 2 (driver exit 1).",
+      "lastRunTimestamp": 1795017561131
+    },
+    "2. Write preservation property test (BEFORE implementing the fix)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795017740842
+    },
+    "3.3 Verify the preservation test still passes": {
+      "status": "passed",
+      "lastRunTimestamp": 1795018020796
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test (BEFORE implementing the fix)": [
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017273897
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017283408
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017588797
+      }
+    ],
+    "2. Write preservation property test (BEFORE implementing the fix)": [
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017273944
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017592778
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017757020
+      }
+    ],
+    "3.1 Implement the saturation guard in `cobol/ffn.cob`": [
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017273967
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017760921
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017887763
+      }
+    ],
+    "3.2 Verify the bug condition exploration test now passes": [
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017274002
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017893016
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017963819
+      }
+    ],
+    "3.3 Verify the preservation test still passes": [
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017274040
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017967184
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795018030865
+      }
+    ],
+    "4. Checkpoint - full-profile properties, FFN operator gate, and the M6 end-to-end gate": [
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795017274063
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795018039029
+      },
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795024260606
+      }
+    ],
+    "3. Fix the SwiGLU EXP-overflow abort in FN-SWIGLU": [
+      {
+        "executionId": "eb2846b2-d19d-43f8-bf85-f712a7f2e309",
+        "chatSessionId": "sess_5c5676d5-c4a8-433b-a22e-174860f03801",
+        "timestamp": 1795018030899
+      }
+    ]
+  }
+}

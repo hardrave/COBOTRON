@@ -1,18 +1,28 @@
 *> cobol/tokenizer-chat.cob (program-id TOKENIZER-CHAT, prefix TK-)
-*> The Llama 3.2 Instruct Chat_Template (Requirements 9, 10). TK-CHAT
-*> assembles the prompt id list for one user question: the <|begin_of_text|>
+*> The Llama 3.2 Instruct Chat_Template (Requirements 9, 10). Two entries
+*> assemble the prompt id list for one user question: TK-CHAT with the
+*> pinned default Llama system message, and TK-CHAT-SYS (added in M6) with
+*> a caller-supplied --system message. Both assemble the <|begin_of_text|>
 *> id, then the system / user / assistant header blocks, each a
 *> <|start_header_id|> id, the role word, a <|end_header_id|> id, the block
 *> body and (for system and user) a <|eot_id|> id. Every special id comes
 *> from the loaded file's Special_Token table (the TK-SHARED TK-BOS-ID /
 *> TK-START-HEADER-ID / TK-END-HEADER-ID / TK-EOT-ID, read at the template's
-*> own positions), and every text run -- the role words, the pinned system
-*> body, "\n\n" + the question, the assistant opening "\n\n" -- is routed
-*> through TOKENIZER-ENCODE's TK-ENCODE entry, so a special-token literal a
-*> user types in the question becomes Regular_Token ids, never a special id
-*> (R9.1, R9.4, R9.5). The knowledge-cutoff date "December 2023" and today's
-*> date "26 Jul 2024" are pinned PIC X / hex literals taken from the
-*> Acceptance_Fixture; the host clock is never read (R9.2).
+*> own positions), and every text run -- the role words, the system body,
+*> "\n\n" + the question, the assistant opening "\n\n" -- is routed through
+*> TOKENIZER-ENCODE's TK-ENCODE entry, so a special-token literal a user
+*> types in the question (or in a --system message) becomes Regular_Token
+*> ids, never a special id (R9.1, R9.4, R9.5).
+*>
+*> The two entries differ ONLY in the system message body S: the system
+*> block body is "\n\n" + S + "\n\n", with S the pinned default
+*> "Cutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024" for
+*> TK-CHAT and the caller's --system text for TK-CHAT-SYS. S is held in the
+*> shared buffer TK-CH-SYS-TEXT(1:TK-CH-SYS-LEN); each entry fills that
+*> buffer then PERFORMs the single shared assembly paragraph CH-ASSEMBLE,
+*> so the framing is byte-identical. The dates stay pinned literals; the
+*> host clock is never read (R9.2). Feeding the default S through
+*> TK-CHAT-SYS therefore reproduces TK-CHAT's ids exactly.
 *>
 *> After assembly the budget and output-size checks run (R10): the total id
 *> count over the 2048 Context_Budget is TK-ERR-BUDGET with the required
@@ -21,10 +31,17 @@
 *> ids are copied out with TK-CHAT-COUNT set and TK-OK.
 *>
 *> ---- Non-obvious COBOL features used here (one line each) ------------
-*>  - The entry-argument records (TK-CHAT-*, TK-BOS-ID ...) are LINKAGE
-*>    items the copybook supplies; the encode call needs its own real
-*>    WORKING-STORAGE records (TK-CE-*) to pass BY REFERENCE, so those are
-*>    declared here before the COPY, which then opens the LINKAGE SECTION.
+*>  - The entry-argument records (TK-CHAT-*, TK-SYS ..., TK-BOS-ID ...) are
+*>    LINKAGE items the copybook supplies; the encode call needs its own
+*>    real WORKING-STORAGE records (TK-CE-*) to pass BY REFERENCE, so those
+*>    are declared here before the COPY, which then opens the LINKAGE
+*>    SECTION.
+*>  - TK-CHAT-SYS is an additive ENTRY sharing the body: its USING list
+*>    lays the two extra LINKAGE records (TK-SYS, TK-SYS-LEN) over the
+*>    caller's third and fourth arguments and reuses the same TK-CHAT-*
+*>    LINKAGE records for the rest, because COBOL binds CALL arguments to
+*>    USING parameters by position, not by name; both entries then PERFORM
+*>    the one shared paragraph CH-ASSEMBLE.
 *>  - CALL "TK-ENCODE" USING ... reaches the separately compiled
 *>    TOKENIZER-ENCODE program by its secondary ENTRY name (linkable only
 *>    under -fstatic-call); RETURN-CODE carries back the Result_Code.
@@ -57,6 +74,12 @@ WORKING-STORAGE SECTION.
 01  TK-CH-K          BINARY-LONG.   *> copy / append loop cursor
 01  TK-CH-SP         BINARY-LONG.   *> STRING WITH POINTER cursor (1-based)
 
+*> The shared system message body S, the only thing that differs between
+*> TK-CHAT and TK-CHAT-SYS. Each entry fills this before PERFORM CH-ASSEMBLE;
+*> CH-BUILD-SYSTEM-BODY wraps it as "\n\n" + S + "\n\n".
+01  TK-CH-SYS-TEXT   PIC X(1048576).
+01  TK-CH-SYS-LEN    BINARY-LONG.   *> byte length of S in TK-CH-SYS-TEXT
+
 *> ---- caller-side records for the TK-ENCODE call (prefix TK-CE-) -----
 *> Mirror the copybook's LINKAGE TK-ENC-* layout; a caller must own real
 *> storage to pass BY REFERENCE (the same split tok-cli and the M3 loader
@@ -77,15 +100,41 @@ MAIN-ENTRY.
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
+*> TK-CHAT: the pinned default Llama system message. Fill the shared S
+*> buffer with the default date block, then run the shared assembly.
 ENTRY "TK-CHAT" USING TK-CHAT-Q TK-CHAT-Q-LEN TK-CHAT-IDS
                       TK-CHAT-CAP TK-CHAT-COUNT TK-CHAT-DIAG.
+    PERFORM CH-DEFAULT-SYSTEM-TEXT
+    PERFORM CH-ASSEMBLE
+    GOBACK.
+
+*> TK-CHAT-SYS (additive, M6): the caller's --system message. Copy the
+*> caller's TK-SYS(1:TK-SYS-LEN) into the shared S buffer, then run the
+*> same shared assembly, so the framing is byte-identical to TK-CHAT.
+ENTRY "TK-CHAT-SYS" USING TK-CHAT-Q TK-CHAT-Q-LEN TK-SYS TK-SYS-LEN
+                          TK-CHAT-IDS TK-CHAT-CAP TK-CHAT-COUNT
+                          TK-CHAT-DIAG.
+    MOVE TK-SYS TO TK-CH-SYS-TEXT
+    MOVE TK-SYS-LEN TO TK-CH-SYS-LEN
+    PERFORM CH-ASSEMBLE
+    GOBACK.
+
+*> ==== helper paragraphs (after all entries) ==========================
+
+*> CH-ASSEMBLE: the single shared chat-framing body used by both entries.
+*> It reads the user question (TK-CHAT-Q) and the system body S (the shared
+*> TK-CH-SYS-TEXT, filled by the caller's entry) and writes the result
+*> records (TK-CHAT-IDS/COUNT/DIAG) and RETURN-CODE. Both entries bind the
+*> same TK-CHAT-* LINKAGE records by argument position, so this paragraph
+*> is byte-for-byte the same work for either entry; only S differs.
+CH-ASSEMBLE.
     MOVE 0 TO TK-CHAT-COUNT
     MOVE 0 TO TK-CHAT-REQUIRED
     MOVE 2048 TO TK-CHAT-BUDGET
     *> R1.6: chat before a successful load returns TK-ERR-NOT-INIT.
     IF TK-LOADED-FLAG NOT = "Y"
         MOVE TK-ERR-NOT-INIT TO RETURN-CODE
-        GOBACK
+        EXIT PARAGRAPH
     END-IF
     MOVE 0 TO TK-CH-ERR
     MOVE 0 TO TK-CH-TOTAL
@@ -138,7 +187,7 @@ ENTRY "TK-CHAT" USING TK-CHAT-Q TK-CHAT-Q-LEN TK-CHAT-IDS
     IF TK-CH-ERR NOT = 0
         MOVE 0 TO TK-CHAT-COUNT
         MOVE TK-CH-ERR TO RETURN-CODE
-        GOBACK
+        EXIT PARAGRAPH
     END-IF
 
     *> R10.1, R10.2: over the Context_Budget -> TK-ERR-BUDGET, no ids.
@@ -147,24 +196,34 @@ ENTRY "TK-CHAT" USING TK-CHAT-Q TK-CHAT-Q-LEN TK-CHAT-IDS
         MOVE 2048 TO TK-CHAT-BUDGET
         MOVE 0 TO TK-CHAT-COUNT
         MOVE TK-ERR-BUDGET TO RETURN-CODE
-        GOBACK
+        EXIT PARAGRAPH
     END-IF
     *> R10.3: within budget but over the caller capacity -> OUTPUT-SMALL.
     IF TK-CH-TOTAL > TK-CHAT-CAP
         MOVE TK-CH-TOTAL TO TK-CHAT-REQUIRED
         MOVE 0 TO TK-CHAT-COUNT
         MOVE TK-ERR-OUTPUT-SMALL TO RETURN-CODE
-        GOBACK
+        EXIT PARAGRAPH
     END-IF
     *> R10.3: within budget and capacity -> copy the ids out.
     PERFORM VARYING TK-CH-K FROM 1 BY 1 UNTIL TK-CH-K > TK-CH-TOTAL
         MOVE TK-CH-BID (TK-CH-K) TO TK-CHAT-ID (TK-CH-K)
     END-PERFORM
     MOVE TK-CH-TOTAL TO TK-CHAT-COUNT
-    MOVE TK-OK TO RETURN-CODE
-    GOBACK.
+    MOVE TK-OK TO RETURN-CODE.
 
-*> ==== helper paragraphs (after all entries) ==========================
+*> CH-DEFAULT-SYSTEM-TEXT: fill the shared S buffer with the pinned default
+*> Llama system message (the dates as literals, no host clock, R9.2). This
+*> is S only -- the "\n\n" wrapping is added by CH-BUILD-SYSTEM-BODY.
+CH-DEFAULT-SYSTEM-TEXT.
+    MOVE 1 TO TK-CH-SP
+    STRING
+        "Cutting Knowledge Date: December 2023" DELIMITED BY SIZE
+        X"0A" DELIMITED BY SIZE
+        "Today Date: 26 Jul 2024" DELIMITED BY SIZE
+      INTO TK-CH-SYS-TEXT WITH POINTER TK-CH-SP
+    END-STRING
+    COMPUTE TK-CH-SYS-LEN = TK-CH-SP - 1.
 
 *> CH-APPEND-SPECIAL: append the one special id in TK-CH-ONEID, counting
 *> it in the running total and storing it only while the total is within
@@ -204,19 +263,28 @@ CH-APPEND-TEXT.
         END-IF
     END-PERFORM.
 
-*> CH-BUILD-SYSTEM-BODY: the pinned system body
-*> "\n\nCutting Knowledge Date: December 2023\nToday Date: 26 Jul 2024\n\n"
-*> into TK-CE-IN, with the dates as literals (no host clock, R9.2).
+*> CH-BUILD-SYSTEM-BODY: the system body "\n\n" + S + "\n\n" into TK-CE-IN,
+*> where S is the shared TK-CH-SYS-TEXT(1:TK-CH-SYS-LEN) the caller's entry
+*> filled (the pinned default for TK-CHAT, the --system text for
+*> TK-CHAT-SYS). A zero-length S leaves just the two "\n\n" (reference
+*> modification of a zero-length slice is not valid, so S is appended only
+*> when its length is positive), the same guard CH-BUILD-USER-BODY uses.
 CH-BUILD-SYSTEM-BODY.
     MOVE 1 TO TK-CH-SP
-    STRING
-        X"0A0A" DELIMITED BY SIZE
-        "Cutting Knowledge Date: December 2023" DELIMITED BY SIZE
-        X"0A" DELIMITED BY SIZE
-        "Today Date: 26 Jul 2024" DELIMITED BY SIZE
-        X"0A0A" DELIMITED BY SIZE
-      INTO TK-CE-IN WITH POINTER TK-CH-SP
-    END-STRING
+    IF TK-CH-SYS-LEN > 0
+        STRING
+            X"0A0A" DELIMITED BY SIZE
+            TK-CH-SYS-TEXT (1:TK-CH-SYS-LEN) DELIMITED BY SIZE
+            X"0A0A" DELIMITED BY SIZE
+          INTO TK-CE-IN WITH POINTER TK-CH-SP
+        END-STRING
+    ELSE
+        STRING
+            X"0A0A" DELIMITED BY SIZE
+            X"0A0A" DELIMITED BY SIZE
+          INTO TK-CE-IN WITH POINTER TK-CH-SP
+        END-STRING
+    END-IF
     COMPUTE TK-CE-IN-LEN = TK-CH-SP - 1.
 
 *> CH-BUILD-USER-BODY: "\n\n" + the question bytes into TK-CE-IN. A
