@@ -168,7 +168,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7_
     - Gate: `make test-m6` -> last line `M6 TESTS: all passed`, exit 0
 
-- [-] 6. Final gate - M6 milestone
+- [x] 6. Final gate - M6 milestone
   - Run `make test-m6` and show the greedy acceptance ids `[791, 6864, 315, 28702, 374, 73276, 13]`, the streamed "The capital of Poland is Warsaw.", and the determinism/budget/bad-argument checks passing: last line `M6 TESTS: all passed`, exit 0.
   - Run the full earlier suites and full property profiles, showing last lines and exit codes: `make test` (M1-M5, includes the FFI audit that confirms no new C or stray library call and the sampler is pure COBOL), `make test-chat-sys`, and each sampler driver at `COBOTRON_PBT=full` (greedy, window, determinism, topk/topp, refuse).
   - Commit the milestone with a conventional-commit message (for example `feat(m6): generation loop, sampler and CLI`). Do not commit `models/`, `build/`, or `.venv/`.
