@@ -221,7 +221,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 1.1, 1.2, 9.1, 9.2, 9.3_
     - Gate: `make help` -> the listing includes `bench` and `bench-genc`, each with a one-line description, exit 0
 
-- [-] 4. Final gate — M7a milestone (the single slow `make bench` run and the commit)
+- [x] 4. Final gate — M7a milestone (the single slow `make bench` run and the commit)
   - Run `make bench` once. This is the only task that runs the real model and it
     is unbounded in wall time (~2 h, per the design's estimate): it brings
     `build/cobotron` up to date, runs `bench-genc` (writes `build/genc/rmsnorm.c`
