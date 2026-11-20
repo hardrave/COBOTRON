@@ -19,3 +19,24 @@ One spec per milestone, written when get there. Each row has a gate: a command t
 | M9 | Installer, lint, full test suite, clean-clone check, docs | `make test` green from a fresh clone |
 
 Open questions I expect to answer along the way: how slow is COBOL float arithmetic really (M7); how to hold a 4.9 GB weight file when COBOL data items have size limits (M3: mmap and pointers, probably); how to do the tokenizer's Unicode-aware regex without a regex engine (M4: class tables baked into the vocabulary file).
+
+
+## M7 split: measured, now the compiler (decided 2026-11-20)
+
+M7a is done. The benchmark (docs/benchmarks.md, spikes/NOTES.md) answered the
+open question: COBOL float is slow because cobc turns every COMPUTE on COMP-2
+into cob_decimal_* GMP decimal calls, about 0.7 us per op. OpenBLAS is not the
+problem, more threads make it slower not faster.
+
+So M7 becomes two. M7a was measure. M7b is the fix.
+
+The fix has to be in the compiler. Rewriting the hot loops in C is off the
+table, the steering says no project C. GnuCOBOL is GPL and it compiles COBOL
+to C, so I can patch it. The plan: an opt-in flag so that when a COMPUTE (and
+simple MOVE / ADD / SUBTRACT / MULTIPLY / DIVIDE and compares) has only
+COMP-1/COMP-2 operands, cobc emits plain C double math instead of the decimal
+calls. Everything else stays on the normal path, and with the flag off the
+generated C must be byte for byte the same. A contained change in one or two
+compiler files.
+
+M7b is its own spec (m7-native-float-compiler), written when I get there.
