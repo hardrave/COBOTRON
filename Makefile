@@ -6,6 +6,9 @@ COBC      := cobc
 # loader and its test drivers are the first COBOL sources to use COPY).
 COBFLAGS  := -x -free -fstatic-call -I cobol/copy
 BLAS_LIB  := -lopenblas
+# Where `make bench-genc` writes the `cobc -C` output and the selected COMP-2
+# excerpt. Git-ignored under build/; no .c source is ever committed.
+GENC_DIR  := build/genc
 CONFIG    ?=
 LINT_DIRS := tools tests/python
 # `test` passes make to its script through SUBMAKE, not $(MAKE): GNU make runs
@@ -18,7 +21,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
 .DEFAULT_GOAL := help
 
 .PHONY: help bootstrap venv venv-check toolchain-check download check-config convert inspect-weights \
-        inspect-tokenizer fixtures lint test test-fixtures-determinism \
+        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc \
         test-m1 test-m2 test-blas test-platform test-ffi-audit \
         test-m3 test-weight-loader test-query-projection \
         test-m4 test-tokenizer \
@@ -318,6 +321,32 @@ test: ## Run test-m1 … test-m5 in order; final line M5 TESTS: all passed
 
 test-fixtures-determinism: ## Run make fixtures twice in place; acceptance.json hashes must be equal
 	@bash tests/integration/fixtures-determinism.sh
+
+# bench (M7a task 3.2): the full benchmark. Depends on build/cobotron so a
+# changed runtime source relinks the committed binary first (recompiling only
+# the COBOL that changed) and on bench-genc so build/genc/rmsnorm.c and
+# build/genc/excerpt.txt exist before the report embeds the excerpt. The recipe
+# runs the Python harness (tools.bench), which performs all ten Benchmark_Runs,
+# the Acceptance_Check, and writes docs/benchmarks.md atomically. This runs the
+# real model and is unbounded (~2 h wall time), so it is a checkpoint/gate cost
+# only: kept out of `test` and every test-m*/per-task target so `make test`
+# stays fast.
+bench: build/cobotron bench-genc ## Run the full benchmark; write docs/benchmarks.md (slow: ~2h, checkpoint only)
+	@$(PY) -m tools.bench
+
+# bench-genc (M7a task 3.1): translate the Hot_Program cobol/rmsnorm.cob to C
+# with `cobc -C` (no assemble, no link) so the generated C shows how a COMPUTE
+# over COMP-2 (C double) fields is emitted, then run the harness in --genc-only
+# mode to select the COMP-2 COMPUTE fragment into build/genc/excerpt.txt and
+# print its classification (inline C double ops vs GnuCOBOL decimal runtime
+# calls). `-free -I cobol/copy` are the project free-format and include flags, so
+# the free-format source parses and its COPY lines resolve. The generated C
+# lands only under the git-ignored build/genc/; no .c is ever committed. Kept
+# out of `test` and every test-m*/per-task target so `make test` stays fast.
+bench-genc: ## Emit cobc -C for cobol/rmsnorm.cob and select the COMP-2 COMPUTE excerpt (no committed C)
+	@mkdir -p $(GENC_DIR)
+	$(COBC) -C -free -I cobol/copy -o $(GENC_DIR)/rmsnorm.c cobol/rmsnorm.cob
+	@$(PY) -m tools.bench --genc-only
 
 # test-m6: the end-to-end M6 gate (task 5.1). build/cobotron is a real
 # prerequisite, so a changed runtime source relinks the binary before the gate

@@ -1,4 +1,117 @@
 {
   "pbtResults": {},
-  "executionHistory": {}
+  "executionHistory": {
+    "1.1 Module scaffold, the `TimingLines` model, and the stderr parsers `parse_timing` and `trace_ids`": [
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795101937629
+      },
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795102247979
+      }
+    ],
+    "1.2 Throughput, median and speedup math (`prefill_tps`, `decode_tps`, `median`, `speedup`)": [
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795102251697
+      },
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795102414548
+      }
+    ],
+    "1.3 Acceptance-id compare and generated-C fragment selection (`ids_match`, `select_comp2_fragment`)": [
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795102419358
+      },
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795103123361
+      }
+    ],
+    "1.4 Report assembly (`build_report`)": [
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795103127242
+      },
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795103468248
+      }
+    ],
+    "1. Benchmark_Harness pure helpers (`tools/bench.py`, `tests/python/test_bench.py`)": [
+      {
+        "executionId": "e0e51d6c-48f0-417b-9e8f-31b71b1d1c79",
+        "chatSessionId": "sess_681c40d2-d8b5-49ad-85f0-e141192c5223",
+        "timestamp": 1795103468295
+      }
+    ],
+    "2.1 `main()`, the subprocess runner, the ten-run plan, the Acceptance_Check, the atomic write, and `--genc-only`": [
+      {
+        "executionId": "82e1f207-83a0-4377-bc70-05874a98254c",
+        "chatSessionId": "sess_465f1532-987a-4aa9-8e0e-dbf785f74df3",
+        "timestamp": 1795104218054
+      },
+      {
+        "executionId": "82e1f207-83a0-4377-bc70-05874a98254c",
+        "chatSessionId": "sess_465f1532-987a-4aa9-8e0e-dbf785f74df3",
+        "timestamp": 1795104729717
+      }
+    ],
+    "2. Harness runner, report orchestration, and the `--genc-only` mode": [
+      {
+        "executionId": "82e1f207-83a0-4377-bc70-05874a98254c",
+        "chatSessionId": "sess_465f1532-987a-4aa9-8e0e-dbf785f74df3",
+        "timestamp": 1795104729753
+      }
+    ],
+    "3.1 Add the `bench-genc` target and its `make help` line": [
+      {
+        "executionId": "83cf07f0-e1e2-4fa7-aff8-89b82f533a65",
+        "chatSessionId": "sess_9d8ef043-58a3-433a-be2d-da4697d67d1b",
+        "timestamp": 1795105143516
+      },
+      {
+        "executionId": "83cf07f0-e1e2-4fa7-aff8-89b82f533a65",
+        "chatSessionId": "sess_9d8ef043-58a3-433a-be2d-da4697d67d1b",
+        "timestamp": 1795105246617
+      }
+    ],
+    "3.2 Add the `bench` target and its `make help` line": [
+      {
+        "executionId": "83cf07f0-e1e2-4fa7-aff8-89b82f533a65",
+        "chatSessionId": "sess_9d8ef043-58a3-433a-be2d-da4697d67d1b",
+        "timestamp": 1795105250197
+      },
+      {
+        "executionId": "83cf07f0-e1e2-4fa7-aff8-89b82f533a65",
+        "chatSessionId": "sess_9d8ef043-58a3-433a-be2d-da4697d67d1b",
+        "timestamp": 1795105316578
+      }
+    ],
+    "3. Build_System targets": [
+      {
+        "executionId": "83cf07f0-e1e2-4fa7-aff8-89b82f533a65",
+        "chatSessionId": "sess_9d8ef043-58a3-433a-be2d-da4697d67d1b",
+        "timestamp": 1795105316611
+      }
+    ],
+    "4. Final gate — M7a milestone (the single slow `make bench` run and the commit)": [
+      {
+        "executionId": "930b98de-43df-4f23-acf0-e0416d763530",
+        "chatSessionId": "sess_0971073e-1cb1-4bf2-9bac-276cca752050",
+        "timestamp": 1795105471490
+      }
+    ]
+  }
 }

@@ -58,9 +58,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. Benchmark_Harness pure helpers (`tools/bench.py`, `tests/python/test_bench.py`)
+- [x] 1. Benchmark_Harness pure helpers (`tools/bench.py`, `tests/python/test_bench.py`)
 
-  - [ ] 1.1 Module scaffold, the `TimingLines` model, and the stderr parsers `parse_timing` and `trace_ids`
+  - [x] 1.1 Module scaffold, the `TimingLines` model, and the stderr parsers `parse_timing` and `trace_ids`
     - Create `tools/bench.py` (module `tools.bench`): the module docstring, the
       `TimingLines` dataclass (`prompt_ids`/`emitted_ids` ints, `prefill_s`/
       `decode_s` floats), and the two side-effect-free stderr parsers. `parse_timing(stderr_bytes)`
@@ -82,7 +82,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 3.1, 3.6, 4.1_
     - Gate: `make t T=tests/python/test_bench.py` -> last line `BENCH TESTS: all passed`, exit 0
 
-  - [ ] 1.2 Throughput, median and speedup math (`prefill_tps`, `decode_tps`, `median`, `speedup`)
+  - [x] 1.2 Throughput, median and speedup math (`prefill_tps`, `decode_tps`, `median`, `speedup`)
     - Add to `tools/bench.py` the four pure reductions. `prefill_tps(prompt_ids, prefill_s)`
       returns `prompt_ids / prefill_s` tokens/s, or `None` when `prefill_s == 0`
       (R3.2, R3.5). `decode_tps(emitted_ids, decode_s)` returns
@@ -101,7 +101,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 7.3_
     - Gate: `make t T=tests/python/test_bench.py` -> last line `BENCH TESTS: all passed`, exit 0
 
-  - [ ] 1.3 Acceptance-id compare and generated-C fragment selection (`ids_match`, `select_comp2_fragment`)
+  - [x] 1.3 Acceptance-id compare and generated-C fragment selection (`ids_match`, `select_comp2_fragment`)
     - Add to `tools/bench.py`: `ids_match(observed, expected)` does exact ordered
       equality, used against the fixture `answer_ids`
       `[791, 6864, 315, 28702, 374, 73276, 13]` (R4.2); and
@@ -120,7 +120,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 4.2, 8.3, 8.4_
     - Gate: `make t T=tests/python/test_bench.py` -> last line `BENCH TESTS: all passed`, exit 0
 
-  - [ ] 1.4 Report assembly (`build_report`)
+  - [x] 1.4 Report assembly (`build_report`)
     - Add to `tools/bench.py` the pure report assembler: given the
       Environment_Record (CPU model string, `cobc --version` first line), the
       per-prompt throughput stats (per-repetition and median Prefill_Throughput
@@ -137,9 +137,9 @@ Conventions for every task (from the project steering):
     - _Requirements: 5.3, 6.3_
     - Gate: `make t T=tests/python/test_bench.py` -> last line `BENCH TESTS: all passed`, exit 0
 
-- [ ] 2. Harness runner, report orchestration, and the `--genc-only` mode
+- [x] 2. Harness runner, report orchestration, and the `--genc-only` mode
 
-  - [ ] 2.1 `main()`, the subprocess runner, the ten-run plan, the Acceptance_Check, the atomic write, and `--genc-only`
+  - [x] 2.1 `main()`, the subprocess runner, the ten-run plan, the Acceptance_Check, the atomic write, and `--genc-only`
     - Add to `tools/bench.py` the I/O layer the unit tests do not trigger (the
       `tools/m5_gate.py` split: pure logic unit-tested, spawning and file I/O in
       `main()`). Preflight: resolve `build/cobotron`; check
@@ -186,9 +186,9 @@ Conventions for every task (from the project steering):
     - _Requirements: 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.3, 3.4, 3.6, 4.2, 4.3, 4.4, 5.1, 5.2, 5.4, 6.1, 6.2, 6.4, 6.5, 7.1, 7.2, 7.4, 8.3_
     - Gate: `make t T=tests/python/test_bench.py` -> last line `BENCH TESTS: all passed`, exit 0
 
-- [ ] 3. Build_System targets
+- [x] 3. Build_System targets
 
-  - [ ] 3.1 Add the `bench-genc` target and its `make help` line
+  - [x] 3.1 Add the `bench-genc` target and its `make help` line
     - Edit the `Makefile` only: add `GENC_DIR := build/genc` and a `.PHONY`
       `bench-genc` target that runs `cobc -C` on the Hot_Program
       `cobol/rmsnorm.cob` with the project free-format and include flags
@@ -208,7 +208,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 8.1, 8.2, 8.3, 9.2, 9.3_
     - Gate: `make bench-genc` -> produces `build/genc/rmsnorm.c` and `build/genc/excerpt.txt`, prints the COMP-2 classification, last line `BENCH-GENC: wrote build/genc/excerpt.txt`, exit 0
 
-  - [ ] 3.2 Add the `bench` target and its `make help` line
+  - [x] 3.2 Add the `bench` target and its `make help` line
     - Edit the `Makefile` only: add a `.PHONY` `bench` target that depends on
       `build/cobotron` (brought up to date first, recompiling only changed COBOL
       — R1.2) and on `bench-genc` (so `build/genc/rmsnorm.c` and
@@ -221,7 +221,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 1.1, 1.2, 9.1, 9.2, 9.3_
     - Gate: `make help` -> the listing includes `bench` and `bench-genc`, each with a one-line description, exit 0
 
-- [ ] 4. Final gate — M7a milestone (the single slow `make bench` run and the commit)
+- [-] 4. Final gate — M7a milestone (the single slow `make bench` run and the commit)
   - Run `make bench` once. This is the only task that runs the real model and it
     is unbounded in wall time (~2 h, per the design's estimate): it brings
     `build/cobotron` up to date, runs `bench-genc` (writes `build/genc/rmsnorm.c`
