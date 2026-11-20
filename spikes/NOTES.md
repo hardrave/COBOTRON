@@ -235,3 +235,26 @@ file. So after the agent changes a .cob file, open it and save it to see the
 hook output, or run the commands by hand. The PreToolUse no-C-source hook is
 different: it runs on the agent's write attempts and blocks any .c/.h file
 before it is created.
+
+## M7a: where the time actually goes
+
+Ran the benchmark (tools/bench.py, make bench). About 0.02 to 0.06 tokens a
+second, so several seconds per token, like we expected.
+
+Two things pin it on the COBOL float math, not OpenBLAS:
+
+- Threads do not help. The acceptance prompt at 8 threads is slower than at 1
+  thread, 0.89x on prefill and 0.93x on decode. If BLAS were the bottleneck
+  more threads would speed it up. They do not, so the time is in the serial
+  COBOL scalar math around the matrix calls, not inside BLAS.
+
+- cobc -C on rmsnorm.cob shows why. The sum-of-squares COMPUTE on COMP-2
+  fields does not become C double math. It becomes a chain of
+  cob_decimal_set_field, cob_decimal_mul, cob_decimal_add,
+  cob_decimal_get_field. That is GMP arbitrary-precision decimal, roughly
+  0.7 microseconds per op, for every single float multiply and add in the
+  hot loops.
+
+So the stock compiler turns every float COMPUTE into decimal library calls.
+That is the cost. Numbers and the generated C excerpt are in
+docs/benchmarks.md. The decision about it is in the roadmap.
