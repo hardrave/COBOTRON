@@ -18,6 +18,9 @@ build/
 *.so
 bin/
 
+# M7b compiler work tree (unpacked GnuCOBOL source; rebuilt by `make toolchain`)
+toolchain/work/
+
 # Development dumps and logs
 dumps/
 *.npy
