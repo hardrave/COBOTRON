@@ -1,0 +1,490 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Commit the source checksum and build script; wire the toolchain make targets": [
+      {
+        "executionId": "3e8803dd-f5fc-4e39-bfdc-320c6d4e7dd1",
+        "chatSessionId": "sess_25e662b5-04c7-497c-ab4b-82b63583d231",
+        "timestamp": 1795252573318
+      },
+      {
+        "executionId": "3e8803dd-f5fc-4e39-bfdc-320c6d4e7dd1",
+        "chatSessionId": "sess_25e662b5-04c7-497c-ab4b-82b63583d231",
+        "timestamp": 1795252837397
+      }
+    ],
+    "1.2 Checksum-mismatch and download-failure smoke test (`make test-toolchain`)": [
+      {
+        "executionId": "3e8803dd-f5fc-4e39-bfdc-320c6d4e7dd1",
+        "chatSessionId": "sess_25e662b5-04c7-497c-ab4b-82b63583d231",
+        "timestamp": 1795252840985
+      },
+      {
+        "executionId": "3e8803dd-f5fc-4e39-bfdc-320c6d4e7dd1",
+        "chatSessionId": "sess_25e662b5-04c7-497c-ab4b-82b63583d231",
+        "timestamp": 1795253096502
+      }
+    ],
+    "1. Toolchain acquisition and build infrastructure": [
+      {
+        "executionId": "3e8803dd-f5fc-4e39-bfdc-320c6d4e7dd1",
+        "chatSessionId": "sess_25e662b5-04c7-497c-ab4b-82b63583d231",
+        "timestamp": 1795253096544
+      }
+    ],
+    "2.1 Register the `-fnative-float` flag in `cobc/flag.def`": [
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795253233832
+      },
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795253804836
+      }
+    ],
+    "2.2 Eligibility predicate and native arithmetic store for COMP-2 targets": [
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795253808551
+      },
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795255144328
+      }
+    ],
+    "2.3 COMP-1 widen-on-read, narrow-once-on-store, and literal/ZERO operands": [
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795255148099
+      },
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795255550129
+      }
+    ],
+    "2.4 Native numeric comparison": [
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795255554830
+      },
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795256356659
+      }
+    ],
+    "2.5 Confirm every exclusion stays on the decimal path": [
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795256362778
+      },
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795257000749
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426722944
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426736431
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426911424
+      }
+    ],
+    "2. The -fnative-float flag, eligibility, and native code generation": [
+      {
+        "executionId": "51e9f619-def7-4e1e-8532-4cb3ec98881d",
+        "chatSessionId": "sess_42c7543b-e444-4859-8c30-c991408ed3ef",
+        "timestamp": 1795257000800
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795428912681
+      }
+    ],
+    "3.1 Build the Reference_Compiler and prove flag-off byte identity": [
+      {
+        "executionId": "0925e009-e998-43e5-8939-bdd61a9c69cf",
+        "chatSessionId": "sess_bc84baeb-bf07-4b10-8672-b4b9a674a087",
+        "timestamp": 1795289209190
+      },
+      {
+        "executionId": "0925e009-e998-43e5-8939-bdd61a9c69cf",
+        "chatSessionId": "sess_bc84baeb-bf07-4b10-8672-b4b9a674a087",
+        "timestamp": 1795290461269
+      }
+    ],
+    "3. Flag-off invariance against the reference compiler": [
+      {
+        "executionId": "0925e009-e998-43e5-8939-bdd61a9c69cf",
+        "chatSessionId": "sess_bc84baeb-bf07-4b10-8672-b4b9a674a087",
+        "timestamp": 1795290461322
+      }
+    ],
+    "4. Checkpoint - native compiler behaves end to end": [
+      {
+        "executionId": "25e4467a-47ab-4ba5-a457-513a3bbbf24a",
+        "chatSessionId": "sess_65201f5a-dfc7-4488-862c-a1e8e8beaac5",
+        "timestamp": 1795290510574
+      },
+      {
+        "executionId": "25e4467a-47ab-4ba5-a457-513a3bbbf24a",
+        "chatSessionId": "sess_65201f5a-dfc7-4488-862c-a1e8e8beaac5",
+        "timestamp": 1795290601830
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723118
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795428939001
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795429020136
+      }
+    ],
+    "6.1 Select the patched compiler, pass the flag, and set the rpath": [
+      {
+        "executionId": "e004c286-f37e-4f07-8bef-037359637cad",
+        "chatSessionId": "sess_ca33e21a-5eb7-4196-93ec-604b52e34d3f",
+        "timestamp": 1795293224703
+      },
+      {
+        "executionId": "e004c286-f37e-4f07-8bef-037359637cad",
+        "chatSessionId": "sess_ca33e21a-5eb7-4196-93ec-604b52e34d3f",
+        "timestamp": 1795294552733
+      }
+    ],
+    "6. Build system integration": [
+      {
+        "executionId": "e004c286-f37e-4f07-8bef-037359637cad",
+        "chatSessionId": "sess_ca33e21a-5eb7-4196-93ec-604b52e34d3f",
+        "timestamp": 1795294552798
+      }
+    ],
+    "7.1 Differential_Test (`tools/native_diff.py`, `tests/python/test_native_diff.py`, COBOL corpus)": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294675521
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294721131
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795298799253
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723167
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795429047702
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430270592
+      }
+    ],
+    "7.2 Codegen_Audit harness, corpus, and flag-off identity sweep": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294675576
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795298802922
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795300972623
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723222
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430274480
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430788947
+      }
+    ],
+    "7.3 Codegen_Audit: covered statements compile to the native path": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294675621
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795300976950
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795301257947
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723323
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430793988
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430895914
+      }
+    ],
+    "7.4 Codegen_Audit: excluded statements stay on the decimal path": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294675674
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795301264311
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795301501423
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723400
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430900589
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430984524
+      }
+    ],
+    "7.5 Microbenchmark (`tools/native_bench.py`, Float_Hot_Path program)": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294675745
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795301506086
+      },
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795308518220
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723442
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795430989123
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795431429678
+      }
+    ],
+    "8.1 Generate the single Patch_File and Patch_Readme; prove `make toolchain` reproduces": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294675799
+      },
+      {
+        "executionId": "eddc7ed7-6645-4842-b0b6-5a6d12358080",
+        "chatSessionId": "sess_78318e1d-8fae-4832-918e-a421efbb5a66",
+        "timestamp": 1795322845307
+      },
+      {
+        "executionId": "eddc7ed7-6645-4842-b0b6-5a6d12358080",
+        "chatSessionId": "sess_78318e1d-8fae-4832-918e-a421efbb5a66",
+        "timestamp": 1795324788295
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723489
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795431440105
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795432145246
+      }
+    ],
+    "9. Checkpoint - full native suites at full profile": [
+      {
+        "executionId": "eddc7ed7-6645-4842-b0b6-5a6d12358080",
+        "chatSessionId": "sess_78318e1d-8fae-4832-918e-a421efbb5a66",
+        "timestamp": 1795324899247
+      },
+      {
+        "executionId": "7a51ff0e-9cbe-4b87-b80f-02ca10e4be42",
+        "chatSessionId": "sess_ef289683-29f6-499d-84b1-91a24aaaf252",
+        "timestamp": 1795327289285
+      },
+      {
+        "executionId": "7f7c8653-4df4-486a-8eef-04fcce8e096b",
+        "chatSessionId": "sess_ef289683-29f6-499d-84b1-91a24aaaf252",
+        "timestamp": 1795328199116
+      },
+      {
+        "executionId": "cfdc55f9-eb5f-4688-96c5-6425bb08a16f",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795418099182
+      },
+      {
+        "executionId": "78c2f0dc-331e-45db-9d01-523ce3b96c52",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795419200031
+      },
+      {
+        "executionId": "e0bc5f43-4d37-4544-9cf6-6c2cdbc6dc5a",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795421136149
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795424510238
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723540
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795432149026
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795432330232
+      }
+    ],
+    "10. Final gate - M7b milestone": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795294675891
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723588
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795432333783
+      }
+    ],
+    "7. The three comprehensive tests": [
+      {
+        "executionId": "87c76172-6c0e-43d3-b98c-7ae5c52fc286",
+        "chatSessionId": "sess_b9480766-1cd0-473a-adea-6fed8c1e5d16",
+        "timestamp": 1795308518268
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795431429743
+      }
+    ],
+    "8. Patch artifact and reproducible build": [
+      {
+        "executionId": "eddc7ed7-6645-4842-b0b6-5a6d12358080",
+        "chatSessionId": "sess_78318e1d-8fae-4832-918e-a421efbb5a66",
+        "timestamp": 1795324788373
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795432145303
+      }
+    ],
+    "2.6 Native transcendental intrinsics (EXP/SQRT/SIN/COS) via libm": [
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426723064
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795426914804
+      },
+      {
+        "executionId": "a36aaffa-1234-4130-982c-f4a179f65619",
+        "chatSessionId": "sess_3e474a72-11c6-4017-b850-5e638c810391",
+        "timestamp": 1795428912627
+      }
+    ]
+  }
+}

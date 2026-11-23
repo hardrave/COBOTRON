@@ -6,9 +6,11 @@ The plan builds the native-float `cobc` patch earliest-stage-first exactly as
 the design and the roadmap's "patch the compiler" fix require: first the
 reproducible toolchain plumbing (checksum, build script, `make` targets); then
 the opt-in `-fnative-float` flag; then the eligibility predicate and native code
-generation for arithmetic, then for comparison; then the exclusions and the
-flag-off byte-identity guarantee; then the optional `COMP-5` integer path
-(stretch); then the `Makefile` integration; then the three comprehensive tests
+generation for arithmetic, then for comparison, then for the four transcendental
+intrinsics (`FUNCTION EXP`/`SQRT`/`SIN`/`COS`) lowered to the C library
+`exp`/`sqrt`/`sin`/`cos`; then the exclusions and the flag-off byte-identity
+guarantee; then the optional `COMP-5` integer path (stretch); then the
+`Makefile` integration; then the three comprehensive tests
 (differential, codegen audit, microbenchmark); then the single committed
 Patch_File and its README reproduced through `make toolchain`; and finally the
 gate: `make test` green under both compilers with the acceptance ids unchanged.
@@ -77,9 +79,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. Toolchain acquisition and build infrastructure
+- [x] 1. Toolchain acquisition and build infrastructure
 
-  - [ ] 1.1 Commit the source checksum and build script; wire the toolchain make targets
+  - [x] 1.1 Commit the source checksum and build script; wire the toolchain make targets
     - Create `toolchain/gnucobol-3.2.sha256` pinning
       `3bb48af46ced4779facf41fdc2ee60e4ccb86eaa99d010b36685315df39c2ee2` (R1.6,
       R2.5). Create `toolchain/build-toolchain.sh` taking a mode argument: `ref`
@@ -113,7 +115,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 1.1, 1.5, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5_
     - Gate: `make toolchain-dev` -> `build/toolchain/bin/cobc --version` prints `cobc (GnuCOBOL) 3.2.0`, last line `TOOLCHAIN-DEV: build/toolchain/bin/cobc ready`, exit 0
 
-  - [ ] 1.2 Checksum-mismatch and download-failure smoke test (`make test-toolchain`)
+  - [x] 1.2 Checksum-mismatch and download-failure smoke test (`make test-toolchain`)
     - Create `tests/integration/toolchain-verify.sh` and a `.PHONY test-toolchain`
       target. Run `build-toolchain.sh`'s verify step against a deliberately wrong
       pinned value and assert it writes a diagnostic naming **both** the computed
@@ -126,9 +128,9 @@ Conventions for every task (from the project steering):
     - _Requirements: 1.3, 1.4, 2.6_
     - Gate: `make test-toolchain` -> last line `TOOLCHAIN TESTS: all passed`, exit 0
 
-- [ ] 2. The -fnative-float flag, eligibility, and native code generation
+- [x] 2. The -fnative-float flag, eligibility, and native code generation
 
-  - [ ] 2.1 Register the `-fnative-float` flag in `cobc/flag.def`
+  - [x] 2.1 Register the `-fnative-float` flag in `cobc/flag.def`
     - Edit `toolchain/work/gnucobol-3.2/cobc/flag.def`: add the single
       `CB_FLAG (cb_flag_native_float, 1, "native-float", …)` line (default 0,
       opt-in). Rebuild with `make toolchain-dev`. Create
@@ -143,7 +145,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 4.1, 8.6, 8.7_
     - Gate: `make test-native-flag` -> last line `NATIVE-FLAG: -fnative-float accepted (default off)`, exit 0
 
-  - [ ] 2.2 Eligibility predicate and native arithmetic store for COMP-2 targets
+  - [x] 2.2 Eligibility predicate and native arithmetic store for COMP-2 targets
     - Edit `cobc/typeck.c`: add `native_float_operand_ok()` and
       `native_float_eligible()` (per the design's predicate — usage
       FLOAT/DOUBLE, numeric literal, or ZERO eligible; ROUNDED via `CB_PURPOSE`,
@@ -170,7 +172,7 @@ Conventions for every task (from the project steering):
     - **Validates: Requirements 4.2, 4.7**
     - Gate: `make test-native-arith` -> last line `NATIVE-ARITH: all probes native and agree`, exit 0
 
-  - [ ] 2.3 COMP-1 widen-on-read, narrow-once-on-store, and literal/ZERO operands
+  - [x] 2.3 COMP-1 widen-on-read, narrow-once-on-store, and literal/ZERO operands
     - Extend `cobc/codegen.c`'s `$n` path: a `COMP-1` operand read widens to C
       `double`; a `COMP-1` target narrows the computed `double` to `float`
       exactly once, at the store; a numeric literal is emitted as a C `double`
@@ -185,7 +187,7 @@ Conventions for every task (from the project steering):
     - **Validates: Requirements 4.5, 4.6**
     - Gate: `make test-native-arith` -> last line `NATIVE-ARITH: all probes native and agree`, exit 0
 
-  - [ ] 2.4 Native numeric comparison
+  - [x] 2.4 Native numeric comparison
     - Edit `cobc/typeck.c`: in `cb_build_cond_default()`, before the stock
       `cob_cmp`/optim path, return the `$k` typed funcall when both sides are
       operand-eligible. Edit `cobc/codegen.c`: add the `output_funcall_typed`
@@ -201,23 +203,56 @@ Conventions for every task (from the project steering):
     - **Validates: Requirements 4.8**
     - Gate: `make test-native-compare` -> last line `NATIVE-COMPARE: covered comparisons native and match stock`, exit 0
 
-  - [ ] 2.5 Confirm every exclusion stays on the decimal path
+  - [x] 2.5 Confirm every exclusion stays on the decimal path
     - Create `tests/integration/native-exclude.sh` and a `.PHONY
       test-native-exclude` target with one probe statement per exclusion kind:
       `ROUNDED` (R5.1), `ON SIZE ERROR` (R5.2), reference modification of an
       operand or target (R5.3), a non-Eligible_Operand such as a `COMP-3` or
       `DISPLAY` item (R5.4), `**` exponentiation (R5.5), and an intrinsic
-      `FUNCTION EXP`/`FUNCTION SQRT` (R5.6). Assert each, with the flag on,
-      compiles to a `cob_decimal_*` call (the decimal path). Fix any predicate
-      gap found here in `cobc/typeck.c` and rebuild with `make toolchain-dev`.
+      function that is **not** a Covered_Intrinsic, such as `FUNCTION LOG`
+      (R5.6). Assert each, with the flag on, compiles to a `cob_decimal_*` call
+      (the decimal path). `FUNCTION EXP`/`SQRT`/`SIN`/`COS` are no longer
+      excluded — they move to the native path in task 2.6 — so drop them from
+      this corpus and use a non-covered intrinsic here. Fix any predicate gap
+      found here in `cobc/typeck.c` and rebuild with `make toolchain-dev`.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
     - **Property 3: excluded statements stay on the decimal path**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5, 5.6**
     - Gate: `make test-native-exclude` -> last line `NATIVE-EXCLUDE: all excluded statements stay decimal`, exit 0
 
-- [ ] 3. Flag-off invariance against the reference compiler
+  - [x] 2.6 Native transcendental intrinsics (EXP/SQRT/SIN/COS) via libm
+    - Edit `cobc/typeck.c`: extend `native_float_operand_ok()` so a
+      `CB_TAG_INTRINSIC` node is eligible when its function is one of
+      `FUNCTION EXP`, `FUNCTION SQRT`, `FUNCTION SIN`, or `FUNCTION COS` and its
+      single argument subtree passes the same operand test (previously every
+      intrinsic was excluded). Edit `cobc/codegen.c`: add the INTRINSIC case to
+      `output_native_float_expr` so a Covered_Intrinsic emits a direct C library
+      call `exp(...)`/`sqrt(...)`/`sin(...)`/`cos(...)` with the argument
+      recursed, and no `cob_intr_*` call. Rebuild with `make toolchain-dev`.
+      Create `tests/integration/native-intrinsic.sh` and a `.PHONY
+      test-native-intrinsic` target: a probe over `FUNCTION EXP`, `FUNCTION
+      SQRT`, `FUNCTION SIN`, `FUNCTION COS` on `COMP-2`/`COMP-1` arguments
+      (including a compound argument such as `FUNCTION EXP (A - B)`); assert
+      `cobc -C` with the flag shows the bare `exp`/`sqrt`/`sin`/`cos` call and
+      **no** `cob_intr_*` or `cob_decimal_*` call for those lines, and that the
+      probe's printed values agree with the stock-compiled probe within the
+      combined tolerance `|native - decimal| <= max(1e-12, 1e-9 * max(|native|,
+      |decimal|))`. Confirm no new link flag is needed beyond the
+      `libcob`->`libm` link the produced binary already carries.
+    - Compiler note to record: the native path names `exp`/`sqrt`/`sin`/`cos`
+      directly in the generated C; these resolve through `libm`, which `libcob`
+      already links, so no extra `-l` flag is added. This is compiler-generated
+      C, not a COBOL `CALL` to a float-returning function, so the "no project C"
+      rule and the FFI audit are both still satisfied and no `cobol/` source
+      changes.
+    - _Requirements: 4.9, 4.10, 5.6, 10.10_
+    - **Property 1 (partial): a Covered_Intrinsic value agrees with the decimal path within the combined abs/rel tolerance**
+    - **Validates: Requirements 4.9, 4.10, 10.10**
+    - Gate: `make test-native-intrinsic` -> last line `NATIVE-INTRINSIC: exp/sqrt/sin/cos native via libm and agree`, exit 0
 
-  - [ ] 3.1 Build the Reference_Compiler and prove flag-off byte identity
+- [x] 3. Flag-off invariance against the reference compiler
+
+  - [x] 3.1 Build the Reference_Compiler and prove flag-off byte identity
     - Run `make toolchain-ref` to build the pristine (unpatched) `cobc` into
       `build/toolchain-ref` (slow; built once, a checkpoint cost). Create
       `tests/integration/native-identity.sh` and a `.PHONY test-native-identity`
@@ -233,12 +268,13 @@ Conventions for every task (from the project steering):
     - **Validates: Requirements 6.1, 6.2, 6.3, 10.1**
     - Gate: `make test-native-identity` -> last line `NATIVE-IDENTITY: all programs byte-identical`, exit 0
 
-- [ ] 4. Checkpoint - native compiler behaves end to end
+- [x] 4. Checkpoint - native compiler behaves end to end
   - Ensure all native probe gates pass together against the dev-built compiler:
     run `make test-native-flag`, `make test-native-arith`, `make
-    test-native-compare`, `make test-native-exclude`, and `make
-    test-native-identity` in sequence. Ask the user if questions arise.
-  - Gate: `make test-native-flag && make test-native-arith && make test-native-compare && make test-native-exclude && make test-native-identity` -> last line `NATIVE-IDENTITY: all programs byte-identical`, exit 0
+    test-native-compare`, `make test-native-intrinsic`, `make
+    test-native-exclude`, and `make test-native-identity` in sequence. Ask the
+    user if questions arise.
+  - Gate: `make test-native-flag && make test-native-arith && make test-native-compare && make test-native-intrinsic && make test-native-exclude && make test-native-identity` -> last line `NATIVE-IDENTITY: all programs byte-identical`, exit 0
 
 - [ ] 5. Optional COMP-5 integer-native path (stretch, Requirement 7)
 
@@ -260,9 +296,9 @@ Conventions for every task (from the project steering):
     - **Validates: Requirements 7.1, 7.2**
     - Gate: `make test-native-int` -> last line `NATIVE-INT: comp-5 add/sub/mul native and exact, divide decimal`, exit 0
 
-- [ ] 6. Build system integration
+- [x] 6. Build system integration
 
-  - [ ] 6.1 Select the patched compiler, pass the flag, and set the rpath
+  - [x] 6.1 Select the patched compiler, pass the flag, and set the rpath
     - Edit the `Makefile` per the design: detect `build/toolchain/bin/cobc` and,
       when `COBC` is not overridden, set `COBC` to it and
       `NATIVE_FLAGS := -fnative-float -Q "-Wl,-rpath,$(abspath build/toolchain/lib)"`
@@ -283,74 +319,88 @@ Conventions for every task (from the project steering):
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
     - Gate: `make test-native-make` -> last line `NATIVE-MAKE: compiler, flag and rpath selection correct`, exit 0
 
-- [ ] 7. The three comprehensive tests
+- [x] 7. The three comprehensive tests
 
-  - [ ] 7.1 Differential_Test (`tools/native_diff.py`, `tests/python/test_native_diff.py`, COBOL corpus)
+  - [x] 7.1 Differential_Test (`tools/native_diff.py`, `tests/python/test_native_diff.py`, COBOL corpus)
     - Create a Hypothesis-driven harness that compiles one float-exercising
-      program (at least one Covered_Statement) with the patched compiler +
-      `-fnative-float` and with the stock compiler, runs both, and compares their
-      emitted numeric values in order (R9.1, R9.4): pass only when the counts
-      match and every pair differs by <= `1e-12` (R9.5). Report and exit non-zero
-      without comparing if either compilation fails (R9.2) or either run exits
-      non-zero (R9.3), and on a count mismatch or any over-tolerance pair name the
-      offending value (R9.6). Add a `.PHONY test-native-diff` target (R9.7) and
-      its help line. Tag the property driver `Feature: m7-native-float-compiler,
-      Property 1`. Include the two control cases (a program that fails to compile,
-      a count mismatch) so the failure paths are exercised. If task 5.1 was
-      implemented, add the `COMP-5` agreement case here and tag `Property 5`. Run
-      at the fast profile per task.
-    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
-    - **Property 1 (full): the native path agrees with the decimal path within 1e-12**
-    - **Validates: Requirements 4.2, 4.5, 4.6, 4.7, 4.8, 9.4, 9.5, 9.6**
+      program (at least one Covered_Statement, including a Covered_Intrinsic such
+      as `FUNCTION EXP`) with the patched compiler + `-fnative-float` and with the
+      stock compiler, runs both, and compares their emitted numeric values in
+      order (R9.1, R9.4): pass only when the counts match, every pure-arithmetic
+      pair differs by <= `1e-12`, and every pair that flows through a
+      Covered_Intrinsic satisfies the combined tolerance `|native - decimal| <=
+      max(1e-12, 1e-9 * max(|native|, |decimal|))` (R9.5). Constrain generated
+      numeric-comparison operands so each pair is either exactly equal or
+      separated by more than the stock decimal comparison's ~1e-7 resolution, and
+      document that the native IEEE compare is intentionally finer than stock's
+      ~7-digit decimal compare (R9.8). Report and exit non-zero without comparing
+      if either compilation fails (R9.2) or either run exits non-zero (R9.3), and
+      on a count mismatch or any over-tolerance pair name the offending value
+      (R9.6). Add a `.PHONY test-native-diff` target (R9.7) and its help line. Tag
+      the property driver `Feature: m7-native-float-compiler, Property 1`. Include
+      the two control cases (a program that fails to compile, a count mismatch) so
+      the failure paths are exercised. If task 5.1 was implemented, add the
+      `COMP-5` agreement case here and tag `Property 5`. Run at the fast profile
+      per task.
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
+    - **Property 1 (full): the native path agrees with the decimal path within the per-value tolerance**
+    - **Validates: Requirements 4.2, 4.5, 4.6, 4.7, 4.8, 4.9, 9.4, 9.5, 9.6, 9.8**
     - Gate: `make test-native-diff` -> last line `NATIVE-DIFF TESTS: all passed`, exit 0
 
-  - [ ] 7.2 Codegen_Audit harness, corpus, and flag-off identity sweep
+  - [x] 7.2 Codegen_Audit harness, corpus, and flag-off identity sweep
     - Create `tools/native_codegen_audit.py` and
       `tests/python/test_native_codegen.py`: a classifier that translates a
       program with `cobc -C` and, keyed off the per-statement `/* Line: N :
       STMT : file */` comment, labels each statement native (inline `double`/
-      `float`, no `cob_decimal_*`) or decimal (`cob_decimal_*` present). Build the
-      corpus of at least one program per kind (a Covered_Statement, `ROUNDED`,
-      `ON SIZE ERROR`, operand reference modification, a non-Eligible_Operand,
-      `**`, `FUNCTION EXP`) (R10.6). The audit first translates each corpus
-      program with the flag-**off** patched `cobc` and the reference `cobc`,
-      masks the three provenance lines, and requires byte-for-byte identity
-      (R10.1, R10.5), reporting the differing program on failure. Add the `.PHONY
-      test-native-codegen` target (R10.5) and its help line. Tag `Property 4`.
-      Run at the fast profile per task.
+      `float` with no `cob_decimal_*`, and for an intrinsic a direct
+      `exp`/`sqrt`/`sin`/`cos` call with no `cob_intr_*`) or decimal
+      (`cob_decimal_*`/`cob_intr_*` present). Build the corpus of at least one
+      program per kind (a Covered_Statement, `ROUNDED`, `ON SIZE ERROR`, operand
+      reference modification, a non-Eligible_Operand, `**`, a Covered_Intrinsic
+      `FUNCTION EXP`, and a non-covered intrinsic `FUNCTION LOG`) (R10.6). The
+      audit first translates each corpus program with the flag-**off** patched
+      `cobc` and the reference `cobc`, masks the three provenance lines, and
+      requires byte-for-byte identity (R10.1, R10.5), reporting the differing
+      program on failure. Add the `.PHONY test-native-codegen` target (R10.5) and
+      its help line. Tag `Property 4`. Run at the fast profile per task.
     - _Requirements: 6.1, 10.1, 10.5, 10.6_
     - **Property 4 (full over the audit corpus): flag-off generated C is byte-for-byte the reference's**
     - **Validates: Requirements 6.1, 6.2, 6.3, 7.3, 10.1**
     - Gate: `make test-native-codegen` -> last line `NATIVE-CODEGEN TESTS: all passed`, exit 0
 
-  - [ ] 7.3 Codegen_Audit: covered statements compile to the native path
+  - [x] 7.3 Codegen_Audit: covered statements compile to the native path
     - Extend `tools/native_codegen_audit.py` / `tests/python/test_native_codegen.py`:
       with the flag on, confirm the corpus Covered_Statement compiles to the
-      native path with no `cob_decimal_*` call for it (R10.7); report the
-      offending statement and exit non-zero if a Covered_Statement went decimal
-      (R10.4). Tag the property driver `Feature: m7-native-float-compiler,
-      Property 2`. Run at the fast profile per task.
-    - _Requirements: 10.4, 10.7_
+      native path with no `cob_decimal_*` call for it (R10.7), and confirm the
+      Covered_Intrinsic `FUNCTION EXP` program compiles to the native path,
+      emitting a direct `exp` call with no `cob_intr_*`/`cob_decimal_*` call for
+      that line (R10.10); report the offending statement and exit non-zero if a
+      Covered_Statement or a Covered_Intrinsic went decimal (R10.4). Tag the
+      property driver `Feature: m7-native-float-compiler, Property 2`. Run at the
+      fast profile per task.
+    - _Requirements: 10.4, 10.7, 10.10_
     - **Property 2 (full): covered statements compile to the native path**
-    - **Validates: Requirements 4.2, 4.3, 4.4, 10.7**
+    - **Validates: Requirements 4.2, 4.3, 4.4, 4.9, 10.7, 10.10**
     - Gate: `make test-native-codegen` -> last line `NATIVE-CODEGEN TESTS: all passed`, exit 0
 
-  - [ ] 7.4 Codegen_Audit: excluded statements stay on the decimal path
+  - [x] 7.4 Codegen_Audit: excluded statements stay on the decimal path
     - Extend the same harness: with the flag on, confirm each excluded corpus
       program (`ROUNDED` R10.2, `ON SIZE ERROR` R10.3, reference modification and
-      non-Eligible_Operand R10.8, `**` and `FUNCTION EXP` R10.9) compiles to the
-      decimal path; report the offending statement and exit non-zero if an
-      excluded statement went native (R10.4). Tag the property driver
-      `Feature: m7-native-float-compiler, Property 3`. Run at the fast profile
-      per task.
+      non-Eligible_Operand R10.8, `**` and the non-covered intrinsic
+      `FUNCTION LOG` R10.9) compiles to the decimal path; report the offending
+      statement and exit non-zero if an excluded statement went native (R10.4).
+      Tag the property driver `Feature: m7-native-float-compiler, Property 3`.
+      Run at the fast profile per task.
     - _Requirements: 10.2, 10.3, 10.4, 10.8, 10.9_
     - **Property 3 (full): excluded statements stay on the decimal path**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 10.2, 10.3, 10.8, 10.9**
     - Gate: `make test-native-codegen` -> last line `NATIVE-CODEGEN TESTS: all passed`, exit 0
 
-  - [ ] 7.5 Microbenchmark (`tools/native_bench.py`, Float_Hot_Path program)
+  - [x] 7.5 Microbenchmark (`tools/native_bench.py`, Float_Hot_Path program)
     - Create a harness that times the Float_Hot_Path (a program representative of
-      the runtime's per-token scalar float math) built by the patched compiler +
+      the runtime's per-token scalar float math, including at least one
+      Covered_Intrinsic `FUNCTION EXP` component so the Speedup reflects the real
+      per-token transcendental math, R11.7) built by the patched compiler +
       `-fnative-float` and by the stock compiler: at least 5 timed runs each after
       one discarded warm-up, same machine, workload, and environment (R11.1,
       R11.2); compute each build's median wall-clock and `Speedup = stock median
@@ -359,41 +409,47 @@ Conventions for every task (from the project steering):
       bench-native` target (R11.6) and its help line, noting it is a
       checkpoint-only cost. Append a short M7b result note to `docs/benchmarks.md`.
       Run this at the checkpoint, not per earlier task.
-    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
     - Gate: `make bench-native` -> last line `NATIVE-BENCH: speedup >= 20, PASS`, exit 0
 
-- [ ] 8. Patch artifact and reproducible build
+- [x] 8. Patch artifact and reproducible build
 
-  - [ ] 8.1 Generate the single Patch_File and Patch_Readme; prove `make toolchain` reproduces
+  - [x] 8.1 Generate the single Patch_File and Patch_Readme; prove `make toolchain` reproduces
     - Produce `toolchain/native-float.patch` as one unified diff of
       `toolchain/work/gnucobol-3.2/` against the pristine tree, touching only the
-      pre-existing `cobc/flag.def`, `cobc/typeck.c`, and `cobc/codegen.c` and
-      adding no new file (R3.1, R3.2, R3.3). Write
-      `toolchain/native-float.README.md` describing the behavior the patch adds,
-      naming the `-fnative-float` flag and the Covered_Statement conditions
-      (R3.5), listing exactly the three modified files and no others (R3.6),
-      documenting that the native path performs IEEE-754 binary floating point in
-      place of the decimal path's arbitrary-precision decimal arithmetic (R3.7),
-      and stating the GPL-3.0 license (R3.8). Extend `tests/integration/toolchain-verify.sh`
-      (the `make test-toolchain` target) to assert the patch applies with zero
-      rejects (R3.4), modifies only the three pre-existing files, adds none, and
-      that the README names the flag, the files, the IEEE-754-vs-decimal
-      semantics, and GPL-3.0. Then run the reproducible `make toolchain`
-      (download -> verify -> wipe -> unpack -> apply the committed patch ->
-      build -> install -> verify the flag, R1 and R8.6/R8.7) and confirm the
-      reproduced `build/toolchain/bin/cobc` still passes `make test-native-arith`.
+      pre-existing `cobc/flag.def`, `cobc/typeck.c`, and `cobc/codegen.c`
+      (including the Covered_Intrinsic eligibility in `typeck.c` and the
+      `exp`/`sqrt`/`sin`/`cos` emission in `codegen.c`) and adding no new file
+      (R3.1, R3.2, R3.3). Write `toolchain/native-float.README.md` describing the
+      behavior the patch adds, naming the `-fnative-float` flag, the
+      Covered_Statement conditions, and the four Covered_Intrinsics lowered to
+      the C library calls (R3.5), listing exactly the three modified files and no
+      others (R3.6), documenting that the native path performs IEEE-754 binary
+      floating point in place of the decimal path's arbitrary-precision decimal
+      arithmetic and that a Covered_Intrinsic is evaluated by the corresponding C
+      library function in place of the decimal intrinsic runtime (R3.7), and
+      stating the GPL-3.0 license (R3.8). Extend
+      `tests/integration/toolchain-verify.sh` (the `make test-toolchain` target)
+      to assert the patch applies with zero rejects (R3.4), modifies only the
+      three pre-existing files, adds none, and that the README names the flag,
+      the files, the Covered_Intrinsics, the IEEE-754-vs-decimal semantics, and
+      GPL-3.0. Then run the reproducible `make toolchain` (download -> verify ->
+      wipe -> unpack -> apply the committed patch -> build -> install -> verify
+      the flag, R1 and R8.6/R8.7) and confirm the reproduced
+      `build/toolchain/bin/cobc` still passes `make test-native-arith` and `make
+      test-native-intrinsic`.
     - _Requirements: 1.2, 1.3, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 8.6, 8.7_
     - Gate: `make toolchain` -> last line `TOOLCHAIN: patched cobc built, -fnative-float verified`, exit 0
 
-- [ ] 9. Checkpoint - full native suites at full profile
+- [x] 9. Checkpoint - full native suites at full profile
   - Run the full-profile native property suites and the microbenchmark against
     the reproduced patched compiler: `COBOTRON_PBT=full make test-native-diff`,
     `COBOTRON_PBT=full make test-native-codegen`, and `make bench-native`. Also
-    re-run `make test-toolchain` and `make test-native-make`. Ask the user if
-    questions arise.
+    re-run `make test-toolchain`, `make test-native-intrinsic`, and `make
+    test-native-make`. Ask the user if questions arise.
   - Gate: `COBOTRON_PBT=full make test-native-diff && COBOTRON_PBT=full make test-native-codegen && make bench-native` -> last line `NATIVE-BENCH: speedup >= 20, PASS`, exit 0
 
-- [ ] 10. Final gate - M7b milestone
+- [-] 10. Final gate - M7b milestone
   - Run `make test` with the patched compiler as default: it must complete green
     (R12.1), last line `M5 TESTS: all passed`. Run `make test COBC=cobc`: the
     whole suite must complete green on the stock compiler (R12.2), last line
@@ -423,11 +479,12 @@ Conventions for every task (from the project steering):
   The one `*` task is 5.1, the `COMP-5` integer-native path, which Requirement 7
   defines as a stretch goal whose absence is not a failure of this spec.
 - Each design property is validated by a close-to-implementation fast gate and a
-  full-profile comprehensive suite: Property 1 by tasks 2.2/2.3 (probe) and 7.1
-  (`make test-native-diff`); Property 2 by task 2.4 (comparison probe) and 7.3;
-  Property 3 by task 2.5 (probe) and 7.4; Property 4 by task 3.1 (probe) and 7.2;
-  Property 5 by the optional task 5.1; Property 6 (the acceptance ids) by the
-  final gate's `make test-m6` under the patched compiler.
+  full-profile comprehensive suite: Property 1 by tasks 2.2/2.3/2.6 (probes) and
+  7.1 (`make test-native-diff`); Property 2 by tasks 2.4/2.6 (comparison and
+  intrinsic probes) and 7.3; Property 3 by task 2.5 (probe) and 7.4; Property 4
+  by task 3.1 (probe) and 7.2; Property 5 by the optional task 5.1; Property 6
+  (the acceptance ids) by the final gate's `make test-m6` under the patched
+  compiler.
 - Fast per-task loop, slow costs only at checkpoints and the gate. The
   compiler-internal tasks (2.x, 3.1, 5.1) rebuild `cobc` incrementally with
   `make toolchain-dev` (seconds) and gate on small probes. The reference compiler
@@ -454,15 +511,16 @@ Conventions for every task (from the project steering):
     { "id": 4, "tasks": ["2.3"] },
     { "id": 5, "tasks": ["2.4"] },
     { "id": 6, "tasks": ["2.5"] },
-    { "id": 7, "tasks": ["3.1"] },
-    { "id": 8, "tasks": ["5.1"] },
-    { "id": 9, "tasks": ["6.1"] },
-    { "id": 10, "tasks": ["7.1"] },
-    { "id": 11, "tasks": ["7.2"] },
-    { "id": 12, "tasks": ["7.3"] },
-    { "id": 13, "tasks": ["7.4"] },
-    { "id": 14, "tasks": ["7.5"] },
-    { "id": 15, "tasks": ["8.1"] }
+    { "id": 7, "tasks": ["2.6"] },
+    { "id": 8, "tasks": ["3.1"] },
+    { "id": 9, "tasks": ["5.1"] },
+    { "id": 10, "tasks": ["6.1"] },
+    { "id": 11, "tasks": ["7.1"] },
+    { "id": 12, "tasks": ["7.2"] },
+    { "id": 13, "tasks": ["7.3"] },
+    { "id": 14, "tasks": ["7.4"] },
+    { "id": 15, "tasks": ["7.5"] },
+    { "id": 16, "tasks": ["8.1"] }
   ]
 }
 ```

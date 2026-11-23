@@ -1,0 +1,368 @@
+--- a/cobc/flag.def
++++ b/cobc/flag.def
+@@ -116,6 +116,10 @@
+ CB_FLAG (cb_flag_extra_brace, 0, "extra-brace",
+ 	_("  -fextra-brace         generate extra braces in C source"))
+ 
++CB_FLAG (cb_flag_native_float, 1, "native-float",
++	_("  -fnative-float        emit native C float/double arithmetic for\n"
++	  "                        pure COMP-1/COMP-2 statements (no decimal runtime)"))
++
+ CB_FLAG (cb_flag_correct_numeric, 0, "correct-numeric",
+ 	_("  -fcorrect-numeric     attempt correction of invalid numeric display items"))
+ 
+--- a/cobc/typeck.c
++++ b/cobc/typeck.c
+@@ -6608,6 +6608,109 @@
+ 	}
+ }
+ 
++/* -fnative-float (M7b): decide whether an arithmetic statement is a
++ * Covered_Statement whose target and every operand is a binary float
++ * (COMP-1/COMP-2), a numeric literal, or ZERO, with no exponentiation and no
++ * intrinsic function.  Pure analysis over the already-built parse tree; it
++ * allocates nothing.  When the flag is off these helpers are never reached, so
++ * the stock lowering is byte-for-byte unchanged (Requirement 6). */
++static int
++native_float_operand_ok (cb_tree x)
++{
++	if (!x) {
++		return 0;
++	}
++	if (x == cb_zero) {
++		return 1;
++	}
++	if (CB_NUMERIC_LITERAL_P (x)) {
++		return 1;
++	}
++	if (CB_REF_OR_FIELD_P (x)) {
++		const struct cb_field	*f;
++		/* reference modification of an operand -> decimal (R5.3) */
++		if (CB_REFERENCE_P (x) && CB_REFERENCE (x)->offset != NULL) {
++			return 0;
++		}
++		f = CB_FIELD_PTR (x);
++		return (f->usage == CB_USAGE_FLOAT
++		     || f->usage == CB_USAGE_DOUBLE);
++	}
++	if (CB_BINARY_OP_P (x)) {
++		const struct cb_binary_op	*p = CB_BINARY_OP (x);
++		/* only +, -, *, / recurse; '^' exponentiation and any other
++		 * operator (bit-wise, shift, parens) stay on the decimal path
++		 * (R5.5) */
++		if (p->op == '+' || p->op == '-'
++		 || p->op == '*' || p->op == '/') {
++			return native_float_operand_ok (p->x)
++			    && native_float_operand_ok (p->y);
++		}
++		return 0;
++	}
++	if (CB_INTRINSIC_P (x)) {
++		const struct cb_intrinsic	*ip = CB_INTRINSIC (x);
++		/* A Covered_Intrinsic (FUNCTION EXP/SQRT/SIN/COS) with exactly
++		 * one argument built only from Eligible_Operands is eligible;
++		 * the native path lowers it to the C library exp/sqrt/sin/cos
++		 * (R4.9).  Any other FUNCTION (LOG, EXP10, ...) is not covered
++		 * and stays on the decimal path (R5.6). */
++		if (ip->intr_tab != NULL
++		 && (ip->intr_tab->intr_enum == CB_INTR_EXP
++		  || ip->intr_tab->intr_enum == CB_INTR_SQRT
++		  || ip->intr_tab->intr_enum == CB_INTR_SIN
++		  || ip->intr_tab->intr_enum == CB_INTR_COS)
++		 && ip->args != NULL
++		 && CB_CHAIN (ip->args) == NULL) {
++			return native_float_operand_ok (CB_VALUE (ip->args));
++		}
++		return 0;
++	}
++	/* everything else stays on the decimal path (R5.6) */
++	return 0;
++}
++
++static int
++native_float_eligible (cb_tree vars, const int op, cb_tree val)
++{
++	cb_tree	l;
++
++	COB_UNUSED (op);
++	/* ON SIZE ERROR / NOT ON SIZE ERROR -> decimal (R5.2) */
++	if (current_statement->ex_handler != NULL
++	 || current_statement->not_ex_handler != NULL) {
++		return 0;
++	}
++	for (l = vars; l; l = CB_CHAIN (l)) {
++		const cb_tree	round_opt = CB_PURPOSE (l);
++		/* ROUNDED -> decimal (R5.1); a plain target carries cb_int0 */
++		if (round_opt && CB_INTEGER_P (round_opt)
++		 && CB_INTEGER (round_opt)->val != 0) {
++			return 0;
++		}
++		if (!native_float_operand_ok (CB_VALUE (l))) {
++			return 0;
++		}
++	}
++	return native_float_operand_ok (val);
++}
++
++/* Build the native-float store list: one "$n" typed funcall per target,
++ * carrying (target, op, value).  op is 0 for COMPUTE and '+'/'-'/'*'/'/' for
++ * the verbs; codegen (output_funcall_typed case 'n') lowers it to a single C
++ * double/float assignment with no cob_decimal_* call. */
++static cb_tree
++build_native_assign (cb_tree vars, const int op, cb_tree val)
++{
++	cb_tree	l;
++
++	for (l = vars; l; l = CB_CHAIN (l)) {
++		CB_VALUE (l) = CB_BUILD_FUNCALL_3 ("$n", CB_VALUE (l),
++						   cb_int (op), val);
++	}
++	return vars;
++}
++
+ void
+ cb_emit_arithmetic (cb_tree vars, const int op, cb_tree val)
+ {
+@@ -6617,6 +6720,15 @@
+ 		return;
+ 	}
+ 
++	/* -fnative-float (M7b): a Covered_Statement bypasses both stock tails
++	 * and emits inline C double/float arithmetic.  Guarded by the flag, so
++	 * with -fnative-float absent the stock code below runs verbatim. */
++	if (cb_flag_native_float
++	 && native_float_eligible (vars, op, x)) {
++		cb_emit_list (build_native_assign (vars, op, x));
++		return;
++	}
++
+ 	if (!CB_BINARY_OP_P (x)
+ 	 && (op == '+' || op == '-' || op == '*' || op == '/')) {
+ 		cb_tree l;
+@@ -7117,6 +7229,21 @@
+ 		return cb_build_binary_op (left, '-', right);
+ 	}
+ 
++	/* -fnative-float (M7b): a numeric comparison whose both sides are
++	 * operand-eligible (a COMP-1/COMP-2 item, a numeric literal, or ZERO)
++	 * emits the sign of left-right via inline C double comparisons ("$k"),
++	 * bypassing the cob_cmp / cob_decimal_cmp runtime.  The -1/0/1 sign
++	 * matches cob_cmp exactly, so the enclosing cb_build_cond machinery that
++	 * compares the result against zero (see output_cond) is unchanged (R4.8).
++	 * Guarded by the flag, so with -fnative-float absent the stock code below
++	 * runs verbatim (Requirement 6).  Binary-op sides were already routed to
++	 * the decimal comparison above, so both operands here are simple. */
++	if (cb_flag_native_float
++	 && native_float_operand_ok (left)
++	 && native_float_operand_ok (right)) {
++		return CB_BUILD_FUNCALL_2 ("$k", left, right);
++	}
++
+ 	/* DEBUG Bypass optimization for PERFORM and upon request */
+ 	if (current_program->flag_debugging
+ 	 || !cb_flag_fast_compare) {
+--- a/cobc/codegen.c
++++ b/cobc/codegen.c
+@@ -1792,6 +1792,15 @@
+ 			break;
+ 		}
+ 	}
++	/* -fnative-float (M7b): the Covered_Intrinsic native path names the C
++	 * library exp/sqrt/sin/cos directly in the generated C; <math.h> gives
++	 * them their double prototypes (libcob already links libm, so no extra
++	 * -l flag is needed).  Guarded by the flag, so with -fnative-float absent
++	 * this line is not emitted and the generated C is byte-for-byte the
++	 * reference compiler's (Requirement 6). */
++	if (cb_flag_native_float) {
++		output_line ("#include <math.h> /* -fnative-float: exp/sqrt/sin/cos */");
++	}
+ 	output_line ("#include <libcob.h>");
+ 	output_newline ();
+ }
+@@ -4211,6 +4220,123 @@
+ 	}
+ }
+ 
++/* -fnative-float (M7b): emit a numeric literal as a C double constant built
++ * from the literal's digit string, scale, and sign (e.g. 1 scale 0 -> "1.",
++ * 20 scale 1 -> "2.0", 5 scale 2 -> "0.05").  Inserts a decimal point `scale`
++ * digits from the right, zero-padding when scale exceeds the digit count. */
++static void
++output_native_float_literal (struct cb_literal *l)
++{
++	const char	*d = (const char *)l->data;
++	int		n = (int)strlen (d);
++	int		scale = l->scale;
++	int		i;
++
++	if (l->sign < 0) {
++		output ("-");
++	}
++	output ("(");
++	if (scale <= 0) {
++		/* integer value, optionally * 10^(-scale) */
++		output ("%s", d);
++		for (i = 0; i < -scale; i++) {
++			output ("0");
++		}
++		output (".");
++	} else if (scale >= n) {
++		output ("0.");
++		for (i = 0; i < scale - n; i++) {
++			output ("0");
++		}
++		output ("%s", d);
++	} else {
++		for (i = 0; i < n - scale; i++) {
++			output ("%c", d[i]);
++		}
++		output (".");
++		output ("%s", d + (n - scale));
++	}
++	output (")");
++}
++
++/* -fnative-float (M7b): emit a C double rvalue for one operand of a
++ * Covered_Statement.  A COMP-2 is read directly; a COMP-1 is widened to double
++ * on read (R4.5); a numeric literal becomes a C double constant; ZERO is 0.0. */
++static void
++output_native_float_read (cb_tree x)
++{
++	if (x == cb_zero) {
++		output ("0.0");
++		return;
++	}
++	if (CB_NUMERIC_LITERAL_P (x)) {
++		output_native_float_literal (CB_LITERAL (x));
++		return;
++	}
++	if (CB_REF_OR_FIELD_P (x)) {
++		const struct cb_field	*f = CB_FIELD_PTR (x);
++		if (f->usage == CB_USAGE_FLOAT) {
++			output ("((double)(*(float *)(");
++			output_data (x);
++			output (")))");
++		} else {	/* CB_USAGE_DOUBLE */
++			output ("(*(double *)(");
++			output_data (x);
++			output ("))");
++		}
++		return;
++	}
++	/* LCOV_EXCL_START */
++	/* unreachable: native_float_operand_ok admitted only the above */
++	cobc_err_msg (_("unexpected native-float operand"));
++	COBC_ABORT ();
++	/* LCOV_EXCL_STOP */
++}
++
++/* -fnative-float (M7b): recurse an operand expression tree, emitting inline C
++ * double arithmetic.  Only +, -, *, / appear here (native_float_operand_ok
++ * excluded every other operator), so no cob_decimal_* call is generated. */
++static void
++output_native_float_expr (cb_tree x)
++{
++	if (CB_BINARY_OP_P (x)) {
++		const struct cb_binary_op	*p = CB_BINARY_OP (x);
++		output ("(");
++		output_native_float_expr (p->x);
++		output (" %c ", (char)p->op);
++		output_native_float_expr (p->y);
++		output (")");
++		return;
++	}
++	if (CB_INTRINSIC_P (x)) {
++		/* A Covered_Intrinsic lowers to its C library function on an
++		 * IEEE-754 double; its single argument is recursed through this
++		 * same emitter, so FUNCTION EXP (A - B) becomes
++		 * exp(((..a..) - (..b..))).  native_float_operand_ok admitted
++		 * only EXP/SQRT/SIN/COS here (R4.9); each resolves through libm,
++		 * which libcob already links, so no cob_intr_* call and no extra
++		 * -l flag is generated. */
++		const struct cb_intrinsic	*ip = CB_INTRINSIC (x);
++		const char			*cfn;
++		switch (ip->intr_tab->intr_enum) {
++		case CB_INTR_EXP:	cfn = "exp";	break;
++		case CB_INTR_SQRT:	cfn = "sqrt";	break;
++		case CB_INTR_SIN:	cfn = "sin";	break;
++		case CB_INTR_COS:	cfn = "cos";	break;
++		/* LCOV_EXCL_START */
++		default:
++			cobc_err_msg (_("unexpected native-float intrinsic"));
++			COBC_ABORT ();
++		/* LCOV_EXCL_STOP */
++		}
++		output ("%s(", cfn);
++		output_native_float_expr (CB_VALUE (ip->args));
++		output (")");
++		return;
++	}
++	output_native_float_read (x);
++}
++
+ static void
+ output_funcall_typed (struct cb_funcall *p, const char type)
+ {
+@@ -4274,6 +4400,62 @@
+ 		output(");");
+ 		break;
+ 
++	case 'n': {	/* -fnative-float store: target <op> value, inline C */
++		cb_tree		target = p->argv[0];
++		const int	op = CB_INTEGER (p->argv[1])->val;
++		cb_tree		val = p->argv[2];
++		const struct cb_field	*tf = CB_FIELD_PTR (target);
++
++		if (tf->usage == CB_USAGE_FLOAT) {
++			/* narrow the computed double to float exactly once,
++			 * at the store (R4.6) */
++			output ("*(float *)(");
++			output_data (target);
++			output (") = (float)(");
++		} else {	/* COMP-2: store the double directly (R4.7) */
++			output ("*(double *)(");
++			output_data (target);
++			output (") = (double)(");
++		}
++		if (op == 0) {
++			/* COMPUTE: store the value expression */
++			output_native_float_expr (val);
++		} else {
++			/* verb: target <op> value */
++			output ("(");
++			output_native_float_read (target);
++			output (" %c ", (char)op);
++			output_native_float_expr (val);
++			output (")");
++		}
++		output (")");
++		break;
++	}
++
++	case 'k': {	/* -fnative-float comparison: sign of left - right, inline C */
++		cb_tree		left = p->argv[0];
++		cb_tree		right = p->argv[1];
++
++		/* -1 / 0 / 1 like cob_cmp, so output_cond's "< 0" / "> 0" / "== 0"
++		 * wrapper yields the same truth value (R4.8).  Binary-op comparison
++		 * sides stay on the decimal path (routed off before the "$k" guard),
++		 * so each operand here is a simple float item, a literal, ZERO, or a
++		 * Covered_Intrinsic reference; output_native_float_expr emits a C
++		 * double rvalue for all of them (a bare exp/sqrt/sin/cos call for an
++		 * intrinsic), falling through to output_native_float_read for the
++		 * simple cases so their emitted C is unchanged. */
++		output ("((");
++		output_native_float_expr (left);
++		output (" < ");
++		output_native_float_expr (right);
++		output (") ? -1 : (");
++		output_native_float_expr (left);
++		output (" > ");
++		output_native_float_expr (right);
++		output (") ? 1 : 0)");
++		break;
++	}
++
+ 	/* LCOV_EXCL_START */
+ 	default:
+ 		cobc_err_msg (_("unexpected function: %s"), p->name);

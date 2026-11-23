@@ -1,10 +1,46 @@
 # COBOTRON build entry point. `make help` lists the targets.
 
 PY        := .venv/bin/python
-COBC      := cobc
+
+# M7b compiler selection. The Patched_Compiler is the GnuCOBOL 3.2 cobc that
+# `make toolchain` builds into build/toolchain with the -fnative-float patch;
+# the stock compiler is the system cobc (GnuCOBOL 3.1.2). Default to the patched
+# compiler when it is present, else the stock one (a plain `make` on a machine
+# without the toolchain still builds, R8.2); `make COBC=cobc ...` forces the
+# stock compiler with no native flag and no rpath even when the patched one is
+# present (R8.5). NATIVE_FLAGS is -fnative-float, the linker rpath to the
+# patched libcob, and -lm: a patched 3.2 cobc links libcob.so.4, which differs
+# from the system 3.1.2 libcob, so a binary it produces must find that libcob at
+# run time. cobc rejects a bare -Wl,...; -Q <arg> passes <arg> straight to the
+# linker, which is how the rpath reaches the produced binary. -lm is required by
+# -fnative-float specifically (M7b task 2.6): the native lowering of FUNCTION
+# EXP/SQRT/SIN/COS names the C library exp/sqrt/sin/cos directly in the generated
+# C, so the object has a DIRECT reference to libm, which libcob's transitive libm
+# dependency does not satisfy under the linker's --as-needed default ("DSO
+# missing from command line"). It is passed via -Q so cobc places it after the
+# object on the link line (--as-needed then keeps it); it is in the native-only
+# NATIVE_FLAGS, so the stock path is unchanged and non-native links drop it.
+TOOLCHAIN_COBC := build/toolchain/bin/cobc
+TOOLCHAIN_LIB  := build/toolchain/lib
+ifeq ($(origin COBC),undefined)
+  ifneq ($(wildcard $(TOOLCHAIN_COBC)),)
+    COBC         := $(TOOLCHAIN_COBC)
+    NATIVE_FLAGS := -fnative-float -Q "-Wl,-rpath,$(abspath $(TOOLCHAIN_LIB))" -Q -lm
+  else
+    COBC         := cobc
+    NATIVE_FLAGS :=
+  endif
+else
+  NATIVE_FLAGS :=
+endif
 # -I cobol/copy so COPY "<name>.cpy" finds the shared copybooks (the M3
 # loader and its test drivers are the first COBOL sources to use COPY).
-COBFLAGS  := -x -free -fstatic-call -I cobol/copy
+# NATIVE_FLAGS (empty on the stock compiler) folds in -fnative-float, the
+# libcob rpath, and -lm when the patched compiler is selected; OBJ_COBFLAGS is
+# derived from COBFLAGS (it only strips -x), so the per-operator object compiles
+# and the final link both carry the flag, the rpath, and the libm link the
+# native FUNCTION EXP/SQRT/SIN/COS lowering needs.
+COBFLAGS  := -x -free -fstatic-call -I cobol/copy $(NATIVE_FLAGS)
 BLAS_LIB  := -lopenblas
 # Where `make bench-genc` writes the `cobc -C` output and the selected COMP-2
 # excerpt. Git-ignored under build/; no .c source is ever committed.
@@ -20,8 +56,8 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap venv venv-check toolchain-check download check-config convert inspect-weights \
-        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc \
+.PHONY: help bootstrap venv venv-check toolchain toolchain-ref toolchain-dev toolchain-check test-toolchain test-native-flag test-native-arith test-native-compare test-native-exclude test-native-intrinsic test-native-identity test-native-make test-native-diff test-native-codegen download check-config convert inspect-weights \
+        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc bench-native \
         test-m1 test-m2 test-blas test-platform test-ffi-audit \
         test-m3 test-weight-loader test-query-projection \
         test-m4 test-tokenizer \
@@ -128,6 +164,162 @@ venv-check: ## Check .venv: Python 3.12, every pin installed, no extras, no CUDA
 	    exit 1; \
 	fi
 	@$(PY) -m tools.venv_check
+
+# M7b toolchain targets. `cobc` is GnuCOBOL's COBOL-to-C compiler; these build
+# a GnuCOBOL 3.2 cobc that M7b patches to emit native float math. See
+# docs/toolchain.md. toolchain/work/ (unpacked source) and build/ (the built
+# cobc) are git-ignored; the checksum, script and patch under toolchain/ are
+# tracked. Toolchain builds are slow one-time costs, run by hand, not in `test`.
+toolchain: ## Reproducible patched cobc: verify source, apply patch, build into build/toolchain
+	@bash toolchain/build-toolchain.sh patched
+
+toolchain-ref: ## Reference cobc: pristine source, no patch, built into build/toolchain-ref
+	@bash toolchain/build-toolchain.sh ref
+
+toolchain-dev: ## Incremental dev rebuild of the patched cobc from the configured work tree
+	@bash toolchain/build-toolchain.sh dev
+
+# test-toolchain (M7b task 1.2): exercise build-toolchain.sh's download/verify/
+# unpack failure paths (checksum mismatch R1.3, download failure R1.4, re-unpack
+# wipe R2.6) through its COBOTRON_TC_* testing overrides. The script's selftest
+# hook runs only those helpers, so this never re-downloads the real tarball and
+# never builds the compiler; the gate stays well under a minute.
+test-toolchain: ## Smoke-test the toolchain script's checksum/download/unpack failure paths (fast)
+	@bash tests/integration/toolchain-verify.sh
+
+# test-native-flag (M7b task 2.1): prove the patched cobc in build/toolchain
+# registers the opt-in -fnative-float flag (accepts -fnative-float and
+# -fno-native-float on a -fsyntax-only compile, lists it in --help). Fast: a
+# few -fsyntax-only probes against the already-built compiler, no model, no
+# rebuild. Requires `make toolchain-dev` to have built the patched compiler.
+test-native-flag: ## Assert the patched cobc accepts -fnative-float / -fno-native-float and lists it in --help
+	@bash tests/integration/native-flag.sh
+
+# test-native-arith (M7b tasks 2.2 and 2.3): prove -fnative-float routes covered
+# arithmetic onto the native path (inline C double/float, no cob_decimal_* call,
+# keyed off the per-statement Line comment) and that the native build's printed
+# values agree with the stock system cobc build within 1e-12 (Property 1
+# partial). Probe A covers COMPUTE/ADD/SUBTRACT/MULTIPLY/DIVIDE on COMP-2 (2.2);
+# probe B covers COMP-1 targets/operands, mixed COMP-1/COMP-2 statements, and
+# literal/ZERO operands, asserting a single (float) narrow at each COMP-1 store
+# and zero at each COMP-2 store (2.3). Fast: two small probes, a few compiles,
+# no model. Requires `make toolchain-dev` to have built cobc.
+test-native-arith: ## Assert covered float arithmetic goes native and agrees with stock within 1e-12
+	@bash tests/integration/native-arith.sh
+
+# test-native-compare (M7b task 2.4): prove -fnative-float routes a covered
+# numeric comparison onto the native path (the "$$k" funcall, lowered to the
+# inline C sign of left-right `((L<R)?-1:(L>R)?1:0)`, no cob_cmp/cob_decimal_*
+# call, keyed off the per-statement Line comment) and that the branch taken for
+# every relation (<, >, =, <=, >=, <>) across constructed value pairs -- ties,
+# sign changes, zero -- matches the stock system cobc build (Property 2 partial,
+# R4.8). Fast: one small probe, a few compiles, no model. Requires `make
+# toolchain-dev` to have built cobc.
+test-native-compare: ## Assert covered float comparisons go native and take the same branch as stock
+	@bash tests/integration/native-cmp.sh
+
+# test-native-exclude (M7b task 2.5): prove -fnative-float leaves every excluded
+# statement on the stock Decimal_Path. One probe per exclusion kind -- ROUNDED
+# (R5.1), ON SIZE ERROR (R5.2), reference modification of an operand (R5.3), a
+# non-Eligible_Operand COMP-3 or DISPLAY item (R5.4), ** exponentiation (R5.5),
+# and a non-covered intrinsic FUNCTION LOG (R5.6) -- is translated with cobc -C
+# -fnative-float and its statement of interest, keyed off the per-statement Line
+# comment, must show the decimal marker (cob_decimal_* for arithmetic, cob_cmp
+# for the comparison) and no native marker (Property 3). EXP/SQRT/SIN/COS are
+# Covered_Intrinsics (task 2.6) and are deliberately absent here. A covered
+# COMP-2 COMPUTE control must go native, so "stays decimal" is not vacuous.
+# Fast: a handful of tiny -C translations, no model, no rebuild. Requires `make
+# toolchain-dev` to have built cobc.
+test-native-exclude: ## Assert excluded float statements (ROUNDED, SIZE ERROR, refmod, **, non-covered FUNCTION, non-float) stay decimal
+	@bash tests/integration/native-exclude.sh
+
+# test-native-intrinsic (M7b task 2.6): prove -fnative-float lowers the four
+# Covered_Intrinsics FUNCTION EXP/SQRT/SIN/COS to the C library exp/sqrt/sin/cos
+# (R4.9, R4.10, R10.10, Property 1). One probe exercises all four on COMP-2 and
+# COMP-1 arguments plus a compound FUNCTION EXP (A - B). Checks: (1) flag-on
+# codegen -- every covered COMPUTE shows a bare exp/sqrt/sin/cos call and inline
+# store with no cob_intr_*/cob_decimal_*, keyed off the per-statement Line
+# comment; (2) a flag-off control proving the native lowering is the flag's
+# doing (the same intrinsics go decimal, cob_intr_*); (3) libm linkage -- the
+# native main object references libm directly, so the link needs -lm (the one
+# new link flag; libcob's transitive libm does not satisfy a direct reference);
+# (4) a differential run agreeing with the stock build within the combined
+# Intrinsic_Tolerance max(1e-12, 1e-9*max(|n|,|d|)). Fast: one probe, a few
+# compiles, no model. Requires `make toolchain-dev` to have built cobc.
+test-native-intrinsic: ## Assert FUNCTION EXP/SQRT/SIN/COS go native via libm and agree with stock within the combined tolerance
+	@bash tests/integration/native-intrinsic.sh
+
+# test-native-identity (M7b task 3.1): prove the flag-off byte invariance
+# (Property 4, R6.1/6.2/6.3/10.1). For a small corpus (a covered-statement
+# program, an excluded-statement program, and the runtime hot files
+# cobol/rmsnorm.cob, cobol/rope.cob, cobol/ffn.cob) it translates each source to
+# C with the flag-OFF patched cobc (build/toolchain) and the pristine reference
+# cobc (build/toolchain-ref), masks only the three provenance comment lines
+# ("Generated at" pinned via a fixed SOURCE_DATE_EPOCH, "GnuCOBOL build date",
+# "Compile command"), and requires byte-for-byte identity with zero differing
+# bytes. Requires BOTH `make toolchain-dev` (patched) and `make toolchain-ref`
+# (reference) to have built their compilers; the reference build is the slow
+# one-time checkpoint cost. Fast once built: a handful of `cobc -C` translations,
+# no model, no rebuild.
+test-native-identity: ## Assert flag-off generated C is byte-for-byte the reference compiler's (3 provenance lines masked)
+	@bash tests/integration/native-identity.sh
+
+# test-native-make (M7b task 6.1): prove the Makefile's compiler selection
+# (R8.1-R8.5). The script drives this same Makefile three ways through nested
+# `make` invocations -- default (patched present, no override), COBC=cobc
+# (forced stock), and a simulated "no patched compiler" via a bogus
+# TOOLCHAIN_COBC path -- and checks the selected COBC and COBFLAGS plus a freshly
+# built tiny binary: with the patched compiler it must bind
+# build/toolchain/lib/libcob.so.4 (ldd) and be compiled with -fnative-float;
+# with COBC=cobc neither the flag nor the rpath is applied. Fast: a few trivial
+# compiles, no model, no rebuild of the runtime. Requires `make toolchain-dev`
+# to have built the patched compiler for the default case.
+test-native-make: ## Assert the Makefile picks the patched cobc + -fnative-float + libcob rpath, and COBC=cobc forces stock
+	@bash tests/integration/native-make.sh
+
+# test-native-diff (M7b task 7.1): the Differential_Test (Property 1 full). It
+# compiles ONE float-exercising COBOL corpus (tools/native_diff.py's
+# DIFFERENTIAL_PROGRAM, whose covered COMPUTE/ADD/SUBTRACT/MULTIPLY/DIVIDE and
+# comparisons the flag routes onto the Native_Path) with the patched cobc +
+# -fnative-float and with the stock system cobc, then feeds the two built
+# binaries many Hypothesis-generated COMP-1/COMP-2 operand sets and requires
+# their printed values to match in count and agree within 1e-12 (R9.1, R9.4,
+# R9.5). Four failure-path controls assert the harness reports and exits
+# non-zero on a compile failure (R9.2), a non-zero run (R9.3), a value-count
+# mismatch and an over-tolerance pair (R9.6, naming the offending value). The
+# corpus is compiled once and run per example, so the fast profile stays well
+# under a minute. COBOTRON_PBT defaults to fast per task; the checkpoint runs
+# COBOTRON_PBT=full. Requires `make toolchain-dev` to have built the patched
+# compiler; the stock cobc comes from PATH (override with STOCK_COBC).
+test-native-diff: ## Differential_Test: native vs stock float arithmetic agree within 1e-12 over random inputs
+	@COBOTRON_PBT=$${COBOTRON_PBT:-fast} $(PY) tests/python/test_native_diff.py
+
+# test-native-codegen (M7b task 7.2, extended by 7.3 and 7.4): the Codegen_Audit.
+# The full audit runs three flag checks together over the corpus.
+# Task 7.2's gate is the flag-OFF byte-identity sweep (Property 4, R6.1/6.2/6.3,
+# R10.1, R10.5). For every program in the audit corpus (tools/native_codegen_
+# audit.py's CORPUS: a Covered_Statement plus one program per exclusion kind --
+# ROUNDED, ON SIZE ERROR, operand reference modification, a non-Eligible_Operand,
+# ** exponentiation, FUNCTION EXP, R10.6) it translates the source to C with the
+# flag-OFF patched cobc (build/toolchain) and the pristine reference cobc
+# (build/toolchain-ref), masks only the three provenance comment lines
+# ("Generated at" pinned via a fixed SOURCE_DATE_EPOCH, "GnuCOBOL build date",
+# "Compile command"), and requires byte-for-byte identity, reporting the
+# differing program on failure. Task 7.3 adds the flag-ON covered-statement check
+# (Property 2, R10.7/R10.4): the Covered_Statement program, translated with
+# -fnative-float, must put every classified statement on the Native_Path (inline
+# double/float, no cob_decimal_*), and a covered statement that went decimal fails
+# naming the offending statement. Task 7.4 adds the flag-ON excluded-statement
+# check (Property 3, R10.2/10.3/10.8/10.9/R10.4): each excluded program (ROUNDED,
+# ON SIZE ERROR, operand reference modification, a non-Eligible_Operand, **,
+# FUNCTION EXP), translated with -fnative-float, must keep every classified
+# statement on the Decimal_Path (a cob_decimal_* / cob_cmp call), and an excluded
+# statement that went native fails naming the offending statement. The classifier
+# keys off the per-statement Line comment. COBOTRON_PBT defaults to fast per task;
+# the checkpoint runs COBOTRON_PBT=full. Requires BOTH `make toolchain-dev`
+# (patched) and `make toolchain-ref` (reference) to have built their compilers.
+test-native-codegen: ## Codegen_Audit: flag-off C matches reference + covered go native + excluded stay decimal over the audit corpus
+	@COBOTRON_PBT=$${COBOTRON_PBT:-fast} $(PY) tests/python/test_native_codegen.py
 
 toolchain-check: build/test-toolchain ## Build the COBOL+OpenBLAS smoke test, run it with 1 and 4 threads
 	@for n in 1 4; do \
@@ -347,6 +539,20 @@ bench-genc: ## Emit cobc -C for cobol/rmsnorm.cob and select the COMP-2 COMPUTE 
 	@mkdir -p $(GENC_DIR)
 	$(COBC) -C -free -I cobol/copy -o $(GENC_DIR)/rmsnorm.c cobol/rmsnorm.cob
 	@$(PY) -m tools.bench --genc-only
+
+# bench-native (M7b task 7.5): the Microbenchmark (R11). tools.native_bench
+# compiles the Float_Hot_Path -- a small program representative of the runtime's
+# per-token scalar float math, all Covered_Statements -- twice (patched cobc +
+# -fnative-float, and the stock system cobc), runs 5 timed runs of each after
+# one discarded warm-up, and reports Speedup = stock median / patched median,
+# passing when Speedup >= 20. It builds its own tiny programs (no model, no
+# BLAS), so it does not depend on build/cobotron. The native build's rpath to
+# the patched libcob is baked in at link time. Requires `make toolchain` (or
+# `make toolchain-dev`) to have built the patched compiler; the stock cobc comes
+# from PATH (override with STOCK_COBC). This runs twelve short builds+runs end to
+# end, a CHECKPOINT-only cost kept out of `make test` and every per-task gate.
+bench-native: ## Microbenchmark: Float_Hot_Path native vs stock, pass when the speedup is >= 20 (checkpoint only)
+	@$(PY) -m tools.native_bench
 
 # test-m6: the end-to-end M6 gate (task 5.1). build/cobotron is a real
 # prerequisite, so a changed runtime source relinks the binary before the gate

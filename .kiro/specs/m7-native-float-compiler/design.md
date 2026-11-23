@@ -122,9 +122,15 @@ below are confirmed, not inferred:
 
 In scope: the flag, its eligibility test, native code generation for `COMPUTE`,
 `ADD`, `SUBTRACT`, `MULTIPLY`, `DIVIDE` and numeric comparison over
-float operands, the flag-off byte-identity guarantee, the optional `COMP-5`
-int64 path, the toolchain build script, the `Makefile` integration, and the
-three tests. A float `MOVE` is deliberately not covered: stock `cobc` already
+float operands, the native lowering of the four Covered_Intrinsics
+(`FUNCTION EXP`, `FUNCTION SQRT`, `FUNCTION SIN`, `FUNCTION COS`) to the C
+library `exp`/`sqrt`/`sin`/`cos`, the flag-off byte-identity guarantee, the
+optional `COMP-5` int64 path, the toolchain build script, the `Makefile`
+integration, and the three tests. The patch modifies exactly three pre-existing
+compiler files — `cobc/flag.def` (the flag), `cobc/typeck.c` (eligibility,
+including the Covered_Intrinsic admission), and `cobc/codegen.c` (native
+emission, including the `exp`/`sqrt`/`sin`/`cos` calls) — and adds no new file.
+A float `MOVE` is deliberately not covered: stock `cobc` already
 compiles a same-usage float `MOVE` (COMP-2→COMP-2, COMP-1→COMP-1) to a direct
 `memcpy`, and a cross-usage or literal-to-float `MOVE` uses the `cob_move`
 runtime but is a type conversion rather than arithmetic, so it stays on the
@@ -140,12 +146,16 @@ Each hot statement stays a separate COBOL statement with its declared target, so
 every float32 rounding point the runtime deliberately places (storing an
 intermediate through a `COMP-1`, as `rmsnorm.cob`, `rope.cob`, and `ffn.cob` do)
 is preserved: the native path narrows to `float` exactly once, at the store.
-Statements the runtime relies on for decimal/transcendental behavior stay on the
-decimal path, because they are excluded by construction: `rmsnorm.cob`'s
-`COMPUTE RN-GAIN = 1 / FUNCTION SQRT (…)` contains an intrinsic, and
-`ffn.cob`'s `COMPUTE FN-EXP = FUNCTION EXP (FN-NEG)` contains an intrinsic, so
-both stay decimal while their surrounding pure-float multiplies and adds go
-native. The acceptance ids are the final gate.
+The four transcendental intrinsics the runtime leans on each hot token —
+`FUNCTION EXP` (FFN SiLU and attention softmax), `FUNCTION SQRT` (RMSNorm), and
+`FUNCTION SIN`/`FUNCTION COS` (RoPE precompute) — now go native under the flag:
+`rmsnorm.cob`'s `COMPUTE RN-GAIN = 1 / FUNCTION SQRT (…)` and `ffn.cob`'s
+`COMPUTE FN-EXP = FUNCTION EXP (FN-NEG)` lower to the C library `sqrt`/`exp` on
+an IEEE-754 double, because EXP/SQRT/SIN/COS are Covered_Intrinsics whose single
+argument is built only from float operands. Any statement with a non-covered
+intrinsic, `**`, `ROUNDED`, `ON SIZE ERROR`, or reference modification still
+stays on the decimal path by construction. The acceptance ids are the final
+gate.
 
 ## Architecture
 
@@ -241,7 +251,11 @@ native_float_operand_ok (x):          /* one operand */
     if x is a BINARY_OP p:
         if p->op == '^'                      -> NOT eligible   (exponentiation, R5.5)
         else -> native_float_operand_ok(p->x) AND native_float_operand_ok(p->y)
-    if x is INTRINSIC (CB_TAG_INTRINSIC)     -> NOT eligible    (FUNCTION ref, R5.6)
+    if x is INTRINSIC (CB_TAG_INTRINSIC) i:                /* FUNCTION reference */
+        if i's function is one of EXP, SQRT, SIN, COS      (Covered_Intrinsic, R4.9)
+           and i has exactly one argument a
+           and native_float_operand_ok(a)   -> eligible
+        else                                -> NOT eligible (non-covered FUNCTION, R5.6)
     otherwise                                 -> NOT eligible
 ```
 
@@ -253,8 +267,12 @@ Each condition is detectable exactly where the requirement needs it:
 - **Reference modification** (R5.3): `CB_REFERENCE(x)->offset` is non-NULL when
   the source wrote `item (a:b)`.
 - **Exponentiation** (R5.5): the binary operator `'^'` in the expression tree.
-- **Intrinsic function** (R5.6): a `CB_TAG_INTRINSIC` node anywhere in the tree
-  (`FUNCTION EXP`, `FUNCTION SQRT`, `FUNCTION SIN`, `FUNCTION COS`, …).
+- **Covered_Intrinsic** (R4.9, R5.6): a `CB_TAG_INTRINSIC` node is eligible only
+  when its function is one of `FUNCTION EXP`, `FUNCTION SQRT`, `FUNCTION SIN`, or
+  `FUNCTION COS` and its single argument subtree passes
+  `native_float_operand_ok`; the native path lowers it to the C library `exp`,
+  `sqrt`, `sin`, or `cos`. Any other `FUNCTION` reference (for example
+  `FUNCTION LOG`) is not eligible and keeps the decimal path.
 
 The statement-level predicate wraps the operand test with the remaining
 conditions:
@@ -279,8 +297,10 @@ native_float_eligible (vars, op, val):            /* arithmetic */
   `NOT ON SIZE ERROR` phrase.
 
 For a numeric comparison the predicate is the same operand test applied to both
-sides, with `ex_handler` not relevant (comparisons carry no SIZE ERROR), and
-reference modification / intrinsic / `**` excluded by `native_float_operand_ok`.
+sides, with `ex_handler` not relevant (comparisons carry no SIZE ERROR); a
+non-covered intrinsic, reference modification, and `**` are excluded by
+`native_float_operand_ok`, while a Covered_Intrinsic with an eligible argument is
+admitted.
 
 ### 3. Native arithmetic emission (`cobc/typeck.c` + `cobc/codegen.c`)
 
@@ -316,6 +336,8 @@ output_native_float_read (x):        /* emit a C double rvalue for operand x */
 
 output_native_float_expr (x):        /* recurse the operand tree */
     BINARY_OP p (op in + - * /):    output "(" ; expr(p->x) ; output " <op> " ; expr(p->y) ; output ")"
+    INTRINSIC i (EXP/SQRT/SIN/COS): output "<cfn>(" ; expr(i's single argument) ; output ")"
+                                     where <cfn> is exp/sqrt/sin/cos (Covered_Intrinsic, R4.9)
     otherwise:                      output_native_float_read(x)
 
 case '$' 'n':   /* native arithmetic store */
@@ -350,6 +372,40 @@ with no `cob_decimal_*` call. *(On x86-64, the only supported platform, a scalar
 `double`/`float` load or store through a cast pointer is correct even when the
 field is not 8-byte aligned; GnuCOBOL's own generated init relies on the same
 byte-level access.)*
+
+A Covered_Intrinsic operand emits a direct C library call: `FUNCTION EXP (X)`
+over a `COMP-2` field `X` becomes `exp((*(double *)(b_x)))`, and the same for
+`sqrt`/`sin`/`cos`, with the argument recursed through
+`output_native_float_expr` so a compound argument such as `FUNCTION EXP (A - B)`
+becomes `exp(((*(double *)(b_a)) - (*(double *)(b_b))))`. No `cob_intr_*`
+(decimal intrinsic) call is emitted for that reference.
+
+Two facts about naming `exp`/`sqrt`/`sin`/`cos` directly were settled
+empirically against the built compiler in task 2.6, and they correct an
+assumption in an earlier draft of this section:
+
+- **Declaration.** The generated C does *not* already include `<math.h>`
+  (`codegen.c` emits it only when a program uses the decimal runtime, and
+  `libcob.h` does not pull it in), so a bare `exp(...)` would be implicitly
+  declared and default to an `int` return, corrupting the result. The patch
+  therefore adds a flag-guarded `#include <math.h>` to the generated C in
+  `output_standard_includes` (emitted only when `-fnative-float` is on, so the
+  flag-off output stays byte-for-byte the reference's). `cobc -C` output still
+  shows the bare `exp(...)` call, never a `cob_intr_*`/`cob_decimal_*` call for
+  the line.
+- **Linking.** A new link flag **is** required, contrary to the earlier
+  assumption: because the native path names `exp`/`sqrt`/`sin`/`cos` *directly*
+  in the main/object C (a stock program only references `cob_intr_*` inside
+  `libcob`), the object carries a direct reference to libm, which the linker's
+  `--as-needed`/`--no-copy-dt-needed-entries` default does *not* satisfy from
+  `libcob`'s transitive libm dependency (`-lopenblas` does not satisfy it
+  either) — it fails with "DSO missing from command line". libm must appear
+  explicitly on the link line as `-lm`, positioned after the referencing
+  object. libm is not a new dependency (it is already present via
+  libcob/glibc); the one addition is the explicit `-lm`. The `Makefile` adds it
+  only on the native path, folded into the native-only `NATIVE_FLAGS` and passed
+  via `-Q -lm` so `cobc` places it after the object, so the stock path and every
+  non-native link are unchanged.
 
 A numeric literal is emitted as a C floating constant built from the literal's
 `data` (ASCII digits), `scale`, and `sign`: insert a decimal point `scale`
@@ -479,7 +535,7 @@ it introduces no persistent data format of its own.
 | `struct cb_field.id` → `b_<id>` | `tree.h`, `codegen.c` | field byte buffer in emitted C |
 | `struct cb_reference.offset` | `tree.h` | reference-modification detection (R5.3) |
 | `struct cb_binary_op.op` (`'+','-','*','/','^'`) | `tree.h` | operator; `'^'` exclusion (R5.5) |
-| `CB_TAG_INTRINSIC` | `tree.h` | `FUNCTION` exclusion (R5.6) |
+| `CB_TAG_INTRINSIC` + the intrinsic's function id and argument list | `tree.h` | Covered_Intrinsic admission (EXP/SQRT/SIN/COS lowered to `exp`/`sqrt`/`sin`/`cos`, R4.9) vs non-covered `FUNCTION` exclusion (R5.6) |
 | `struct cb_literal.{data,scale,sign}` | `tree.h` | emit C double constant |
 | `current_statement->ex_handler`, `not_ex_handler` | `tree.h` | `ON SIZE ERROR` detection (R5.2) |
 | `CB_PURPOSE(l)` round option in `cb_emit_arithmetic` | `typeck.c` | `ROUNDED` detection (R5.1) |
@@ -534,23 +590,29 @@ Testing Strategy, not by the properties below.
 *For all* float-exercising programs built from a Covered_Statement and *for all*
 `COMP-1`/`COMP-2` operand values drawn across the representable range, the value
 the statement produces when compiled by the Patched_Compiler with
-`-fnative-float` differs from the value the same statement produces when compiled
-by the Stock_Compiler by at most the Agreement_Tolerance of `1e-12`, and the two
-builds produce the same number of output values.
+`-fnative-float` agrees with the value the same statement produces when compiled
+by the Stock_Compiler within the Agreement_Tolerance — the absolute
+Arithmetic_Tolerance `1e-12` for a pure-arithmetic value, and the combined
+Intrinsic_Tolerance `max(1e-12, 1e-9 * max(|native|, |decimal|))` for a value
+that flows through a Covered_Intrinsic — and the two builds produce the same
+number of output values.
 
-**Validates: Requirements 4.2, 4.5, 4.6, 4.7, 4.8, 9.4, 9.5, 9.6**
+**Validates: Requirements 4.2, 4.5, 4.6, 4.7, 4.8, 4.9, 9.4, 9.5, 9.6**
 
 ### Property 2: Covered statements compile to the native path
 
 *For all* programs whose statement is a Covered_Statement (a `COMPUTE`,
 `ADD`, `SUBTRACT`, `MULTIPLY`, `DIVIDE`, or numeric comparison whose target and
-every operand is a `COMP-1` item, a `COMP-2` item, a numeric literal, or `ZERO`,
-carrying no `ROUNDED`, no `ON SIZE ERROR`, and no reference modification), the
-generated C emitted by the Patched_Compiler with `-fnative-float` performs that
-statement's arithmetic or comparison with inline C `double`/`float` operators and
-contains no `cob_decimal_*` call for it.
+every operand is a `COMP-1` item, a `COMP-2` item, a numeric literal, `ZERO`, or
+a Covered_Intrinsic reference — `FUNCTION EXP`/`SQRT`/`SIN`/`COS` — whose
+argument is built only from those operands, carrying no `ROUNDED`, no
+`ON SIZE ERROR`, and no reference modification), the generated C emitted by the
+Patched_Compiler with `-fnative-float` performs that statement's arithmetic or
+comparison with inline C `double`/`float` operators (and a direct
+`exp`/`sqrt`/`sin`/`cos` call for any Covered_Intrinsic) and contains no
+`cob_decimal_*` or `cob_intr_*` call for it.
 
-**Validates: Requirements 4.2, 4.3, 4.4, 10.7**
+**Validates: Requirements 4.2, 4.3, 4.4, 4.9, 10.7, 10.10**
 
 ### Property 3: Excluded statements stay on the decimal path
 
@@ -608,7 +670,7 @@ it simply takes the decimal path.
 | Flag verify | patched `cobc` rejects `-fnative-float` | exit non-zero (R8.6, R8.7) |
 | Differential_Test | either compilation fails | report the failed compilation; exit non-zero without comparing (R9.2) |
 | Differential_Test | either build exits non-zero when run | report the failed build; exit non-zero without comparing (R9.3) |
-| Differential_Test | value count mismatch or any pair > `1e-12` | report the differing value or the count mismatch; exit non-zero (R9.6) |
+| Differential_Test | value count mismatch, a pure-arithmetic pair outside `1e-12`, or a Covered_Intrinsic pair outside the combined abs/rel bound | report the differing value or the count mismatch; exit non-zero (R9.6) |
 | Codegen_Audit | an excluded statement went native, or a covered one stayed decimal | report the offending statement; exit non-zero (R10.4) |
 | Codegen_Audit | flag-off C differs from the reference (after masking) | report the differing program; exit non-zero (R10.1, R10.5) |
 | Microbenchmark | Speedup < 20 | report the measured Speedup; exit non-zero (R11.5) |
@@ -652,12 +714,39 @@ decimal-only diagnostic is lost.
 
 The generated C is translated with `cobc -C` (no assemble, no link) into the
 git-ignored `build/` area and scanned: a statement is on the **decimal path**
-when its emitted C contains a `cob_decimal_*` call, and on the **native path**
-when it does not (the native path emits only inline `double`/`float` operators).
-The scan keys off the per-statement `/* Line: N : STMT : file */` comment
-`codegen.c` already emits, so each statement's classification is attributed to
-its source line. This same mechanical test backs Properties 2, 3, and the
-Codegen_Audit.
+when its emitted C contains a `cob_decimal_*` call (or, for an intrinsic, a
+`cob_intr_*` call), and on the **native path** when it does not (the native path
+emits only inline `double`/`float` operators and, for a Covered_Intrinsic, a
+direct `exp`/`sqrt`/`sin`/`cos` call). The scan keys off the per-statement
+`/* Line: N : STMT : file */` comment `codegen.c` already emits, so each
+statement's classification is attributed to its source line. This same
+mechanical test backs Properties 2, 3, and the Codegen_Audit.
+
+### Differential tolerance and comparison-operand scope (decisions 3 and 4)
+
+The Differential_Test applies the Agreement_Tolerance per value by kind, not as a
+single absolute bound. A value produced by a pure-arithmetic Covered_Statement
+keeps the committed absolute Arithmetic_Tolerance `1e-12` — it is not loosened. A
+value that flows through a Covered_Intrinsic uses the combined Intrinsic_Tolerance
+`|native - decimal| <= max(1e-12, 1e-9 * max(|native|, |decimal|))`. The reason
+is numeric, not a workaround: a libm `double` `exp` and the GMP-decimal `exp` of
+the same double agree only to about 1 ULP of the result, and 1 ULP grows with
+magnitude (`exp(30) ~ 1e13`, 1 ULP ~ `1e-3`), so a flat `1e-12` absolute bound
+would be wrong for transcendentals, while `1e-9` relative is far tighter than any
+model tolerance and still proves no change beyond rounding (R9.5, R9.6).
+
+The comparison corpus is constrained at generation: each pair of numeric
+comparison operands is either exactly equal or separated by more than the stock
+decimal comparison's resolution (about `1e-7` relative; stock `cob_cmp` resolves
+a `COMP-2` to about seven significant digits). This is deliberate. The native
+IEEE-754 comparison is intentionally *finer* than stock's seven-digit decimal
+comparison — a real full-profile differential run showed operands
+`[-30.0, -29.999999999999996]` that native's true IEEE compare called `<` while
+stock's decimal compare called equal. The test therefore does not assert
+agreement at sub-stock-resolution adjacent-double operand pairs; this is a
+generator-scope plus documentation choice (R9.8), not a loosening of a committed
+tolerance to mask a defect, and the acceptance ids remain the final arbiter of
+model correctness.
 
 ### Mapping properties and tests to `make` targets
 

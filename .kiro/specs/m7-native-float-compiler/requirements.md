@@ -17,9 +17,13 @@ fix is a patch to `cobc` itself: an opt-in flag that makes the compiler emit
 plain C `double` arithmetic in place of the decimal runtime calls when, and only
 when, a statement's target and every operand is a 32-bit or 64-bit binary float
 (`COMP-1`/`COMP-2`), a numeric literal, or `ZERO`, and the statement carries no
-rounding or size-error handling and no reference modification. Everything else
-keeps the existing decimal code path. With the flag off, the compiler's output
-is provably unchanged.
+rounding or size-error handling and no reference modification. The same flag
+also lowers four transcendental intrinsics — `FUNCTION EXP`, `FUNCTION SQRT`,
+`FUNCTION SIN`, and `FUNCTION COS` — to their C library counterparts (`exp`,
+`sqrt`, `sin`, `cos`) when the function's argument is built only from those same
+float operands. Every other intrinsic and every other statement keeps the
+existing decimal code path. With the flag off, the compiler's output is provably
+unchanged.
 
 The deliverable is a single, documented, GPL-3.0 patch plus the tooling to build
 and use the patched compiler and to prove it correct: a build script that
@@ -93,14 +97,23 @@ conversions are not the arithmetic hot path.
 - **Native_Float_Flag**: the opt-in `cobc` command-line flag the Patch_File
   adds, absent by default, that enables the Native_Path for a Covered_Statement.
 - **Covered_Statement**: a `COMPUTE`, `ADD`, `SUBTRACT`, `MULTIPLY`,
-  `DIVIDE`, or numeric comparison whose target and every operand is an
-  Eligible_Operand and which carries no `ROUNDED` phrase, no `ON SIZE ERROR`
+  `DIVIDE`, or numeric comparison whose target is an Eligible_Operand, whose
+  every operand is either an Eligible_Operand or a Covered_Intrinsic reference
+  whose single argument is composed only of Eligible_Operands and the `+`, `-`,
+  `*`, `/` of those, and which carries no `ROUNDED` phrase, no `ON SIZE ERROR`
   phrase, and no reference modification.
 - **Eligible_Operand**: a `COMP-1` item, a `COMP-2` item, a numeric literal, or
   the figurative constant `ZERO`.
+- **Covered_Intrinsic**: one of the four intrinsic functions `FUNCTION EXP`,
+  `FUNCTION SQRT`, `FUNCTION SIN`, or `FUNCTION COS`, which the Native_Path
+  lowers to the corresponding C library function `exp`, `sqrt`, `sin`, or `cos`.
+  Every other intrinsic function is not a Covered_Intrinsic and keeps the
+  Decimal_Path.
 - **Native_Path**: generated C that performs the arithmetic or comparison of a
   Covered_Statement with inline C `double` (and, at a `COMP-1` store, `float`)
-  operators and no `cob_decimal_*` call.
+  operators and no `cob_decimal_*` call, evaluating any Covered_Intrinsic in the
+  statement by a direct C library call (`exp`, `sqrt`, `sin`, `cos`) rather than
+  the decimal intrinsic runtime.
 - **Decimal_Path**: generated C that performs the arithmetic or comparison
   through GnuCOBOL `cob_decimal_*` runtime-library calls, the stock lowering.
 - **Integer_Native_Path**: the optional generated C that performs a simple
@@ -131,10 +144,26 @@ conversions are not the arithmetic hot path.
   Patched_Compiler (Native_Float_Flag on) against the same program built by the
   Stock_Compiler and reports the Speedup.
 - **Float_Hot_Path**: the float-heavy COBOL program the Microbenchmark times,
-  representative of the per-token scalar float math of the `cobol/` runtime.
-- **Agreement_Tolerance**: the maximum permitted absolute difference between a
+  representative of the per-token scalar float math of the `cobol/` runtime,
+  including at least one Covered_Intrinsic (`FUNCTION EXP`) component so the
+  Speedup reflects the runtime's real per-token transcendental math as well as
+  its pure arithmetic.
+- **Agreement_Tolerance**: the maximum permitted difference between a
   Patched_Compiler output value and the corresponding Stock_Compiler output
-  value in the Differential_Test, `1e-12`.
+  value in the Differential_Test, applied per value by kind: a value produced by
+  a pure-arithmetic Covered_Statement uses the Arithmetic_Tolerance; a value that
+  flows through a Covered_Intrinsic uses the Intrinsic_Tolerance.
+- **Arithmetic_Tolerance**: the absolute agreement bound `1e-12` for a value a
+  pure-arithmetic Covered_Statement produces, unchanged from its
+  version-controlled value.
+- **Intrinsic_Tolerance**: the combined absolute/relative agreement bound for a
+  value that flows through a Covered_Intrinsic, satisfied when
+  `|native - decimal| <= max(1e-12, 1e-9 * max(|native|, |decimal|))`. Rationale:
+  a libm `double` `exp` and the GMP-decimal `exp` of the same double agree only
+  to about 1 ULP of the result, whose absolute size scales with magnitude
+  (`exp(30) ~ 1e13`, 1 ULP ~ `1e-3`), so a pure `1e-12` absolute bound is wrong
+  for transcendentals while `1e-9` relative is far tighter than any model
+  tolerance and still proves no change beyond rounding.
 - **Speedup**: for the Float_Hot_Path, the Stock_Compiler wall-clock runtime
   divided by the Patched_Compiler wall-clock runtime.
 - **Speedup_Threshold**: the minimum Speedup the Microbenchmark requires to
@@ -187,9 +216,9 @@ conversions are not the arithmetic hot path.
 2. THE Patch_File SHALL modify only compiler source files that already exist in the Pristine_Source.
 3. THE Patch_File SHALL add no new compiler source file to the Pristine_Source.
 4. WHEN the Toolchain_Build_Script applies the Patch_File to the Pristine_Source, THE Patch_File SHALL apply with every hunk accepted and no rejected or failed hunk.
-5. THE Patch_Readme SHALL describe the behavior the Native_Float_Patch adds, naming the Native_Float_Flag and the Covered_Statement conditions under which the Patched_Compiler emits the Native_Path in place of the Decimal_Path.
+5. THE Patch_Readme SHALL describe the behavior the Native_Float_Patch adds, naming the Native_Float_Flag, the Covered_Statement conditions under which the Patched_Compiler emits the Native_Path in place of the Decimal_Path, and the Covered_Intrinsic functions (`FUNCTION EXP`, `FUNCTION SQRT`, `FUNCTION SIN`, `FUNCTION COS`) the Native_Path lowers to the corresponding C library calls.
 6. THE Patch_Readme SHALL list exactly the compiler source files the Patch_File modifies, including every file the Patch_File modifies and excluding every file the Patch_File does not modify.
-7. THE Patch_Readme SHALL document the exact semantic differences between the Native_Path and the Decimal_Path, including that the Native_Path performs IEEE-754 binary floating-point arithmetic in place of the Decimal_Path's arbitrary-precision decimal arithmetic.
+7. THE Patch_Readme SHALL document the exact semantic differences between the Native_Path and the Decimal_Path, including that the Native_Path performs IEEE-754 binary floating-point arithmetic in place of the Decimal_Path's arbitrary-precision decimal arithmetic, and that a Covered_Intrinsic is evaluated by the corresponding C library function (`exp`, `sqrt`, `sin`, `cos`) on an IEEE-754 double in place of the decimal intrinsic runtime.
 8. THE Patch_Readme SHALL state that the Patch_File is licensed under GPL-3.0.
 
 ### Requirement 4: Generate native double arithmetic for covered float statements
@@ -200,12 +229,14 @@ conversions are not the arithmetic hot path.
 
 1. THE Patched_Compiler SHALL provide the Native_Float_Flag, which is absent by default.
 2. WHEN the Native_Float_Flag is set and a statement is a Covered_Statement, THE Patched_Compiler SHALL emit the Native_Path for that statement, performing the statement's arithmetic and comparison in IEEE-754 binary double-precision floating point.
-3. THE Patched_Compiler SHALL treat as a Covered_Statement a `COMPUTE`, `ADD`, `SUBTRACT`, `MULTIPLY`, `DIVIDE`, or numeric comparison whose target and every operand is an Eligible_Operand and which carries no `ROUNDED` phrase, no `ON SIZE ERROR` phrase, and no reference modification.
+3. THE Patched_Compiler SHALL treat as a Covered_Statement a `COMPUTE`, `ADD`, `SUBTRACT`, `MULTIPLY`, `DIVIDE`, or numeric comparison whose target is an Eligible_Operand, whose every operand is either an Eligible_Operand or a Covered_Intrinsic reference whose single argument is composed only of Eligible_Operands, and which carries no `ROUNDED` phrase, no `ON SIZE ERROR` phrase, and no reference modification.
 4. THE Patched_Compiler SHALL treat as an Eligible_Operand a `COMP-1` item, a `COMP-2` item, a numeric literal, or the figurative constant `ZERO`.
 5. WHEN the Patched_Compiler emits the Native_Path for a Covered_Statement that reads a `COMP-1` operand, THE Patched_Compiler SHALL widen that operand to C `double` for the computation.
 6. WHEN the Patched_Compiler emits the Native_Path for a Covered_Statement that stores into a `COMP-1` target, THE Patched_Compiler SHALL narrow the computed `double` result to C `float` exactly once, at the store.
 7. WHEN the Patched_Compiler emits the Native_Path for a Covered_Statement that stores into a `COMP-2` target, THE Patched_Compiler SHALL store the computed `double` result into that target directly, without narrowing to `float`.
 8. WHEN the Patched_Compiler emits the Native_Path for a Covered_Statement that is a numeric comparison, THE Patched_Compiler SHALL evaluate the comparison with C `double` comparison operators and SHALL yield the resulting truth value to the enclosing conditional.
+9. WHEN the Native_Float_Flag is set and a Covered_Statement operand is a Covered_Intrinsic reference whose single argument is composed only of Eligible_Operands, THE Patched_Compiler SHALL emit the Native_Path for that reference by evaluating the argument in IEEE-754 binary double-precision floating point and calling the corresponding C library function (`exp` for `FUNCTION EXP`, `sqrt` for `FUNCTION SQRT`, `sin` for `FUNCTION SIN`, `cos` for `FUNCTION COS`).
+10. THE Patched_Compiler SHALL treat a statement containing a Covered_Intrinsic reference as a Covered_Statement only while the statement carries no `ROUNDED` phrase, no `ON SIZE ERROR` phrase, and no reference modification.
 
 ### Requirement 5: Keep excluded statements on the decimal path
 
@@ -218,7 +249,7 @@ conversions are not the arithmetic hot path.
 3. WHERE the Native_Float_Flag is set, IF a statement applies reference modification to its target or to any operand, THEN THE Patched_Compiler SHALL emit the Decimal_Path for that statement.
 4. WHERE the Native_Float_Flag is set, IF a statement has a target or an operand that is not an Eligible_Operand, THEN THE Patched_Compiler SHALL emit the Decimal_Path for that statement.
 5. WHERE the Native_Float_Flag is set, IF a statement contains an exponentiation operation (the `**` operator), THEN THE Patched_Compiler SHALL emit the Decimal_Path for that statement, regardless of whether its operands are otherwise Eligible_Operands.
-6. WHERE the Native_Float_Flag is set, IF a statement contains an intrinsic function reference (a `FUNCTION` phrase such as `FUNCTION EXP`, `FUNCTION SQRT`, `FUNCTION SIN`, or `FUNCTION COS`), THEN THE Patched_Compiler SHALL emit the Decimal_Path for that statement, regardless of whether the function's arguments or the receiving target are otherwise Eligible_Operands.
+6. WHERE the Native_Float_Flag is set, IF a statement contains an intrinsic function reference that is not a Covered_Intrinsic, THEN THE Patched_Compiler SHALL emit the Decimal_Path for that statement, regardless of whether the function's arguments or the receiving target are otherwise Eligible_Operands; a reference to a Covered_Intrinsic whose argument is composed only of Eligible_Operands remains eligible for the Native_Path per Requirement 4.
 
 ### Requirement 6: Preserve stock code generation when the flag is off
 
@@ -264,9 +295,10 @@ conversions are not the arithmetic hot path.
 2. IF compilation of the float-exercising COBOL program with either the Patched_Compiler or the Stock_Compiler fails, THEN THE Differential_Test SHALL report a failure that names the failed compilation and SHALL terminate with the Failure_Exit_Code without comparing outputs.
 3. IF either build terminates with a non-zero exit code when run, THEN THE Differential_Test SHALL report a failure that names the failed build and SHALL terminate with the Failure_Exit_Code without comparing outputs.
 4. WHEN both builds compile and run to completion with the Success_Exit_Code, THE Differential_Test SHALL compare the numeric outputs of the two builds in order, value by value.
-5. THE Differential_Test SHALL report a pass and terminate with the Success_Exit_Code only when the two builds produce the same number of output values and the absolute difference of every corresponding pair of values is at most the Agreement_Tolerance of `1e-12`.
-6. IF the two builds produce a different number of output values, or any corresponding pair of values differs by more than the Agreement_Tolerance, THEN THE Differential_Test SHALL report a failure that identifies the differing value or the count mismatch and SHALL terminate with the Failure_Exit_Code.
+5. THE Differential_Test SHALL report a pass and terminate with the Success_Exit_Code only when the two builds produce the same number of output values, every corresponding pair of values produced by a pure-arithmetic Covered_Statement differs by at most the Arithmetic_Tolerance of `1e-12`, and every corresponding pair of values that flows through a Covered_Intrinsic satisfies the Intrinsic_Tolerance `|native - decimal| <= max(1e-12, 1e-9 * max(|native|, |decimal|))`.
+6. IF the two builds produce a different number of output values, or any corresponding pair of pure-arithmetic values differs by more than the Arithmetic_Tolerance, or any corresponding pair of Covered_Intrinsic values fails the Intrinsic_Tolerance, THEN THE Differential_Test SHALL report a failure that identifies the differing value or the count mismatch and SHALL terminate with the Failure_Exit_Code.
 7. THE Differential_Test SHALL be invoked through a Build_System target.
+8. WHERE the Differential_Test exercises a numeric comparison, THE Differential_Test SHALL constrain each pair of comparison operands so that the two operands are either exactly equal or separated by more than the Stock_Compiler decimal comparison's resolution (approximately `1e-7` relative), because the Native_Path performs a finer IEEE-754 comparison than the Stock_Compiler's approximately seven-significant-digit decimal comparison, and the test does not assert agreement at sub-resolution adjacent-double operand pairs.
 
 ### Requirement 10: Audit the generated C
 
@@ -279,10 +311,11 @@ conversions are not the arithmetic hot path.
 3. WHEN the Native_Float_Flag is set, THE Codegen_Audit SHALL confirm that a statement carrying `ON SIZE ERROR` compiles to the Decimal_Path.
 4. IF an audited excluded statement compiles to the Native_Path, or an audited Covered_Statement compiles to the Decimal_Path, THEN THE Codegen_Audit SHALL report a failure that identifies the offending statement and SHALL terminate with the Failure_Exit_Code.
 5. THE Codegen_Audit SHALL be invoked through a Build_System target and SHALL terminate with the Success_Exit_Code only when every program in its corpus passes both the Native_Float_Flag-absent byte-for-byte comparison and every Native_Float_Flag-set path check.
-6. THE Codegen_Audit corpus SHALL contain at least one COBOL program with a Covered_Statement, at least one program with a statement carrying a `ROUNDED` phrase, at least one program with a statement carrying an `ON SIZE ERROR` phrase, at least one program with a statement applying reference modification to an operand, at least one program with a statement having an operand that is not an Eligible_Operand, at least one program with a statement using the exponentiation operator (`**`), and at least one program with a statement referencing an intrinsic function (`FUNCTION EXP`).
+6. THE Codegen_Audit corpus SHALL contain at least one COBOL program with a Covered_Statement, at least one program with a statement carrying a `ROUNDED` phrase, at least one program with a statement carrying an `ON SIZE ERROR` phrase, at least one program with a statement applying reference modification to an operand, at least one program with a statement having an operand that is not an Eligible_Operand, at least one program with a statement using the exponentiation operator (`**`), at least one program with a statement referencing a Covered_Intrinsic (`FUNCTION EXP`), and at least one program with a statement referencing an intrinsic function that is not a Covered_Intrinsic (`FUNCTION LOG`).
 7. WHEN the Native_Float_Flag is set, THE Codegen_Audit SHALL confirm that a Covered_Statement in its corpus compiles to the Native_Path.
 8. WHEN the Native_Float_Flag is set, THE Codegen_Audit SHALL confirm that a statement applying reference modification to an operand compiles to the Decimal_Path and that a statement having an operand that is not an Eligible_Operand compiles to the Decimal_Path.
-9. WHEN the Native_Float_Flag is set, THE Codegen_Audit SHALL confirm that a statement using the exponentiation operator (`**`) compiles to the Decimal_Path and that a statement referencing an intrinsic function (`FUNCTION EXP`) compiles to the Decimal_Path.
+9. WHEN the Native_Float_Flag is set, THE Codegen_Audit SHALL confirm that a statement using the exponentiation operator (`**`) compiles to the Decimal_Path and that a statement referencing an intrinsic function that is not a Covered_Intrinsic (`FUNCTION LOG`) compiles to the Decimal_Path.
+10. WHEN the Native_Float_Flag is set, THE Codegen_Audit SHALL confirm that a statement referencing a Covered_Intrinsic (`FUNCTION EXP`) compiles to the Native_Path, emitting a direct C library call (`exp`) with no `cob_decimal_*` call and no `cob_intr_*` call for that statement.
 
 ### Requirement 11: Demonstrate the speedup on the float hot path
 
@@ -296,6 +329,7 @@ conversions are not the arithmetic hot path.
 4. WHEN the Speedup is at least the Speedup_Threshold of `20`, THE Microbenchmark SHALL report a pass and SHALL terminate with the Success_Exit_Code.
 5. IF the Speedup is below the Speedup_Threshold of `20`, THEN THE Microbenchmark SHALL report a failure that states the measured Speedup and SHALL terminate with the Failure_Exit_Code.
 6. THE Microbenchmark SHALL be invoked through a Build_System target.
+7. THE Float_Hot_Path workload SHALL include at least one Covered_Intrinsic (`FUNCTION EXP`) component, so the Speedup reflects the runtime's real per-token transcendental math as well as its pure arithmetic.
 
 ### Requirement 12: Keep every existing check green under both compilers
 
