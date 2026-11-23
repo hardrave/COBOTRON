@@ -258,3 +258,101 @@ Two things pin it on the COBOL float math, not OpenBLAS:
 So the stock compiler turns every float COMPUTE into decimal library calls.
 That is the cost. Numbers and the generated C excerpt are in
 docs/benchmarks.md. The decision about it is in the roadmap.
+
+# M8 question: does libcob restore the terminal when killed by a signal?
+
+Date: 2026-11-23. Same machine (GnuCOBOL 3.1.2).
+
+## Question
+
+The TUI will put the terminal in raw, no-echo mode (the runtime does this in
+PF-RAW-MODE with `stty raw -echo`) and restore it with `stty sane` on a clean
+exit. If a SIGTERM or SIGHUP arrives first, does GnuCOBOL's runtime run any
+cleanup that puts the terminal back, or does the process die leaving the
+terminal raw?
+
+## Answer
+
+libcob catches SIGTERM and SIGHUP, but its cleanup does NOT touch the
+terminal. The process dies with the terminal still in raw, no-echo mode. The
+program is on its own for restoring it.
+
+## The probe
+
+`spikes/tty-signal.cob` sets raw mode the same way PF-RAW-MODE does
+(`stty raw -echo` via the SYSTEM builtin, which acts on fd 0), prints the
+marker `RAW-SET`, then blocks forever in glibc `pause()`. It never restores
+the terminal, so whatever state the terminal is left in is libcob's doing.
+
+We cannot test this from the agent's shell, which has no real terminal, so
+`spikes/tty-signal-probe.py` allocates a pseudo-terminal, runs the probe
+attached to the slave side, records the slave's termios, kills the probe, and
+reads the slave's termios again. termios state belongs to the pty, not the
+process, so it survives the child's death and shows exactly what the terminal
+was left in.
+
+```sh
+cobc -x -free -fstatic-call -o build/tty-signal spikes/tty-signal.cob
+.venv/bin/python spikes/tty-signal-probe.py build/tty-signal
+```
+
+## What happened
+
+Both signals, same result (ECHO and ICANON are the canonical/echo bits; both
+off means raw):
+
+```text
+=== kill with SIGTERM ===
+  before raw mode : ECHO on, ICANON on   (cooked)
+  raw mode set    : ECHO OFF, ICANON OFF (RAW)
+  process exit    : exited (status 15)
+  libcob/output   : ['caught signal (signal SIGTERM)']
+  after death     : ECHO OFF, ICANON OFF (RAW)   <-- NOT restored
+=== kill with SIGHUP ===
+  ... libcob/output: ['caught signal (signal SIGHUP)']
+  after death     : ECHO OFF, ICANON OFF (RAW)   <-- NOT restored
+```
+
+Raw bytes written to the terminal on the way down (stdout+stderr), exact text:
+
+```text
+b'RAW-SET\n\ncaught signal (signal SIGTERM)\n\n'
+b'RAW-SET\n\ncaught signal (signal SIGHUP)\n\n'
+```
+
+So libcob 3.1.2 DOES install handlers for SIGTERM and SIGHUP by default: it
+prints `caught signal (signal <NAME>)` to stderr, runs its own termination
+routines (closing files and the like), and exits with the signal number as the
+status (15 for SIGTERM, 1 for SIGHUP). Note the status is a normal exit code,
+not death-by-signal: libcob swallowed the signal and called exit itself. But
+none of that cleanup restores the terminal, because the raw mode was set behind
+libcob's back (stty / termios), which libcob knows nothing about. The pty is
+left ECHO OFF / ICANON OFF. In a real session that means the shell you drop
+back to has no echo and no line editing until you blindly type `stty sane`.
+
+(SIGINT is not tested here. `stty raw` clears ISIG, so a keyboard Ctrl-C does
+not raise SIGINT while raw; a `kill -INT` would, and is expected to behave like
+the two above. Verify in M8 if we rely on it.)
+
+## What this means for M8
+
+We must restore the terminal ourselves; libcob will not. Two workable options,
+decide in the M8 spec:
+
+- A launcher script that always restores on the way out, regardless of how the
+  binary died: `trap 'stty sane' EXIT INT TERM HUP` before running the binary.
+  Simple and robust, and M8 already calls for a launcher script. The caveat is
+  the signal must reach the launcher or the child; a `kill -9` of the child
+  still leaves the trap in the parent to run `stty sane`.
+- Install our own SIGTERM/SIGHUP/SIGINT handler (sigaction) that restores the
+  terminal and then exits. This must be set up after libcob's own handlers, i.e.
+  at the start of PROCEDURE DIVISION, so it overrides them. It also needs a
+  C-callable handler; a GnuCOBOL program entry is a C function, so its address
+  can in principle be passed to sigaction, but that path is unproven and would
+  need its own spike. The launcher trap avoids that risk, so prefer it unless
+  the TUI needs in-process cleanup (e.g. leaving the alternate screen buffer).
+
+COBOL feature touched, for the record: glibc `pause()` suspends the process
+until a signal is delivered; the probe loops it so that if a handler ever
+returned instead of exiting, the process would not spin and the harness would
+see the signal was swallowed. Here libcob exits, so pause() never returns.
