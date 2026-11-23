@@ -449,7 +449,7 @@ Conventions for every task (from the project steering):
     test-native-make`. Ask the user if questions arise.
   - Gate: `COBOTRON_PBT=full make test-native-diff && COBOTRON_PBT=full make test-native-codegen && make bench-native` -> last line `NATIVE-BENCH: speedup >= 20, PASS`, exit 0
 
-- [-] 10. Final gate - M7b milestone
+- [x] 10. Final gate - M7b milestone
   - Run `make test` with the patched compiler as default: it must complete green
     (R12.1), last line `M5 TESTS: all passed`. Run `make test COBC=cobc`: the
     whole suite must complete green on the stock compiler (R12.2), last line
