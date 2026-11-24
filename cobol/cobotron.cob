@@ -82,6 +82,56 @@
 *>    reused in place and never copied between the forward and the sample.
 *>  - EXIT PARAGRAPH leaves the decode step early on a Stop_Id, so the
 *>    PERFORM ... UNTIL that drives it re-checks the end condition and stops.
+*>
+*> ---- M8 task 4.3: compose the Streamer into the one-shot path -------
+*> The decode loop no longer writes answer bytes itself. GENERATE-ANSWER
+*> CALLs "ST-BEGIN" before the loop and "ST-END" after it, and EMIT-TOKEN
+*> CALLs "ST-FEED" with each emitted token's decoded bytes, so the Streamer
+*> owns the DISPLAY ... WITH NO ADVANCING and the per-token flush. In
+*> Plain_Mode (stdout not a tty, or --no-tui) the Streamer writes each
+*> complete UTF-8 character straight out with no wrap break and no escape,
+*> so Plain_Mode standard output is still exactly the decoded answer bytes,
+*> preserving the M6 one-shot --prompt contract. At the normal exit
+*> FINISH-OUTPUT CALLs "OR-CLOSE" (the Output_Router, the only ESC-byte
+*> holder) to reset any styling and PF-FLUSH; every runtime error-exit path
+*> CALLs "ST-ABORT" first so an in-progress styled run is reset and flushed
+*> before the process leaves. These are ordinary COBOL CALLs to the three M8
+*> object modules (OUTPUT-ROUTER, STREAMER, TUI) the Makefile links into
+*> build/cobotron; no new foreign call is introduced (the Streamer and
+*> Output_Router reach the OS only through the existing PF-FLUSH wrapper).
+*>
+*> ---- M8 task 7.2: the TUI_Mode interactive read-eval loop ----------
+*> In TUI_Mode VALID-PARSE renders the banner and then PERFORMs RUN-REPL
+*> instead of the single one-shot answer. RUN-REPL loops: READ-QUERY renders
+*> the Bright Query_Prompt and reads one line with COBOL ACCEPT (ACCEPT reads
+*> a whole console line from standard input with no foreign call, so no PF-
+*> wrapper is needed for input); an Exit_Command (an empty line, or the word
+*> "exit" or "quit") ends the loop and the process exits 0; any other line is
+*> one independent query (RESET-ANSWER-STATE clears the per-answer counters
+*> and PREFILL's KV-RESET clears the key/value cache, so no query inherits an
+*> earlier one). A --prompt given on the command line is the first query;
+*> later queries are read from stdin. Between answers a Dim rule is drawn and
+*> the next pass renders a fresh prompt. GENERATE-ANSWER gains two TUI-only
+*> indicators: TU-PREFILL (the prompt token count, shown before prefill so
+*> the wait never looks frozen) and TU-ANSWER-LABEL (before the first answer
+*> character). Plain_Mode is unchanged: it still answers a single --prompt
+*> and draws neither banner, prompt, nor indicators.
+*>
+*> ---- M8 task 7.3: terminal modes, answer styling, and the status --
+*> RUN-REPL now brackets each pass with the terminal modes the interactive
+*> session needs (all via existing M2 platform wrappers, no new foreign
+*> call): PF-COOKED-MODE before reading a query so the user sees and edits
+*> the line (R14.2); PF-RAW-MODE (stty raw -echo, no ISIG, so no mid-answer
+*> interrupt) for the whole generation so keystrokes stay out of the answer
+*> (R14.1); PF-DISCARD-INPUT after the answer to drop type-ahead (R14.3);
+*> and PF-COOKED-MODE again at loop end before terminating (R14.4). A
+*> PF-RAW-MODE failure is non-fatal (its Result_Code is ignored, R14.5) and
+*> cooked mode is always attempted before the normal exit. GENERATE-ANSWER,
+*> in TUI_Mode only, wraps the streamed answer in a Normal-Intensity styled
+*> run (CALL "OR-OPEN" ... CALL "OR-CLOSE"), breaks to a fresh line, and
+*> renders the Status_Line through TU-STATUS (R12.3, R13.1); the Streamer
+*> still writes only the raw answer bytes between the open and close.
+*> Plain_Mode is untouched on every one of these points.
 IDENTIFICATION DIVISION.
 PROGRAM-ID. COBOTRON.
 
@@ -119,6 +169,13 @@ WORKING-STORAGE SECTION.
     05  CB-HAS-NO-TUI     PIC X VALUE "N".
     05  CB-HAS-HELP       PIC X VALUE "N".
     05  CB-HAS-VERSION    PIC X VALUE "N".
+    *> M8 UI flags (task 4.1). CB-THEME is the selected Theme as a code
+    *> (1 Green, 2 Amber, 3 White) matching UI-THEME; absent --theme leaves
+    *> the Green default (R3.2). CB-HAS-NO-COLOR records --no-color so mode
+    *> selection (task 4.2) can force the Color_Switch off (R1.5).
+    05  CB-THEME          BINARY-LONG VALUE 1.
+    05  CB-HAS-THEME      PIC X VALUE "N".
+    05  CB-HAS-NO-COLOR   PIC X VALUE "N".
 
 *> raw (unvalidated) numeric / decimal flag values, kept for a post-scan check
 01  CB-RAW-MAXTOK         PIC X(8192).
@@ -127,6 +184,7 @@ WORKING-STORAGE SECTION.
 01  CB-RAW-TOPK           PIC X(8192).
 01  CB-RAW-TEMP           PIC X(8192).
 01  CB-RAW-TOPP           PIC X(8192).
+01  CB-RAW-THEME          PIC X(8192).
 
 *> ---- scan control --------------------------------------------------
 01  CB-ARGC               BINARY-LONG.
@@ -238,6 +296,72 @@ WORKING-STORAGE SECTION.
 01  CB-DEC-DIAG.
     05  CB-DEC-BAD-ID     BINARY-LONG.
 
+*> ---- M8 (task 4.2): Output_Mode selection and terminal size ---------
+*> Scratch items the mode-selection and terminal-size paragraphs own. They
+*> receive the Platform_Wrapper answers (PF-IS-TTY, PF-TERM-SIZE) before the
+*> values are published into the shared UI-STATE record. BINARY-LONG = C int,
+*> the type both wrapper entries declare for these outputs.
+01  CB-ISTTY              BINARY-LONG.
+01  CB-TERM-ROWS          BINARY-LONG.
+01  CB-TERM-COLS          BINARY-LONG.
+
+*> ---- M8 (task 7.1): startup load-step timing (R10) -----------------
+*> In TUI_Mode each startup load step (the tokenizer, the weights, the
+*> rotary tables) is bracketed by two PF-CLOCK readings and reported through
+*> TU-LOADING-STEP as it finishes, so the long weight map never looks hung.
+*> CB-LT0 / CB-LT1 are the per-step start / end monotonic seconds (COMP-2,
+*> the type PF-CLOCK writes); CB-STEP-SECS is their difference, passed to the
+*> entry, and CB-STEP-NAME names the step. These mirror the TUI's TU-SECONDS
+*> (COMP-2) and TU-STEP-NAME (PIC X(32)) LINKAGE items so the CALL binds by
+*> position. Plain_Mode still reads the clock but emits nothing (R10 is a
+*> TUI_Mode-only indicator), keeping the M6 one-shot stdout contract intact.
+01  CB-LT0                COMP-2.
+01  CB-LT1                COMP-2.
+01  CB-STEP-SECS          COMP-2.
+01  CB-STEP-NAME          PIC X(32).
+
+*> ---- M8 (task 7.2): interactive read-eval loop state (R11) ---------
+*> The TUI_Mode REPL reads one query line per answer. CB-QUERY-LINE is the
+*> raw line read by COBOL ACCEPT (pre-set to SPACES so an end-of-input read
+*> leaves it empty, which the Exit_Command test then treats as "leave").
+*> CB-REPL-DONE is set "Y" by an Exit_Command (empty line, "exit", or
+*> "quit") to end the loop (R11.3). CB-FIRST-QUERY is "Y" only for the first
+*> iteration: when --prompt was given on the command line it is used as the
+*> first query and no line is read, after which the loop reads from stdin.
+01  CB-QUERY-LINE         PIC X(8192).
+01  CB-REPL-DONE          PIC X VALUE "N".
+01  CB-FIRST-QUERY        PIC X VALUE "Y".
+*> ---- M8 (task 8.4): skip-turn flag and the Default_Cursor shape -----
+*> CB-SKIP-TURN is set "Y" by READ-QUERY for a blank line (ignored, R11.4)
+*> or a /new New_Command (reset + clear + logo, no answer, R11.6); RUN-REPL
+*> loops back without generating when it is set. It is cleared at the top of
+*> every loop pass, so it never leaks into the next turn. CB-CURSOR-DEFAULT
+*> is the OR-CURSOR shape 0 argument FINISH-OUTPUT passes to restore the
+*> Default_Cursor at the normal exit (R8.3); a BINARY-LONG matching the
+*> router's OR-CURSOR-SHAPE LINKAGE item so the positional CALL binds.
+01  CB-SKIP-TURN          PIC X VALUE "N".
+01  CB-CURSOR-DEFAULT     BINARY-LONG VALUE 0.
+
+*> ---- M8 (task 7.3): per-answer styling, status, and exit-path items -
+*> CB-ANSWER-INTENSITY is the Intensity code the answer's styled run opens
+*> at: 2 = Normal (the OR- second subscript; Dim 1, Normal 2, Bright 3), so
+*> the streamed answer is the Theme's Normal foreground. The main program
+*> owns this OR-OPEN/OR-CLOSE run (the shipped Streamer writes only the raw
+*> answer bytes and adds no escape and no newline, so its Property 3/4/5
+*> byte stream and Plain_Mode byte parity are untouched).
+01  CB-ANSWER-INTENSITY   BINARY-LONG VALUE 2.
+*> A single line-feed byte. DISPLAY CB-NL WITH NO ADVANCING writes exactly
+*> this 0x0A (a newline, never an escape), used to break to a fresh line
+*> after the answer so the Status_Line does not run on from the last answer
+*> character. The Output_Router invariant (only output-router.cob holds the
+*> X"1B" escape byte) is untouched: 0x0A is not an escape.
+01  CB-NL                 PIC X VALUE X"0A".
+*> Caller-side COMP-2 holders for the two TU-STATUS durations (C double).
+*> TU-STATUS's LINKAGE has TU-PREFILL-SECS / TU-DECODE-SECS as COMP-2, so
+*> these must be COMP-2 for the positional CALL to bind correctly.
+01  CB-STAT-PREFILL-SECS  COMP-2.
+01  CB-STAT-DECODE-SECS   COMP-2.
+
 *> Caller-side argument records for the loader, forward-pass and sampler
 *> entries. weight-loader.cpy supplies WL-PATH-PTR / WL-DIAG for the WL-LOAD
 *> call (R4.5 reads WL-DIAG-CHECK); forward.cpy supplies the FW-/KV-/RN-/
@@ -248,6 +372,15 @@ WORKING-STORAGE SECTION.
     COPY "forward.cpy".
     COPY "weight-loader.cpy".
     COPY "sampler.cpy".
+
+*> The shared UI-STATE EXTERNAL record (M8 task 4.2). COBOL note: EXTERNAL
+*> storage is one single block shared by every program in the run unit that
+*> describes it identically (the TK-SHARED idiom). This main program is the
+*> writer: SELECT-OUTPUT-MODE / GET-TERM-SIZE populate it, and the M8 UI
+*> modules (Output_Router, Streamer, TUI) read the same bytes. An EXTERNAL
+*> item carries no VALUE clause; the runtime zero-fills it, so the fields are
+*> meaningful only after this program has set them.
+    COPY "ui-state.cpy".
 
 PROCEDURE DIVISION.
 MAIN.
@@ -293,10 +426,26 @@ MAIN.
     IF CB-HAS-TOPP = "Y"
         PERFORM CHECK-TOPP
     END-IF
+    *> --theme enum validation (R3.1, R3.3-R3.6); an invalid value exits 2
+    *> from inside CHECK-THEME, before any load, like the numeric checks above.
+    IF CB-HAS-THEME = "Y"
+        PERFORM CHECK-THEME
+    END-IF
 
-    *> Cross-flag conflicts (R2.11, R2.12) then the --prompt requirement (R2.13).
+    *> Cross-flag conflicts (R2.11, R2.12).
     PERFORM CHECK-CONFLICTS
-    IF CB-HAS-PROMPT = "N"
+
+    *> M8 (task 4.2): choose the Output_Mode and the Color_Switch from the
+    *> terminal state and the flags, read the terminal size, and publish the
+    *> shared UI-STATE record once, before any model load (R1, R4).
+    PERFORM SELECT-OUTPUT-MODE
+    PERFORM GET-TERM-SIZE
+
+    *> The --prompt requirement is now mode-dependent. Plain_Mode keeps the
+    *> M6 one-shot contract: it answers a single --prompt, so a missing prompt
+    *> is a usage error (exit 2) before any load. TUI_Mode reads its queries
+    *> from the interactive loop (task 7), where --prompt is optional.
+    IF UI-MODE = "P" AND CB-HAS-PROMPT = "N"
         PERFORM FAIL-NO-PROMPT
     END-IF
 
@@ -393,6 +542,15 @@ SCAN-ARGS.
                     MOVE CB-ARGVAL TO CB-RAW-TEMP
                     MOVE "Y" TO CB-HAS-TEMP
                 END-IF
+            WHEN "--theme"
+                MOVE "--theme" TO CB-CUR-FLAG
+                PERFORM GET-VALUE
+                IF CB-GOT-VALUE = "Y"
+                    MOVE CB-ARGVAL TO CB-RAW-THEME
+                    MOVE "Y" TO CB-HAS-THEME
+                END-IF
+            WHEN "--no-color"
+                MOVE "Y" TO CB-HAS-NO-COLOR
             WHEN "--greedy"
                 MOVE "Y" TO CB-HAS-GREEDY
             WHEN "--trace-ids"
@@ -554,6 +712,29 @@ CHECK-TOPP.
     END-IF
     MOVE CB-DVAL TO CB-TOP-P.
 
+*> ---- --theme enum validation (R3.1, R3.3-R3.6) ---------------------
+*> --theme is a value flag (the GET-VALUE path), so CB-RAW-THEME holds its
+*> argument. The three literals map to the Theme codes (Green 1, Amber 2,
+*> White 3, matching UI-THEME); any other value is a usage fault naming
+*> --theme that FAIL-WITH-MSG exits with code 2 (R3.6). FUNCTION TRIM drops
+*> the field's trailing spaces so the EVALUATE compares the bare value.
+CHECK-THEME.
+    EVALUATE FUNCTION TRIM (CB-RAW-THEME)
+        WHEN "green"
+            MOVE 1 TO CB-THEME
+        WHEN "amber"
+            MOVE 2 TO CB-THEME
+        WHEN "white"
+            MOVE 3 TO CB-THEME
+        WHEN OTHER
+            STRING "cobotron: --theme must be green, amber or white, got '"
+                   DELIMITED BY SIZE
+                   FUNCTION TRIM (CB-RAW-THEME) DELIMITED BY SIZE
+                   "'" DELIMITED BY SIZE INTO CB-FAULT-MSG
+            END-STRING
+            PERFORM FAIL-WITH-MSG
+    END-EVALUATE.
+
 *> ---- cross-flag conflicts (R2.11, R2.12) ---------------------------
 CHECK-CONFLICTS.
     IF CB-HAS-GREEDY = "Y"
@@ -570,6 +751,53 @@ CHECK-CONFLICTS.
         END-IF
         PERFORM FAIL-WITH-MSG
     END-IF.
+
+*> ---- M8: choose the Output_Mode and the Color_Switch (R1) ----------
+*> Asks the Platform_Wrapper whether stdout is a terminal (R1.7), then:
+*>  - TUI_Mode when stdout is a terminal and --no-tui is absent; otherwise
+*>    Plain_Mode, so a pipe (R1.2) or --no-tui (R1.3) both give plain text.
+*>  - Color_Switch on only in TUI_Mode with --no-color absent. That single
+*>    rule covers every "colour off" case: Plain_Mode is off (R1.4), a tty
+*>    with --no-color is off (R1.5), and a pipe is off because it is already
+*>    Plain_Mode (R1.6). The Theme the arg layer parsed (Green 1, Amber 2,
+*>    White 3) is published here too. The fields land in the shared UI-STATE
+*>    EXTERNAL record the M8 UI modules read.
+SELECT-OUTPUT-MODE.
+    CALL "PF-IS-TTY" USING CB-ISTTY
+    END-CALL
+    IF CB-ISTTY = 1 AND CB-HAS-NO-TUI = "N"
+        MOVE "T" TO UI-MODE
+    ELSE
+        MOVE "P" TO UI-MODE
+    END-IF
+    IF UI-MODE = "T" AND CB-HAS-NO-COLOR = "N"
+        MOVE "Y" TO UI-COLOR-SWITCH
+    ELSE
+        MOVE "N" TO UI-COLOR-SWITCH
+    END-IF
+    MOVE CB-THEME TO UI-THEME.
+
+*> ---- M8: read the terminal size into UI-STATE (R4) -----------------
+*> PF-TERM-SIZE returns 0 and fills rows/cols for a terminal, or -1 and
+*> leaves its outputs untouched when stdout is not a terminal or the ioctl
+*> fails. The outputs are pre-set to 0 so a -1 is unambiguous, and on any
+*> non-zero Result_Code the Fallback_Size of 80 columns and 24 rows is used
+*> (R4.2). Wrap_Width is the terminal width minus one column (R4.4). The main
+*> program calls this once at startup and again before each answer
+*> (GENERATE-ANSWER), so a terminal resized between answers is honoured
+*> (R4.3).
+GET-TERM-SIZE.
+    MOVE 0 TO CB-TERM-ROWS
+    MOVE 0 TO CB-TERM-COLS
+    CALL "PF-TERM-SIZE" USING CB-TERM-ROWS CB-TERM-COLS
+    END-CALL
+    IF RETURN-CODE NOT = 0
+        MOVE 24 TO CB-TERM-ROWS
+        MOVE 80 TO CB-TERM-COLS
+    END-IF
+    MOVE CB-TERM-ROWS TO UI-ROWS
+    MOVE CB-TERM-COLS TO UI-COLS
+    COMPUTE UI-WRAP-WIDTH = CB-TERM-COLS - 1.
 
 *> ---- strict base-ten integer check: optional sign then digits only -
 VALIDATE-INT.
@@ -679,7 +907,10 @@ PRINT-HELP.
             "(default 1.0 = off; needs --temperature)"
     DISPLAY "  --seed N            PRNG seed for sampling (default 42)"
     DISPLAY "  --trace-ids         print each emitted token id to stderr"
-    DISPLAY "  --no-tui            plain-text streaming (TUI deferred to M8)"
+    DISPLAY "  --no-tui            plain-text streaming (no terminal UI)"
+    DISPLAY "  --theme NAME        TUI colour: green, amber or white "
+            "(default green)"
+    DISPLAY "  --no-color          disable colour / styling (plain text)"
     DISPLAY "  --version           print version and exit"
     DISPLAY "  --help              print this help and exit".
 
@@ -697,12 +928,247 @@ PRINT-VERSION.
 *> with code 1 from inside the Generator. (The paragraph is GENERATE-ANSWER,
 *> not GENERATE, because bare GENERATE is a COBOL reserved word.)
 VALID-PARSE.
+    *> M8 (task 7.1): bracket each load step with PF-CLOCK reads and report
+    *> it through TU-LOADING-STEP as it finishes (R10). START-LOAD-STEP reads
+    *> the start clock; the load paragraph runs (STOP RUNning with code 1 on
+    *> its own failure, so FINISH-LOAD-STEP is reached only on success);
+    *> FINISH-LOAD-STEP reads the end clock and, in TUI_Mode, names the step
+    *> and its elapsed seconds. In Plain_Mode the clock is still read but
+    *> nothing is written, so the M6 one-shot stdout stays byte-for-byte the
+    *> answer.
+    *> M8 (task 8.4): in TUI_Mode the banner now renders BEFORE the load
+    *> steps, preceded by OR-CLEAR, so the Logo is at the top of the screen
+    *> and the per-step "loaded ..." lines appear under it (R9.1). UI-STATE
+    *> is already populated (SELECT-OUTPUT-MODE / GET-TERM-SIZE ran in MAIN)
+    *> and TU-BANNER only reads BL-THREAD-COUNT, available pre-load, so the
+    *> reorder is safe. Plain_Mode is unchanged: no clear, no banner, so the
+    *> M6 one-shot stdout stays byte-for-byte the answer.
+    IF UI-MODE = "T"
+        CALL "OR-CLEAR" END-CALL
+        CALL "TU-BANNER" END-CALL
+    END-IF
+    MOVE "tokenizer" TO CB-STEP-NAME
+    PERFORM START-LOAD-STEP
     PERFORM LOAD-TOKENIZER
+    PERFORM FINISH-LOAD-STEP
+    MOVE "weights" TO CB-STEP-NAME
+    PERFORM START-LOAD-STEP
     PERFORM LOAD-WEIGHTS
+    PERFORM FINISH-LOAD-STEP
+    MOVE "rotary tables" TO CB-STEP-NAME
+    PERFORM START-LOAD-STEP
     PERFORM INIT-ROPE
-    PERFORM BUILD-PROMPT
-    PERFORM GENERATE-ANSWER
+    PERFORM FINISH-LOAD-STEP
+    *> M8: Plain_Mode keeps the M6 one-shot contract (a single --prompt,
+    *> answered once, stdout exactly the decoded bytes). TUI_Mode runs the
+    *> interactive read-eval loop (task 7.2); its banner was already rendered
+    *> above, before the load steps (R9.1). In Plain_Mode no banner is drawn
+    *> and no loop runs, preserving the plain one-shot behaviour.
+    IF UI-MODE = "T"
+        PERFORM RUN-REPL
+    ELSE
+        PERFORM BUILD-PROMPT
+        PERFORM GENERATE-ANSWER
+        PERFORM FINISH-OUTPUT
+    END-IF
     MOVE 0 TO RETURN-CODE.
+
+*> ==== M8 (task 7.2): the interactive read-eval loop (R11, R12.1-R12.2) =
+*> TUI_Mode only. Each pass renders the Bright Query_Prompt, reads one line,
+*> and READ-QUERY classifies it three ways (task 8.4): an Exit_Command (the
+*> word "exit" or "/exit") leaves the loop (R11.3); a blank line or a /new
+*> New_Command sets CB-SKIP-TURN so the pass is skipped without an answer
+*> (R11.4, R11.6); anything else is one independent query (R11.5). A
+*> --prompt given on the command line is the first query; the loop reads
+*> every later query from stdin. Each answered query resets the per-answer
+*> counters and (inside PREFILL) the key/value cache, so one query never
+*> inherits another query's state (R11.5, R11.7). After an answer a Dim rule
+*> line is drawn and the next pass renders a fresh prompt (R11.2). At loop
+*> end FINISH-OUTPUT restores the Default_Cursor, closes any styled run and
+*> flushes once, so no colour persists past the session (R8.1, R8.2, R8.3)
+*> and the normal exit stays 0.
+*> M8 (task 7.3) adds the terminal-mode sequencing around each pass
+*> (R14, R8). The design's per-turn order is: cooked/echo mode to read the
+*> line (R14.2), then raw/no-echo mode for generation so the user's
+*> keystrokes do not land in the answer (R14.1), then drop any type-ahead
+*> that arrived during generation (R14.3), and at loop end restore cooked
+*> mode before terminating (R14.4). A PF-RAW-MODE failure is non-fatal: its
+*> Result_Code is ignored and the session continues with the terminal as-is
+*> (R14.5); PF-COOKED-MODE is still attempted at the normal exit, so the
+*> terminal is restored on the normal path (the Launcher's `stty sane` trap
+*> is the backstop for an abnormal exit). PF-RAW-MODE / PF-COOKED-MODE /
+*> PF-DISCARD-INPUT are the existing M2 platform wrappers (stty raw -echo,
+*> stty sane, and tcflush(0, TCIFLUSH) respectively), so no new foreign
+*> call is introduced.
+RUN-REPL.
+    MOVE "N" TO CB-REPL-DONE
+    PERFORM UNTIL CB-REPL-DONE = "Y"
+        *> Clear the skip flag at the top of each pass so a blank line or
+        *> /new from an earlier turn never leaks into this one (R11.4).
+        MOVE "N" TO CB-SKIP-TURN
+        *> Cooked/echo mode before reading, so the user sees and edits the
+        *> line (R14.2). READ-QUERY then renders the prompt and reads it.
+        CALL "PF-COOKED-MODE" END-CALL
+        PERFORM READ-QUERY
+        IF CB-REPL-DONE = "Y"
+            EXIT PERFORM
+        END-IF
+        *> A blank line (ignored, R11.4) or a /new New_Command (reset +
+        *> clear + logo already done in READ-QUERY, R11.6) answers nothing:
+        *> restart the loop so a fresh Query_Prompt is shown. EXIT PERFORM
+        *> CYCLE is COBOL's "continue" - it abandons this pass and re-tests
+        *> the UNTIL condition, skipping the generate/rule tail below.
+        IF CB-SKIP-TURN = "Y"
+            EXIT PERFORM CYCLE
+        END-IF
+        PERFORM RESET-ANSWER-STATE
+        PERFORM BUILD-PROMPT
+        *> Raw/no-echo mode for the whole generation (prefill + decode), so
+        *> keystrokes typed while the model works stay out of the answer
+        *> (R14.1). ISIG is NOT re-enabled, so there is no mid-answer
+        *> keyboard interrupt in M8. A failure here is non-fatal (R14.5):
+        *> the Result_Code in RETURN-CODE is deliberately not checked.
+        CALL "PF-RAW-MODE" END-CALL
+        PERFORM GENERATE-ANSWER
+        *> After the answer, drop any type-ahead received during generation
+        *> (R14.3) before the next prompt; the next pass's PF-COOKED-MODE
+        *> restores echo. Then a Dim rule separates the answers (R11.2).
+        CALL "PF-DISCARD-INPUT" END-CALL
+        CALL "TU-RULE" END-CALL
+    END-PERFORM
+    *> Loop end (Exit_Command): always restore cooked mode before exit
+    *> (R14.4), then FINISH-OUTPUT closes any styled run and flushes once
+    *> (R8.1, R8.2). VALID-PARSE sets RETURN-CODE to 0 after RUN-REPL.
+    CALL "PF-COOKED-MODE" END-CALL
+    PERFORM FINISH-OUTPUT.
+
+*> ---- read one query line (R11.1, R11.3, R11.4) ---------------------
+*> Renders the Bright Query_Prompt through the TUI, then obtains the query
+*> text into CB-PROMPT / CB-PROMPT-LEN (the buffer BUILD-PROMPT reads). The
+*> first pass with a command-line --prompt uses that value directly and
+*> reads no line; every other pass reads one console line with COBOL ACCEPT.
+*> COBOL note: ACCEPT reads a whole console line from standard input with no
+*> foreign call, so the REPL needs no PF- wrapper for input (the design's
+*> "Read a query line: COBOL ACCEPT, no FFI" row). The buffer is pre-set to
+*> SPACES so an end-of-input read (closed stdin) leaves it empty, which the
+*> blank-line branch below treats as "ignore and show the prompt again".
+*>
+*> M8 (task 8.4): the Bright run TU-QUERY-PROMPT opened is left OPEN across
+*> the ACCEPT so the user's echoed input is shown in the active Theme colour
+*> (R19.3); READ-QUERY closes it with OR-CLOSE after the read. The trimmed
+*> line is then classified three ways (R11.3, R11.4, R11.6):
+*>   - "exit" or "/exit"  -> Exit_Command, set CB-REPL-DONE (R11.3). The word
+*>     "quit" and the empty line are no longer Exit_Commands.
+*>   - a blank line        -> ignored, set CB-SKIP-TURN so RUN-REPL loops back
+*>     and shows the prompt again without answering (R11.4).
+*>   - "/new"              -> New_Command: set CB-SKIP-TURN, reset the
+*>     conversation to the system prompt (RESET-CONVERSATION), then OR-CLEAR
+*>     + TU-BANNER to clear the screen and reprint the Logo, and skip the
+*>     turn without answering (R11.6).
+*>   - anything else       -> the query for one answer (R11.5).
+*> The same classification is applied to the --prompt first query too, so it
+*> is uniform.
+READ-QUERY.
+    CALL "TU-QUERY-PROMPT" END-CALL
+    *> The Query_Prompt carries no trailing newline, and the next step may
+    *> block on ACCEPT reading stdin, so flush now (R8.2) to make the prompt
+    *> visible before the user types. PF-FLUSH is the M2 wrapper (no args).
+    CALL "PF-FLUSH" END-CALL
+    IF CB-FIRST-QUERY = "Y" AND CB-HAS-PROMPT = "Y"
+        MOVE "N" TO CB-FIRST-QUERY
+    ELSE
+        MOVE "N" TO CB-FIRST-QUERY
+        MOVE SPACES TO CB-QUERY-LINE
+        ACCEPT CB-QUERY-LINE
+        MOVE CB-QUERY-LINE TO CB-PROMPT
+        MOVE CB-QUERY-LINE TO CB-VSTR
+        PERFORM TRIM-LEN
+        MOVE CB-LEN TO CB-PROMPT-LEN
+    END-IF
+    *> Close the Bright run TU-QUERY-PROMPT opened, now that the line has
+    *> been read and echoed in the Theme colour (R19.3). The Block_Cursor
+    *> stays selected for the session; OR-CLOSE only ends the SGR run.
+    CALL "OR-CLOSE" END-CALL
+    *> Classify the trimmed line three ways (R11.3, R11.4, R11.6).
+    MOVE CB-PROMPT TO CB-VSTR
+    PERFORM TRIM-LEN
+    IF CB-LEN = 0
+        *> Blank line: ignore it, do not end the loop, show the prompt again.
+        MOVE "Y" TO CB-SKIP-TURN
+    ELSE
+        EVALUATE FUNCTION TRIM (CB-PROMPT)
+            WHEN "exit"
+            WHEN "/exit"
+                MOVE "Y" TO CB-REPL-DONE
+            WHEN "/new"
+                MOVE "Y" TO CB-SKIP-TURN
+                PERFORM RESET-CONVERSATION
+                CALL "OR-CLEAR" END-CALL
+                CALL "TU-BANNER" END-CALL
+            WHEN OTHER
+                CONTINUE
+        END-EVALUATE
+    END-IF.
+
+*> ---- M8 (task 8.4): reset the conversation to the system prompt (R11.6) -
+*> A /new New_Command starts a fresh discussion. In M8 the REPL is
+*> single-turn: each query is already processed independently of every
+*> earlier one (RESET-ANSWER-STATE plus PREFILL's KV-RESET, R11.7), so there
+*> is no accumulated multi-turn history to drop. RESET-CONVERSATION therefore
+*> restores only the configured system-prompt turn state (the per-answer
+*> counters), which is what "reset to the system prompt" means with no
+*> history; the command is defined on the conversation so its contract stays
+*> correct as the system grows, and its visible effect in M8 is the clear +
+*> Logo reprint the caller performs after it.
+RESET-CONVERSATION.
+    PERFORM RESET-ANSWER-STATE.
+
+*> ---- reset the per-answer Generator counters before a query (R11.5) -
+*> CB-EMITTED and CB-STOP accumulate across one answer; a fresh query must
+*> start them clean so its decode loop and ending conditions do not inherit
+*> the previous answer's state. The key/value cache itself is reset inside
+*> PREFILL (CALL "KV-RESET"), so each query's prefill starts from an empty
+*> cache and is independent of every earlier query (R11.5).
+RESET-ANSWER-STATE.
+    MOVE 0 TO CB-EMITTED
+    MOVE "N" TO CB-STOP.
+
+*> ---- M8 (task 7.1): startup load-step timing helpers (R10) ---------
+*> START-LOAD-STEP takes the start reading just before a load paragraph;
+*> FINISH-LOAD-STEP takes the end reading just after it and, in TUI_Mode,
+*> hands the step name and the elapsed seconds to the TUI's TU-LOADING-STEP
+*> so a per-step figure is printed as the step finishes (R10.1, R10.2). The
+*> seconds come from PF-CLOCK (R10.3), read here in the main program; the
+*> TUI entry reads no clock of its own.
+START-LOAD-STEP.
+    CALL "PF-CLOCK" USING CB-LT0 END-CALL.
+
+FINISH-LOAD-STEP.
+    CALL "PF-CLOCK" USING CB-LT1 END-CALL
+    IF UI-MODE = "T"
+        COMPUTE CB-STEP-SECS = CB-LT1 - CB-LT0
+        CALL "TU-LOADING-STEP" USING CB-STEP-NAME CB-STEP-SECS
+        END-CALL
+    END-IF.
+
+*> ---- M8 (task 4.3 / 8.4): reset styling, cursor, and flush at exit --
+*> The normal-exit path for both the REPL end and the Plain_Mode one-shot.
+*> M8 (task 8.4): first restore the Default_Cursor through the Output_Router
+*> (OR-CURSOR shape 0), so a session that selected the Block_Cursor leaves
+*> the terminal's default cursor on a normal exit (R8.3); then close any
+*> styled run so no colour persists past the answer (R2.4, R8.1), then
+*> PF-FLUSH so every byte is on standard output before the process exits
+*> (R8.2). In Plain_Mode the Color_Switch is off, so OR-CURSOR and OR-CLOSE
+*> both write nothing and Plain_Mode byte parity is untouched; this reset
+*> matters only for the coloured TUI run. The abort paths (FAIL-FORWARD, a
+*> degenerate-logits refusal, a load/decode failure) STOP RUN without
+*> FINISH-OUTPUT, so there the Launcher's trap restores the cursor (R8.4).
+*> DISPLAY/CALL here do not disturb RETURN-CODE's final value: VALID-PARSE
+*> sets it to 0 after this paragraph, so a normal run still exits 0.
+FINISH-OUTPUT.
+    CALL "OR-CURSOR" USING CB-CURSOR-DEFAULT END-CALL
+    CALL "OR-CLOSE" END-CALL
+    CALL "PF-FLUSH" END-CALL.
 
 *> ---- TK-LOAD the --tokenizer path (R4.1); failure -> code 1 (R4.5) -
 *> TK-ERR-FORMAT (2) names the failing validation check in CB-TK-DIAG-CHECK;
@@ -724,6 +1190,7 @@ LOAD-TOKENIZER.
             DISPLAY "cobotron: tokenizer load failed: cannot read '"
                     FUNCTION TRIM (CB-TOKENIZER-PATH) "'" UPON SYSERR
         END-IF
+        CALL "ST-ABORT" END-CALL
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -749,6 +1216,7 @@ LOAD-WEIGHTS.
             DISPLAY "cobotron: weight load failed: check '"
                     FUNCTION TRIM (WL-DIAG-CHECK) "'" UPON SYSERR
         END-IF
+        CALL "ST-ABORT" END-CALL
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -762,6 +1230,7 @@ INIT-ROPE.
         MOVE CB-NUM-ED TO CB-NUM-TXT1
         DISPLAY "cobotron: RoPE init failed (code "
                 FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
+        CALL "ST-ABORT" END-CALL
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -796,6 +1265,7 @@ BUILD-PROMPT.
         MOVE CB-NUM-ED TO CB-NUM-TXT1
         DISPLAY "cobotron: building the chat prompt failed (code "
                 FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
+        CALL "ST-ABORT" END-CALL
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF
@@ -809,6 +1279,7 @@ BUILD-PROMPT.
                 FUNCTION TRIM (CB-NUM-TXT2)
                 " (the prompt must be shorter than the context limit)"
                 UPON SYSERR
+        CALL "ST-ABORT" END-CALL
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -820,6 +1291,16 @@ BUILD-PROMPT.
 *> operator failure STOP RUNs with code 1 from inside the loop. The paragraph
 *> is named GENERATE-ANSWER because bare GENERATE is a COBOL reserved word.
 GENERATE-ANSWER.
+    *> M8 (R4.3): re-read the terminal size into UI-STATE before each answer,
+    *> so a window resized since the previous answer is honoured by the wrap.
+    PERFORM GET-TERM-SIZE
+    *> M8 (task 7.2): in TUI_Mode render the Prefill_Indicator reporting the
+    *> prompt token count before the prefill runs, so the wait never looks
+    *> frozen (R12.1). Plain_Mode draws nothing here, keeping the one-shot
+    *> stdout exactly the answer bytes.
+    IF UI-MODE = "T"
+        CALL "TU-PREFILL" USING CB-PROMPT-COUNT END-CALL
+    END-IF
     *> Clock the Prefill_Phase: one reading before, one after (R12.2).
     CALL "PF-CLOCK" USING CB-T0 END-CALL
     PERFORM PREFILL
@@ -846,13 +1327,62 @@ GENERATE-ANSWER.
     *> Context_Limit. CB-PROMPT-COUNT < CB-CONTEXT is already guaranteed by
     *> BUILD-PROMPT (R4.7), so at least no further token is required.
     CALL "PF-CLOCK" USING CB-T2 END-CALL
+    *> M8 (task 7.2): in TUI_Mode render the Answer_Label after prefill
+    *> completes and before the first answer character is streamed (R12.2).
+    *> Plain_Mode draws no label, keeping the one-shot stdout contract.
+    IF UI-MODE = "T"
+        CALL "TU-ANSWER-LABEL" END-CALL
+        *> M8 (task 7.3): open the answer's styled run at Normal Intensity
+        *> (R12.3) before the first answer byte. OR-OPEN emits the active
+        *> Theme's Normal SGR when colour is on; the Streamer then writes the
+        *> raw answer bytes inside this run and OR-CLOSE below ends it. The
+        *> main program owns this open/close because the shipped Streamer
+        *> deliberately writes only raw bytes (no escape, no newline), which
+        *> keeps its Property 3/4/5 byte stream and Plain_Mode parity intact.
+        CALL "OR-OPEN" USING CB-ANSWER-INTENSITY END-CALL
+    END-IF
+    *> M8 (task 4.3): open the Streamer for a fresh answer before the first
+    *> emitted token, so its UTF-8 holdover and (TUI) word-wrap state start
+    *> clean. In Plain_Mode ST-BEGIN touches no router entry (R8.1).
+    CALL "ST-BEGIN" END-CALL
     PERFORM DECODE-STEP
         UNTIL CB-EMITTED >= CB-MAX-TOKENS
            OR CB-STOP = "Y"
            OR CB-PROMPT-COUNT + CB-EMITTED >= CB-CONTEXT
     CALL "PF-CLOCK" USING CB-T3 END-CALL
+    *> M8 (task 4.3): close the Streamer when the answer ends, so any
+    *> trailing complete characters it still holds are written and the
+    *> output is flushed (R5.4). In Plain_Mode this calls no router entry.
+    CALL "ST-END" END-CALL
+    *> M8 (task 7.3): in TUI_Mode close the answer's Normal styled run so no
+    *> colour bleeds into the Status_Line (R8.1), break to a fresh line (the
+    *> Streamer leaves the cursor mid-line with no trailing newline), then
+    *> render the Status_Line (R13.1). DISPLAY CB-NL WITH NO ADVANCING writes
+    *> exactly one 0x0A (a newline, not an escape), so the Output_Router
+    *> invariant holds. Plain_Mode skips all three, keeping stdout exactly the
+    *> decoded answer bytes.
+    IF UI-MODE = "T"
+        CALL "OR-CLOSE" END-CALL
+        DISPLAY CB-NL WITH NO ADVANCING
+        PERFORM SHOW-STATUS
+    END-IF
     *> Normal finish: report the counts and the two phase durations (R12).
     PERFORM REPORT-STATS.
+
+*> ---- M8 (task 7.3): the TUI Status_Line after an answer (R13) -------
+*> Computes the two phase durations from the M6 clock readings (no new
+*> timing, R13.2) and hands them with the counts and the Context_Limit to
+*> the TUI's TU-STATUS, which renders the prefill / generation throughput
+*> (with its own zero-duration guard) and Context_Used. TU-STATUS writes
+*> only through the Output_Router. CB-CONTEXT is the effective Context_Limit
+*> (default 2048 or the --context value). Reached only in TUI_Mode.
+SHOW-STATUS.
+    COMPUTE CB-STAT-PREFILL-SECS = CB-T1 - CB-T0
+    COMPUTE CB-STAT-DECODE-SECS = CB-T3 - CB-T2
+    CALL "TU-STATUS" USING CB-PROMPT-COUNT CB-EMITTED
+                           CB-STAT-PREFILL-SECS CB-STAT-DECODE-SECS
+                           CB-CONTEXT
+    END-CALL.
 
 *> ---- Prefill_Phase (R5): KV-RESET once, one FW-TOKEN per prompt id ---
 *> Positions 0..P-1 in order (R5.1, R5.2); no sampling during prefill
@@ -883,6 +1413,7 @@ DECODE-STEP.
         DISPLAY
           "cobotron: no selectable token (degenerate logit vector)"
           UPON SYSERR
+        CALL "ST-ABORT" END-CALL
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF
@@ -901,16 +1432,19 @@ DECODE-STEP.
         PERFORM FAIL-FORWARD
     END-IF.
 
-*> ---- emit one token: decode -> stdout -> flush -> (trace) ----------
-*> TK-DECODE turns the single id into its stored UTF-8 bytes; those bytes go
-*> to stdout with DISPLAY ... WITH NO ADVANCING (no line terminator), so the
-*> whole stdout stream equals the decode of the emitted ids with nothing
-*> added (R11.1). PF-FLUSH pushes the buffered bytes out before the next,
-*> slow forward (R11.2). With --trace-ids the id is written as a base-ten
-*> line to stderr (R11.3); without it nothing goes to stderr (R11.4). Only
-*> decoded bytes reach stdout, the trace only stderr (R11.5-R11.8), and the
-*> stream is plain text with no terminal control sequences whether or not
-*> --no-tui is present, since the TUI is deferred to M8 (R11.7, R11.8).
+*> ---- emit one token: decode -> Streamer -> (trace) -----------------
+*> TK-DECODE turns the single id into its stored UTF-8 bytes; M8 (task 4.3)
+*> hands those bytes to the Streamer with CALL "ST-FEED" instead of writing
+*> them directly, so the Streamer owns the DISPLAY ... WITH NO ADVANCING and
+*> the flush (R5.1-R5.3): it releases only complete UTF-8 characters and, in
+*> Plain_Mode, writes each straight out with no wrap and no escape, so the
+*> whole stdout stream still equals the decode of the emitted ids with
+*> nothing added (R7.1, R7.2, R8.1). CB-DEC-OUT is passed BY REFERENCE with
+*> no copy: ui-args.cpy sizes the Streamer's ST-IN to this same 64 KiB
+*> buffer. PF-FLUSH is no longer called here; ST-FEED flushes after each
+*> token (R5.3). With --trace-ids the id is written as a base-ten line to
+*> stderr (R11.3); without it nothing goes to stderr (R11.4). Only decoded
+*> bytes reach stdout, the trace only stderr (R11.5, R11.6).
 EMIT-TOKEN.
     MOVE 1 TO CB-DEC-COUNT
     MOVE SM-RESULT-ID TO CB-DEC-ID (1)
@@ -924,13 +1458,14 @@ EMIT-TOKEN.
         MOVE CB-NUM-ED TO CB-NUM-TXT1
         DISPLAY "cobotron: decoding an emitted token failed (code "
                 FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
+        CALL "ST-ABORT" END-CALL
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF
     IF CB-DEC-LEN > 0
-        DISPLAY CB-DEC-OUT (1:CB-DEC-LEN) WITH NO ADVANCING
+        CALL "ST-FEED" USING CB-DEC-OUT CB-DEC-LEN
+        END-CALL
     END-IF
-    CALL "PF-FLUSH" END-CALL
     IF CB-HAS-TRACE = "Y"
         MOVE SM-RESULT-ID TO CB-NUM-ED
         MOVE CB-NUM-ED TO CB-NUM-TXT1
@@ -949,6 +1484,7 @@ FAIL-FORWARD.
     DISPLAY "cobotron: forward pass failed at position "
             FUNCTION TRIM (CB-NUM-TXT2) " (code "
             FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
+    CALL "ST-ABORT" END-CALL
     MOVE 1 TO RETURN-CODE
     STOP RUN.
 
