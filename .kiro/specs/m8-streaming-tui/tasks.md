@@ -14,8 +14,11 @@ ESC-byte holder) with the two shared copybooks, then the Streamer (UTF-8 holdove
 then word wrap, then the mid-line over-long-word fix), then the TUI module
 (banner/logo, loading/prefill/label/status), then the main-program wiring in
 `cobol/cobotron.cob` (Plain_Mode and the arg surface first, then the TUI_Mode
-REPL and terminal modes), then the Launcher, then the two gate checkpoints, then
-the `make test-m8` final gate and the milestone commit. The implementation
+REPL and terminal modes), then the Launcher, then the Plain_Mode checkpoint,
+then task 8 (the raw-mode staircase fix and the TUI cleanup — all-green,
+`USER:`/`COBOTRON:` labels, a block cursor, a compact tokens-per-second status,
+`/new`, and exit-only — one program at a time, ending with the pty checkpoint),
+then the `make test-m8` final gate and the milestone commit. The implementation
 language is **GnuCOBOL** for every runtime module, copybook, and COBOL unit
 driver; **shell** for the Launcher, the demo recorder, and the integration
 scripts; **Python 3.12 + hypothesis** for the property tests only. No C is
@@ -198,9 +201,9 @@ Conventions for every task (from the project steering):
     - _Requirements: 5.2, 5.5, 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 4.4 (Properties 1, 2, 3, 4, 5)_
     - Gate: `make t T=tests/python/test_streamer_props.py` -> last line `STREAMER-PROPS TESTS: all passed`, exit 0
 
-- [ ] 3. TUI module
+- [x] 3. TUI module
 
-  - [ ] 3.1 Banner, logo, and the TUI render entries
+  - [x] 3.1 Banner, logo, and the TUI render entries
     - Create `cobol/copy/banner.cpy`: the static ASCII-art `BN-LOGO` (one
       `FILLER` per row, `REDEFINES` as `BN-LOGO-ROWS ... OCCURS`), `BN-TITLE`,
       `BN-MODEL`, `BN-RULE` — pure VALUE data, no runtime art generator. Create
@@ -223,7 +226,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
     - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
 
-  - [ ] 3.2 Loading indicator, prefill indicator, and the status line
+  - [x] 3.2 Loading indicator, prefill indicator, and the status line
     - Extend `cobol/tui.cob` with `TU-LOADING-STEP` (USING `TU-STEP-NAME
       TU-SECONDS`: name each step and report its elapsed seconds as it finishes,
       a per-step figure not a live counter), `TU-PREFILL` (USING
@@ -242,7 +245,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 10.1, 10.2, 10.3, 12.1, 12.2, 12.3, 13.1, 13.2, 13.3, 13.4, 13.5, 8.1, 16.4_
     - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
 
-  - [ ] 3.3 Throughput property harness and property test (Property 8)
+  - [x] 3.3 Throughput property harness and property test (Property 8)
     - Write `tests/cobol/tui-harness.cob` exposing the `TU-STATUS` throughput
       computation on its input protocol (counts and durations in, the computed
       finite throughput values out). Add the `build/tui-harness` Makefile rule
@@ -259,9 +262,9 @@ Conventions for every task (from the project steering):
     - _Requirements: 13.3, 13.4, 13.5 (Property 8)_
     - Gate: `make t T=tests/python/test_status_props.py` -> last line `STATUS-PROPS TESTS: all passed`, exit 0
 
-- [ ] 4. Main program: argument surface, mode selection, and the Plain_Mode path
+- [x] 4. Main program: argument surface, mode selection, and the Plain_Mode path
 
-  - [ ] 4.1 Parse and validate `--theme` and `--no-color`; add the fast arg gate
+  - [x] 4.1 Parse and validate `--theme` and `--no-color`; add the fast arg gate
     - Extend `SCAN-ARGS` and the `CB-CONFIG` record in `cobol/cobotron.cob`:
       `--theme green|amber|white` as a value flag (the existing `GET-VALUE` path)
       into `CB-THEME`/`CB-HAS-THEME`, validated with an `EVALUATE`; any other
@@ -275,7 +278,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 16.4_
     - Gate: `make test-m8-args` -> last line `M8-ARGS TESTS: all passed`, exit 0
 
-  - [ ] 4.2 Output-mode selection, Color_Switch, terminal size, and UI-STATE
+  - [x] 4.2 Output-mode selection, Color_Switch, terminal size, and UI-STATE
     - In `cobol/cobotron.cob` add `SELECT-OUTPUT-MODE` (via `PF-IS-TTY`): TUI_Mode
       when stdout is a tty and neither `--no-tui` nor forced Plain; else
       Plain_Mode. Set Color_Switch off for Plain_Mode, for `--no-color`, and when
@@ -289,7 +292,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 4.1, 4.2, 4.3, 4.4_
     - Gate: `make test-m8-args` -> last line `M8-ARGS TESTS: all passed`, exit 0
 
-  - [ ] 4.3 Compose the Streamer into the Plain_Mode one-shot path; link M8_OBJECTS
+  - [x] 4.3 Compose the Streamer into the Plain_Mode one-shot path; link M8_OBJECTS
     - In `cobol/cobotron.cob` route `EMIT-TOKEN` through the Streamer
       (`ST-BEGIN` before the decode loop, `ST-FEED` per emitted token, `ST-END`
       when the answer ends), keeping the M6 one-shot `--prompt` contract so
@@ -304,7 +307,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 2.5, 5.1, 5.2, 5.3, 5.4, 7.1, 7.2, 8.1, 8.2, 12.3_
     - Gate: `make test-m8-args` -> last line `M8-ARGS TESTS: all passed`, exit 0
 
-- [ ] 5. Checkpoint - Plain_Mode integration checks (model run)
+- [x] 5. Checkpoint - Plain_Mode integration checks (model run)
   - Write `tests/integration/m8-stream.sh` (R17.1: run `build/cobotron --no-tui
     --prompt "<acceptance>"` reading stdout incrementally; assert the answer
     arrives in more than one separately flushed chunk), `tests/integration/m8-byte-parity.sh`
@@ -321,9 +324,9 @@ Conventions for every task (from the project steering):
   - _Requirements: 17.1, 17.2, 17.3, 7.6_
   - Gate: `make test-m8-plain` -> last line `M8-PLAIN TESTS: all passed`, exit 0
 
-- [ ] 6. Launcher and demo recorder
+- [x] 6. Launcher and demo recorder
 
-  - [ ] 6.1 Launcher script and its fast environment-check gate
+  - [x] 6.1 Launcher script and its fast environment-check gate
     - Write `scripts/cobotron-tui.sh`: install `trap 'stty sane' EXIT INT TERM
       HUP` **before** starting the binary (R15.1, the restoration backstop the
       signal spike showed the binary cannot provide); check `build/cobotron` is
@@ -339,7 +342,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6_
     - Gate: `make test-m8-launch-checks` -> last line `M8-LAUNCH-CHECKS TESTS: all passed`, exit 0
 
-  - [ ] 6.2 Demo recorder (dev-only) and the TUI usage documentation
+  - [x] 6.2 Demo recorder (dev-only) and the TUI usage documentation
     - Write `scripts/record-demo.sh`: record one interactive session **through
       the Launcher** with `vhs` (or `asciinema` + `agg`) into an animated GIF for
       the README, using the recording tool as a development-only dependency —
@@ -355,9 +358,9 @@ Conventions for every task (from the project steering):
     - _Requirements: 16.1, 16.2, 16.3, 16.4_
     - Gate: `make test-m8-launch-checks` -> last line `M8-LAUNCH-CHECKS TESTS: all passed`, exit 0
 
-- [ ] 7. Main program: TUI_Mode REPL and terminal-mode management
+- [x] 7. Main program: TUI_Mode REPL and terminal-mode management
 
-  - [ ] 7.1 TUI startup: banner and the per-step loading indicator
+  - [x] 7.1 TUI startup: banner and the per-step loading indicator
     - In `cobol/cobotron.cob` (TUI_Mode path) call `TU-BANNER` before the first
       query, and bracket each load step (`TK-LOAD`, `WL-LOAD`, `RP-INIT`) with
       `PF-CLOCK` reads and `TU-LOADING-STEP` so each step is named and reports its
@@ -367,7 +370,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 9.1, 10.1, 10.2, 10.3_
     - Gate: `make test-m8-args` -> last line `M8-ARGS TESTS: all passed`, exit 0
 
-  - [ ] 7.2 Interactive read-eval loop
+  - [x] 7.2 Interactive read-eval loop
     - In `cobol/cobotron.cob` add the REPL: render `TU-QUERY-PROMPT` at Bright and
       read one line with COBOL `ACCEPT` (COBOL note: `ACCEPT` reads a console line
       with no FFI, so no wrapper is needed); treat the word `exit`, the word
@@ -381,7 +384,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 12.1, 12.2_
     - Gate: `make test-m8-args` -> last line `M8-ARGS TESTS: all passed`, exit 0
 
-  - [ ] 7.3 Terminal-mode sequencing, prefill/answer/status wiring
+  - [x] 7.3 Terminal-mode sequencing, prefill/answer/status wiring
     - In `cobol/cobotron.cob` wire the terminal modes and the per-answer TUI
       output: `PF-COOKED-MODE` before reading a query (so the user sees and edits
       the line); `PF-RAW-MODE` (no-echo) during generation (keystrokes stay out of
@@ -398,36 +401,157 @@ Conventions for every task (from the project steering):
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 12.3, 13.1, 8.1, 8.2_
     - Gate: `make test-m8-args` -> last line `M8-ARGS TESTS: all passed`, exit 0
 
-- [ ] 8. Checkpoint - TUI and terminal-restoration integration checks (pty)
-  - Write `tests/integration/m8-wrap.sh` (R17.4: run `build/cobotron` under a pty
-    forced to 40×24 via `TIOCSWINSZ`, feed the prompt then `exit`; after stripping
-    escapes assert no answer line exceeds 39 columns and no word is split except
-    one longer than 39 — a venv python pty helper invoked from the shell wrapper),
-    `tests/integration/m8-tui.sh` (R18.1: `script -qec 'build/cobotron ...'`
-    feeding the acceptance prompt then `exit`; assert the output contains the
-    Banner strings, the streamed answer `Warsaw`, the Status_Line, and ends with
-    an `ESC[0m` reset), and `tests/integration/m8-launch-kill.sh` (R18.2: start
-    `scripts/cobotron-tui.sh` under a pty, let generation begin, kill the launched
-    process; assert the pty is left cooked with ECHO and ICANON on — the
-    `spikes/tty-signal-probe.py` approach). Each script prints its own pass line.
-    Add `test-m8-wrap`, `test-m8-tui`, `test-m8-launch-kill` targets and an
-    aggregate `test-m8-tui-checks` that runs all three and prints
-    `M8-TUI-CHECKS TESTS: all passed`. These need the model and a pty, so they are
-    a checkpoint cost. Ensure all tests pass, ask the user if questions arise.
-  - _Requirements: 17.4, 18.1, 18.2, 14.1, 14.2, 14.3, 14.4, 15.1_
-  - Gate: `make test-m8-tui-checks` -> last line `M8-TUI-CHECKS TESTS: all passed`, exit 0
+- [x] 8. Staircase fix and TUI cleanup (one program at a time, then the pty checkpoint)
 
-- [ ] 9. Final gate - M8 milestone (`make test-m8`, full profiles, and the commit)
+  This task fixes the raw-mode staircase and the TUI look. It changes one program
+  per sub-task — `platform.cob`, then `output-router.cob`, then `tui.cob`, then
+  `cobotron.cob`, then `cobotron-tui.sh` — each with its own gate and its own
+  commit, and ends with the pty checkpoint (`test-m8-tui-checks`) and the task-8
+  commit. It adds no new foreign call (the only OS change is two extra tokens on
+  the `stty` string the Platform_Wrapper already runs through `SYSTEM`, and every
+  new escape byte stays inside the Output_Router). The pinned logo is out of this
+  pass: startup and `/new` clear the screen and reprint the logo.
+
+  - [x] 8.1 Fix the raw-mode staircase in the Platform_Wrapper
+    - In `cobol/platform.cob` change `PF-RAW-MODE`'s command from
+      `CALL "SYSTEM" USING "stty raw -echo"` to
+      `CALL "SYSTEM" USING "stty raw -echo opost onlcr"`. COBOL/terminal note:
+      `stty raw` turns off OPOST (output post-processing), so a bare `\n` the
+      Streamer writes does not return the cursor to column 0 and each answer line
+      steps one column right (the staircase); `opost onlcr` turns output
+      post-processing back on and maps each `\n` to carriage-return-plus-`\n`.
+      The two extra tokens change only output flags: the input flags `raw` set are
+      untouched (so the query `ACCEPT` still reads a line) and ISIG stays off (so
+      there is still no mid-answer interrupt, R14.5/R14.6). Update the
+      `PF-RAW-MODE` line in `docs/wrappers.md` to the new command and note the
+      `opost onlcr` reason.
+    - Gate: `make test-platform` -> last line `PLATFORM TESTS: all passed`, exit 0
+      (rebuilds `platform.o` and reruns the platform driver — real behaviour, not a
+      bare compile; the staircase itself needs the model under a pty and is proven
+      at 8.6).
+    - _Requirements: 14.1, 14.6_
+    - Commit: `fix(m8): keep output post-processing on in raw mode (staircase fix)`
+
+  - [x] 8.2 Output_Router: block-cursor, default-cursor, and screen-clear escapes
+    - In `cobol/output-router.cob` add `OR-CURSOR` (USING `OR-CURSOR-SHAPE`:
+      shape 1 writes `ESC[2 q` the steady Block_Cursor, shape 0 writes `ESC[0 q`
+      the Default_Cursor — note the literal space before `q` in the DECSCUSR
+      sequence) and `OR-CLEAR` (writes `ESC[2J` then `ESC[H` to erase the screen
+      and home the cursor). Both are gated by the same `UI-COLOR-SWITCH = "Y"`
+      branch the SGR entries use, so Plain_Mode, `--no-color`, and a non-tty write
+      no escape (R2.7). Add `OR-CURSOR-SHAPE BINARY-LONG` to `cobol/copy/ui-args.cpy`.
+      The new escape bytes live only in `output-router.cob` (the router invariant).
+    - Extend `tests/cobol/test-output-router.cob`: with colour off, `OR-CURSOR` and
+      `OR-CLEAR` write no `0x1B`; with colour on, `OR-CURSOR` shape 1 is `ESC[2 q`,
+      shape 0 is `ESC[0 q`, and `OR-CLEAR` is `ESC[2J`+`ESC[H`. Keep the final line
+      `OUTPUT-ROUTER TESTS: all passed`, exit 0.
+    - _Requirements: 2.6, 2.7, 2.8, 8.3_
+    - Gate: `make test-output-router` -> last line `OUTPUT-ROUTER TESTS: all passed`, exit 0
+    - Commit: `feat(m8): add cursor-shape and screen-clear escapes to the router`
+
+  - [x] 8.3 TUI: USER:/COBOTRON: labels, block cursor, compact tok/s status, ready line
+    - In `cobol/tui.cob`: `TU-QUERY-PROMPT` renders the label `USER: ` by opening a
+      Bright run (`OR-OPEN`), writing the label text inside the open run, and
+      selecting the Block_Cursor (`OR-CURSOR` shape 1), **leaving the run open** so
+      the caller's `OR-CLOSE` after the read lets the echoed input stay in the
+      Theme colour (the same open-run-closed-by-caller shape the answer uses, so no
+      escape byte leaves the router). `TU-ANSWER-LABEL` renders `COBOTRON:` at
+      Bright at column 0 with a trailing newline, so it starts at the same column
+      as `USER:` and the answer streams under it. `TU-STATUS` is reduced to one
+      compact Theme-colour line reporting only the Generation_Throughput in
+      `tok/s` (keep the zero-duration guard); drop the prefill-throughput and
+      context lines. The Ready_Line text drops "blank line to leave" and mentions
+      `/new` and `exit`/`/exit`.
+    - Extend `tests/cobol/test-tui.cob`: assert the rendered text contains `USER:`
+      and `COBOTRON:`; `TU-STATUS` output contains `tok/s` and none of `prompt
+      ids`, `context`, or `cobotron:`; the Ready_Line contains no `blank`; and with
+      colour off nothing contains `0x1B`. Keep `TUI TESTS: all passed`, exit 0.
+    - _Requirements: 9.5, 11.1, 12.2, 13.1, 13.3, 13.4, 19.1, 19.2_
+    - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
+    - Commit: `feat(m8): USER/COBOTRON labels, block cursor, compact tok/s status`
+
+  - [x] 8.4 Main program: logo-at-top, exit//new/blank REPL, green echo, cursor reset
+    - In `cobol/cobotron.cob`: in TUI_Mode render `OR-CLEAR` + `TU-BANNER` **before**
+      the load steps so the logo is at the top and the "loaded …" lines appear under
+      it (R9.1). In `READ-QUERY` classify the trimmed line three ways: `exit` or
+      `/exit` ends the loop (R11.3; the word `quit` and the empty line are **no
+      longer** Exit_Commands); a blank line is ignored (set a skip flag, loop back,
+      show the prompt again, R11.4); `/new` performs `RESET-CONVERSATION` (reset to
+      the system prompt), `OR-CLEAR` + `TU-BANNER`, and skips the turn without
+      answering (R11.6). `RUN-REPL` skips a turn on the skip flag. Make the echo
+      green: the prompt leaves the Bright run open, the REPL `OR-CLOSE`s after
+      `ACCEPT` (R19.3). `FINISH-OUTPUT` restores the Default_Cursor (`OR-CURSOR`
+      shape 0) before `OR-CLOSE`/`PF-FLUSH` (R8.3); abort paths leave the cursor to
+      the Launcher trap. Keep `REPORT-STATS` writing the Diagnostic_Stats to stderr
+      and `TU-STATUS` (now compact) to stdout (R13.5, R19.4).
+    - Gate: `make test-m8-args` -> last line `M8-ARGS TESTS: all passed`, exit 0
+      (the fast arg surface rebuilds and relinks the binary with no model load; the
+      REPL/exit//new/echo/cursor behaviour is interactive and is proven under a pty
+      at 8.6, the same deferral the 7.x wiring tasks use).
+    - _Requirements: 8.3, 9.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 12.3, 13.5, 19.3, 19.4_
+    - Commit: `feat(m8): logo-at-top, /new and exit-only REPL, green echo, cursor reset`
+
+  - [x] 8.5 Launcher: restore the cursor, run as a child, keep stats off the screen
+    - In `scripts/cobotron-tui.sh`: change the trap to
+      `trap 'stty sane; printf "\033[0 q"' EXIT INT TERM HUP` so an abnormal exit
+      restores the terminal mode **and** the Default_Cursor (R8.4, R15.1). Run the
+      binary as a waited-on child (drop `exec`) and exit with its status, so the
+      trap still fires when the binary is killed (R15.7; `exec` would discard the
+      trap and libcob does not restore termios, per `spikes/NOTES.md`). Direct the
+      binary's standard error to `${COBOTRON_LOG:-/dev/null}` so the Diagnostic_Stats
+      stay off the green screen while a `COBOTRON_LOG` run still captures them
+      (R15.8). Update `docs/cli.md` and `docs/tui.md` (the `COBOTRON_LOG` variable,
+      the supported stop methods, and that there is no mid-answer interrupt because
+      raw mode clears ISIG). Extend `tests/integration/m8-launch-checks.sh` to
+      assert the trap includes the cursor reset, the launcher no longer `exec`s the
+      binary, and `bash -n` passes.
+    - _Requirements: 8.4, 15.1, 15.7, 15.8_
+    - Gate: `make test-m8-launch-checks` -> last line `M8-LAUNCH-CHECKS TESTS: all passed`, exit 0
+    - Commit: `feat(m8): launcher restores cursor, runs binary as a child, hides stats`
+
+  - [x] 8.6 Pty checkpoint (`test-m8-tui-checks`) and the task-8 commit
+    - Write `tests/integration/m8-wrap.sh` (R17.4: run `build/cobotron` under a pty
+      forced to 40×24 via `TIOCSWINSZ`, feed the prompt then `exit`; after stripping
+      escapes assert no answer line exceeds 39 columns and no word is split except
+      one longer than 39 — a venv python pty helper from the shell wrapper),
+      `tests/integration/m8-tui.sh` (a venv python pty helper that runs the binary
+      under a pty **with the binary's stderr captured to a separate file**, feeding
+      the acceptance prompt, then a blank line, then `/new`, then `exit`; assert the
+      pty capture has the Banner, `Warsaw`, and the Status_Line and ends with an SGR
+      reset (R18.1); every `\n` is preceded by `\r` — no staircase (R18.6); `USER:`
+      and `COBOTRON:` start at the same column (R18.7); the Status_Line shows
+      `tok/s` and no id count / no `cobotron:` text while the stderr file holds the
+      Diagnostic_Stats (R18.8); the blank line did not exit and `exit` did with code
+      0 (R18.9); `/new` emitted a screen-clear and reprinted the Logo with no answer
+      for that line (R18.10); the Default_Cursor reset `ESC[0 q` appears before exit
+      (R18.11)), and `tests/integration/m8-launch-kill.sh` (R18.2: start
+      `scripts/cobotron-tui.sh` under a pty, let generation begin, kill the launched
+      process; assert the pty is left cooked with ECHO and ICANON on — the
+      `spikes/tty-signal-probe.py` approach). Add `test-m8-wrap`, `test-m8-tui`,
+      `test-m8-launch-kill` targets and an aggregate `test-m8-tui-checks` that runs
+      all three and prints `M8-TUI-CHECKS TESTS: all passed` (R18.12). First show
+      each new assertion catches the defect (run it against a build with the one
+      relevant fix reverted, or a captured pre-fix transcript) so the checks are
+      demonstrably real, then show them passing on the fixed build. These need the
+      model and a pty, so they are a checkpoint cost. Ensure all tests pass; ask the
+      user if questions arise.
+    - _Requirements: 17.4, 18.1, 18.2, 18.6, 18.7, 18.8, 18.9, 18.10, 18.11, 18.12, 14.1, 14.2, 14.3, 14.4, 15.1_
+    - Gate: `make test-m8-tui-checks` -> last line `M8-TUI-CHECKS TESTS: all passed`, exit 0
+    - Commit: `feat(m8): fix raw-mode staircase and clean up the TUI`
+
+- [x] 9. Final gate - M8 milestone (`make test-m8`, full profiles, and the commit)
   - Add the `test-m8` `.PHONY` gate target: build `build/cobotron` and the M8
     drivers/harnesses (each `build/test-<name>` via temp-name-then-rename, R18.5),
     run `test-output-router`, `test-streamer`, and `test-tui`; run the four
     property tests at `COBOTRON_PBT=full` (the **full** profile at the gate);
     run the FFI audit (`tests/python/test_ffi_audit.py`) to prove M8 added no new
     foreign call; run all six integration checks via `test-m8-plain` and
-    `test-m8-tui-checks`; fail if any one fails (R18.4); on success print
+    `test-m8-tui-checks` (the latter now covering the task-8 staircase fix and the
+    TUI cleanup); fail if any one fails (R18.4); on success print
     `M8 TESTS: all passed`. Run `make test-m8` and show the last lines and exit
-    code. Because `cobol/cobotron.cob` (an M6 runtime file) changed, also run
-    `make test-m6` to confirm M6 behaviour is intact; the M1-M5 suites touched no
+    code. Because `cobol/cobotron.cob` (an M6 runtime file) and `cobol/platform.cob`
+    (an M2 wrapper) changed, also run `make test-m6` and `make test-platform` to
+    confirm M6 and the platform wrapper are intact; the M1, M3-M5 suites touched no
     files M8 changed, so `make test` is optional here.
   - Commit the milestone with a conventional-commit message (for example
     `feat(m8): streaming output, green-screen TUI, and launcher`). Commit the new
@@ -452,7 +576,7 @@ Conventions for every task (from the project steering):
   only at the two checkpoints (tasks 5 and 8) and the final gate (task 9), where
   the property tests also run at the **full** profile — per the "model runs only
   at the gate" rule.
-- Some `cobol/cobotron.cob` wiring tasks (4.3, 7.1, 7.2, 7.3) are interactive
+- Some `cobol/cobotron.cob` wiring tasks (4.3, 7.1, 7.2, 7.3, 8.4) are interactive
   TUI/terminal behaviour whose only true proof needs a pty or a model run. Per
   the steering, those checks belong at checkpoints, so these tasks take the fast
   arg-surface gate (`make test-m8-args`, which rebuilds the binary, links the M8
@@ -460,6 +584,15 @@ Conventions for every task (from the project steering):
   their behavioural proof is the clearly named adjacent checkpoint. This is the
   deliberate consequence of the pty/model constraint, stated here so it is not
   mistaken for a weak gate.
+- Task 8 (the staircase fix and TUI cleanup) keeps the same discipline: one
+  program per sub-task, a fast per-task gate, and a commit per sub-task. 8.1
+  (`platform.cob`) gates on `make test-platform`; 8.2 (`output-router.cob`) and
+  8.3 (`tui.cob`) gate on their own fast COBOL drivers; 8.4 (`cobotron.cob`) takes
+  the fast arg gate with the pty deferral above; 8.5 (`cobotron-tui.sh`) gates on
+  the fast launcher-check surface; 8.6 is the pty checkpoint that proves the
+  staircase fix and every on-screen cleanup end to end. The COBOL-one-at-a-time
+  rule makes 8.1-8.4 a strict chain; 8.5 is shell but shares the `Makefile`, and
+  8.6 depends on all of them, so task 8 has no parallel wave.
 - COBOL builds one at a time: two concurrent `make` runs corrupt each other
   (seen in M3), so every COBOL-building task is its own wave. The three property
   tests each build a COBOL harness, so they are **not** Python-only and cannot be
@@ -501,7 +634,12 @@ Conventions for every task (from the project steering):
     { "id": 13, "tasks": ["6.2"] },
     { "id": 14, "tasks": ["7.1"] },
     { "id": 15, "tasks": ["7.2"] },
-    { "id": 16, "tasks": ["7.3"] }
+    { "id": 16, "tasks": ["7.3"] },
+    { "id": 17, "tasks": ["8.1"] },
+    { "id": 18, "tasks": ["8.2"] },
+    { "id": 19, "tasks": ["8.3"] },
+    { "id": 20, "tasks": ["8.4"] },
+    { "id": 21, "tasks": ["8.5"] }
   ]
 }
 ```

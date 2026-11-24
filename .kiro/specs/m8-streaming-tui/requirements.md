@@ -16,6 +16,8 @@ The milestone adds:
 4. A **Launcher** shell script that checks the binary and model files, requires a terminal, sets the OpenBLAS thread count from the processor count, and restores the terminal on every exit path, plus a **Demo_Recorder** script that records one session as an animated GIF for the README.
 5. The **Tests**: a streaming-in-pieces check, a TUI-under-`script` check, a word-wrap check at a narrow width, a launcher-kill terminal-restoration check, a no-colour no-escape check, and a streamed-versus-all-at-once byte-parity check, wired into an **M8_Gate** make target.
 
+A later refinement, gathered as task 8, fixes a terminal defect and tightens the look. In raw mode the terminal's output post-processing was off, so the streamed newlines carried no carriage return and every answer line stepped one column further right down the screen (a "staircase"); the raw mode is changed to keep output post-processing on, with input flags unchanged so the query read still works and the signal-generating characters still off (R14.5). The same pass makes the interface a single green palette with no un-styled byte written to the screen, labels the prompt `USER:` and the answer `COBOTRON:` at the same start column with the answer and its wrap sitting under the `COBOTRON:` label, places a steady block cursor beside the prompt and restores the default cursor shape when the runtime exits, reduces the post-answer status to one compact green tokens-per-second line (the detailed counts and durations stay on standard error for the gate and for `--trace-ids`), adds a `/new` command that starts a fresh discussion by resetting the conversation to the system prompt, clearing the screen, and reprinting the logo, and makes the only way to leave the loop typing `exit` (or `/exit`) — a blank line no longer exits, it is ignored and the prompt is shown again. The pinned-logo behaviour (a logo that stays fixed at the top while the answer scrolls beneath it) is deliberately out of this pass and deferred to a separate follow-up; for now the logo is printed at the top of the screen on startup and reprinted on `/new`.
+
 Milestone gate (from `roadmap.md`): tokens arrive incrementally; the TUI restores the terminal.
 
 Facts that shape the requirements (from the M6 runtime `cobol/cobotron.cob`, the M2 platform wrapper `cobol/platform.cob` and `docs/wrappers.md`, the M2 BLAS wrapper `cobol/blas.cob`, the `docs/cli.md` flag list, and the `tech.md` / `product.md` steering):
@@ -26,7 +28,7 @@ Facts that shape the requirements (from the M6 runtime `cobol/cobotron.cob`, the
 - The model is Llama 3.2 1B Instruct float32 with 16 layers, 32 attention heads, head dimension 64, 8 key/value heads, and a fixed context length of 2048. These are the model facts the banner reports, with the active OpenBLAS thread count.
 - The acceptance prompt is "What is the capital of Poland?", answered greedily; its answer text is "The capital of Poland is Warsaw." A dropped-space defect ("sawit" for "saw it") was seen in a real run, which is why the streamed bytes must match an all-at-once detokenization exactly.
 
-Out of scope for M8: the installer, lint, and full clean-clone suite (M9); performance measurement and optimization (M7, already measured); any model other than Llama 3.2 1B Instruct float32 and any context length other than 2048 (fixed project scope). Mid-answer stopping (interrupting a single running answer from the keyboard) is out of scope for M8 by deliberate choice, not omission: raw mode during generation clears the terminal's signal-generating characters (ISIG), so a keyboard Ctrl-C does not reach the process as a signal, and M8 adds no new foreign call to re-enable it. The supported ways to stop are between answers through an Exit_Command (the word "exit", the word "quit", or an empty line), or by killing the process through the Launcher, which restores the terminal through its trap. A single answer is bounded by the fixed 2048-token context, so no answer runs unbounded. M8 preserves the M6 standard-output contract (standard output carries only the decoded answer bytes) in Plain_Mode and composes the existing Generator, Sampler, Forward_Pass, Tokenizer, Weight_Loader, and the M2 wrappers without changing their behaviour.
+Out of scope for M8: the installer, lint, and full clean-clone suite (M9); performance measurement and optimization (M7, already measured); any model other than Llama 3.2 1B Instruct float32 and any context length other than 2048 (fixed project scope). Mid-answer stopping (interrupting a single running answer from the keyboard) is out of scope for M8 by deliberate choice, not omission: raw mode during generation clears the terminal's signal-generating characters (ISIG), so a keyboard Ctrl-C does not reach the process as a signal, and M8 adds no new foreign call to re-enable it. The supported ways to stop are between answers through an Exit_Command (the word "exit" or the word "/exit"; a blank line is ignored and does not stop), or by killing the process through the Launcher, which restores the terminal through its trap. A single answer is bounded by the fixed 2048-token context, so no answer runs unbounded. M8 preserves the M6 standard-output contract (standard output carries only the decoded answer bytes) in Plain_Mode and composes the existing Generator, Sampler, Forward_Pass, Tokenizer, Weight_Loader, and the M2 wrappers without changing their behaviour.
 
 ## Glossary
 
@@ -54,17 +56,20 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 - **Title_Bar**: the heading block between two double-rule lines carrying the project name "COBOTRON", the phrase "COBOL inference core", and the model name "Llama 3.2 1B Instruct".
 - **Logo**: the large ASCII-art rendering of the project name in a figlet-style block.
 - **Facts_Line**: the one line of model facts reporting the layer count (16), the attention-head count (32), the context length (2048), and the active OpenBLAS thread count read through `BL-THREAD-COUNT`.
-- **Ready_Line**: the line that states the core is online and tells the user how to enter a query and how to exit.
+- **Ready_Line**: the line that states the core is online and tells the user how to enter a query, that `/new` starts a fresh discussion, and that `exit` (or `/exit`) leaves; it does not tell the user that a blank line leaves, because a blank line no longer leaves.
 - **Loading_Indicator**: the TUI display shown while the weights are mapped and the rotary tables are built, naming each loading step as it is reached and reporting the elapsed seconds that step took when it completes, so the runtime never appears hung.
-- **Query_Prompt**: the Bright prompt the TUI renders to request the next user question.
+- **Query_Prompt**: the prompt the TUI renders to request the next user question, the Bright label `USER:` at the start of the line, with a Block_Cursor beside it and the user's typed input echoed in the active Theme colour.
+- **Block_Cursor**: the steady block cursor shape the TUI selects beside the Query_Prompt while the user types, set through the Output_Router.
+- **Default_Cursor**: the terminal's default cursor shape, restored through the Output_Router when the runtime exits.
 - **Prefill_Indicator**: the TUI display shown during the prefill phase that reports the prompt token count so the runtime never appears frozen.
-- **Answer_Label**: the heading the TUI renders immediately before the streamed answer.
-- **Status_Line**: the one-line instrument-panel summary the TUI renders after an answer, reporting the prefill duration in seconds and the prefill throughput in tokens per second, the generation duration in seconds and the generation throughput in tokens per second, and the context used out of 2048.
-- **Prefill_Throughput**: the prompt token count divided by the prefill duration in seconds, in tokens per second.
+- **Answer_Label**: the heading the TUI renders immediately before the streamed answer, the Bright label `COBOTRON:` at the same start column as the Query_Prompt's `USER:` label; the answer text and every wrapped continuation line sit under the label, starting at the same start column.
+- **Status_Line**: the one compact line the TUI renders after an answer, reporting only the Generation_Throughput in tokens per second, in the active Theme colour; it carries no id count, no duration in seconds, and no `cobotron:` diagnostic text.
 - **Generation_Throughput**: the emitted token count divided by the generation duration in seconds, in tokens per second.
-- **Context_Used**: the sum of the prompt id count and the emitted id count for the most recent answer, reported against the fixed context length 2048.
-- **Exit_Command**: a user input line that ends the read-eval loop, being the word "exit", the word "quit", or an empty line.
-- **Launcher**: the shell script `scripts/cobotron-tui.sh` that validates the environment, sets the OpenBLAS thread count, installs the terminal-restoration trap, and runs the Runtime_Binary.
+- **Diagnostic_Stats**: the detailed per-answer figures the runtime writes to standard error (the prompt id count, the emitted id count, the prefill duration in seconds, and the decode duration in seconds), kept off the TUI screen but available to the gate and to a `--trace-ids` run.
+- **New_Command**: a user input line equal to `/new` that starts a fresh discussion: it resets the conversation to the system prompt, clears the screen, and reprints the logo.
+- **Screen_Clear**: the screen-clearing-and-home escape the Output_Router writes when the TUI renders the logo at the top of the screen on startup and on a New_Command.
+- **Exit_Command**: a user input line that ends the read-eval loop, being the word `exit` or the word `/exit`; a blank line is not an Exit_Command.
+- **Launcher**: the shell script `scripts/cobotron-tui.sh` that validates the environment, sets the OpenBLAS thread count, installs a trap that restores both the terminal mode and the Default_Cursor on every exit path, runs the Runtime_Binary as a child process so that trap still fires when the binary is killed, and keeps the Diagnostic_Stats off the screen by directing the binary's standard error away from the terminal.
 - **Demo_Recorder**: the shell script `scripts/record-demo.sh` that records one interactive session as an animated GIF for the README, using `vhs` (or `asciinema` plus `agg`) as a development-only dependency, never at runtime and never as C source.
 - **Platform_Wrapper**: the M2 COBOL program `cobol/platform.cob` (program-id `PLATFORM`, prefix `PF-`), the only program allowed to call glibc, exposing `PF-IS-TTY`, `PF-TERM-SIZE`, `PF-RAW-MODE`, `PF-COOKED-MODE`, `PF-DISCARD-INPUT`, and `PF-FLUSH`.
 - **BLAS_Wrapper**: the M2 COBOL program `cobol/blas.cob` (program-id `BLAS`, prefix `BL-`), the only program allowed to call OpenBLAS, exposing `BL-THREAD-COUNT`.
@@ -101,6 +106,9 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 3. WHEN the Color_Switch is on, THE Output_Router SHALL write the given text framed by the ANSI escape sequences that apply the active Theme and the given Intensity.
 4. WHEN the Color_Switch is on and the Output_Router writes a styled run, THE Output_Router SHALL emit a style-reset escape sequence at the end of that run so that no styling persists past the written text.
 5. THE Runtime_Binary SHALL write every colour or Intensity escape sequence through the Output_Router and SHALL NOT write a colour or Intensity escape sequence by any other path.
+6. THE Output_Router SHALL be the sole writer of the cursor-shape escape sequences that select the Block_Cursor and restore the Default_Cursor, and of the Screen_Clear escape sequence, and THE Runtime_Binary SHALL NOT write any of those escape sequences by any other path.
+7. WHEN the Color_Switch is off, THE Output_Router SHALL write no cursor-shape escape sequence and no Screen_Clear escape sequence, so that a Plain_Mode or no-colour run emits no such escape byte.
+8. WHEN the Color_Switch is on and the Output_Router is asked to select the Block_Cursor, to restore the Default_Cursor, or to clear the screen, THE Output_Router SHALL write the corresponding escape sequence.
 
 ### Requirement 3: Theme selection
 
@@ -171,6 +179,8 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 
 1. WHEN the Color_Switch is on and the Runtime_Binary reaches its exit after rendering any styled output, THE Runtime_Binary SHALL write a style-reset escape sequence through the Output_Router before terminating.
 2. WHEN the Runtime_Binary reaches its exit, THE Runtime_Binary SHALL flush buffered output through the Platform_Wrapper `PF-FLUSH`.
+3. WHEN the Color_Switch is on and the Runtime_Binary reaches its normal exit after having selected the Block_Cursor, THE Runtime_Binary SHALL restore the Default_Cursor through the Output_Router before terminating.
+4. WHEN the Runtime_Binary is killed during generation and so cannot restore the Default_Cursor itself, THE Launcher SHALL restore the Default_Cursor as part of its exit trap (Requirement 15).
 
 ### Requirement 9: Render the startup banner
 
@@ -178,11 +188,11 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 
 #### Acceptance Criteria
 
-1. WHEN the Output_Mode is TUI_Mode and the Runtime_Binary starts, THE TUI SHALL render the Banner before accepting the first query.
+1. WHEN the Output_Mode is TUI_Mode and the Runtime_Binary starts, THE TUI SHALL clear the screen through the Output_Router and render the Banner at the top of the screen before accepting the first query, so that the Logo appears at the top.
 2. THE TUI SHALL render the Title_Bar between two double-rule lines, carrying the project name "COBOTRON", the phrase "COBOL inference core", and the model name "Llama 3.2 1B Instruct".
 3. THE TUI SHALL render the Logo as a large ASCII-art rendering of the project name.
 4. THE TUI SHALL render the Facts_Line reporting the layer count 16, the attention-head count 32, the context length 2048, and the active OpenBLAS thread count obtained through the BLAS_Wrapper `BL-THREAD-COUNT`.
-5. THE TUI SHALL render the Ready_Line stating that the core is online and describing how to enter a query and how to exit.
+5. THE TUI SHALL render the Ready_Line stating that the core is online, that `/new` starts a fresh discussion, and that typing `exit` or `/exit` leaves, and THE Ready_Line SHALL NOT state that a blank line leaves.
 6. WHEN the TUI renders a rule line, THE TUI SHALL write it at Dim Intensity through the Output_Router.
 7. WHEN the TUI renders a heading, THE TUI SHALL write it at Bright Intensity through the Output_Router.
 
@@ -202,11 +212,13 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 
 #### Acceptance Criteria
 
-1. WHEN the Output_Mode is TUI_Mode and the Banner has been rendered, THE TUI SHALL render the Query_Prompt at Bright Intensity and read one line of user input.
-2. WHEN the TUI has answered a query, THE TUI SHALL render a Dim rule line and a fresh Query_Prompt and read the next line of user input.
+1. WHEN the Output_Mode is TUI_Mode and the Banner has been rendered, THE TUI SHALL render the Query_Prompt `USER:` at Bright Intensity, select the Block_Cursor through the Output_Router, and read one line of user input, with the user's typed input echoed in the active Theme colour.
+2. WHEN the TUI has answered a query, THE TUI SHALL render a fresh Query_Prompt and read the next line of user input.
 3. WHEN the user input line is an Exit_Command, THE Runtime_Binary SHALL end the read-eval loop and terminate with the Success_Exit_Code.
-4. WHEN the user input line is neither empty nor the word "exit" nor the word "quit", THE TUI SHALL treat that line as the query for one answer.
-5. WHILE answering one query, THE Runtime_Binary SHALL process that query independently of every earlier query, resetting the key/value cache before the prefill of that query.
+4. WHEN the user input line is a blank line, THE TUI SHALL ignore it, SHALL NOT end the read-eval loop, and SHALL render the Query_Prompt again and read the next line of user input.
+5. WHEN the user input line is neither an Exit_Command nor a New_Command nor a blank line, THE TUI SHALL treat that line as the query for one answer.
+6. WHEN the user input line is a New_Command, THE Runtime_Binary SHALL reset the conversation to the system prompt, THE TUI SHALL clear the screen through the Output_Router and reprint the Logo, and THE TUI SHALL render a fresh Query_Prompt without generating an answer for that line.
+7. WHILE answering one query, THE Runtime_Binary SHALL process that query independently of every earlier query, resetting the key/value cache before the prefill of that query.
 
 ### Requirement 12: Show the prefill indicator and answer label
 
@@ -215,8 +227,8 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 #### Acceptance Criteria
 
 1. WHILE the Runtime_Binary runs the prefill phase for a query in TUI_Mode, THE TUI SHALL render the Prefill_Indicator reporting the prompt token count so the runtime never appears frozen.
-2. WHEN the prefill phase completes and before the first answer character is streamed, THE TUI SHALL render the Answer_Label.
-3. WHEN the TUI streams the answer text, THE TUI SHALL write it at Normal Intensity through the Output_Router.
+2. WHEN the prefill phase completes and before the first answer character is streamed, THE TUI SHALL render the Answer_Label `COBOTRON:` at Bright Intensity at the same start column as the Query_Prompt's `USER:` label.
+3. WHEN the TUI streams the answer text, THE TUI SHALL write it at Normal Intensity through the Output_Router, with the first answer character and every wrapped continuation line beginning at the same start column as the Answer_Label so that the answer and its wrap sit under `COBOTRON:`.
 
 ### Requirement 13: Render the status line after an answer
 
@@ -224,11 +236,11 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 
 #### Acceptance Criteria
 
-1. WHEN an answer completes in TUI_Mode, THE TUI SHALL render the Status_Line reporting the prefill duration in seconds, the Prefill_Throughput in tokens per second, the generation duration in seconds, the Generation_Throughput in tokens per second, and the Context_Used against the fixed context length 2048.
-2. THE TUI SHALL compute the Prefill_Throughput and the Generation_Throughput from the prompt id count, the emitted id count, and the prefill and decode durations the Generator already keeps, adding no new timing measurement.
-3. THE TUI SHALL compute the Prefill_Throughput as the prompt id count divided by the prefill duration in seconds.
-4. THE TUI SHALL compute the Generation_Throughput as the emitted id count divided by the generation duration in seconds.
-5. IF a measured duration used for a throughput value is zero, THEN THE TUI SHALL render that throughput value without dividing by zero.
+1. WHEN an answer completes in TUI_Mode, THE TUI SHALL render the Status_Line reporting only the Generation_Throughput in tokens per second as one compact line in the active Theme colour, and THE Status_Line SHALL carry no id count, no duration in seconds, and no `cobotron:` diagnostic text.
+2. THE TUI SHALL compute the Generation_Throughput from the emitted id count and the decode duration the Generator already keeps, adding no new timing measurement.
+3. THE TUI SHALL compute the Generation_Throughput as the emitted id count divided by the generation duration in seconds.
+4. IF the generation duration used for the Generation_Throughput is zero, THEN THE TUI SHALL render the Status_Line without dividing by zero.
+5. WHEN an answer completes, THE Runtime_Binary SHALL write the Diagnostic_Stats to standard error so that the gate and a `--trace-ids` run can read them, and SHALL NOT write the Diagnostic_Stats to standard output.
 
 ### Requirement 14: Manage the terminal mode during a session
 
@@ -241,6 +253,7 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 3. WHEN the Runtime_Binary returns from generating an answer to reading the next query in TUI_Mode, THE Runtime_Binary SHALL discard any input received during generation through the Platform_Wrapper `PF-DISCARD-INPUT`.
 4. WHEN the Runtime_Binary ends the read-eval loop in TUI_Mode, THE Runtime_Binary SHALL place the terminal in cooked, echoing mode before terminating.
 5. WHILE the Runtime_Binary generates an answer in TUI_Mode, THE Runtime_Binary SHALL NOT change the terminal mode to re-enable the terminal's signal-generating characters (ISIG), so that the raw mode of acceptance criterion 1 leaves no mid-answer keyboard interrupt in M8; the supported ways to stop are between answers through an Exit_Command or by killing the process through the Launcher, and a single answer is bounded by the fixed 2048-token context.
+6. THE Platform_Wrapper `PF-RAW-MODE` SHALL leave the terminal's output post-processing on, mapping each newline to a carriage-return-plus-newline, so that a line written during generation returns to the first column and the answer does not step one column further right on each line (the "staircase" defect); it SHALL leave the input flags unchanged so the query read still works and SHALL keep the signal-generating characters off as Requirement 14 acceptance criterion 5 requires.
 
 ### Requirement 15: Launcher script owns the environment and terminal restoration
 
@@ -248,12 +261,14 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 
 #### Acceptance Criteria
 
-1. THE Launcher SHALL install a shell trap that runs `stty sane` on the `EXIT`, `INT`, `TERM`, and `HUP` signals before it starts the Runtime_Binary, so that the terminal is restored however the Runtime_Binary terminates.
+1. THE Launcher SHALL install a shell trap that, on the `EXIT`, `INT`, `TERM`, and `HUP` signals, restores the terminal mode with `stty sane` and restores the Default_Cursor, installed before it starts the Runtime_Binary, so that the terminal mode and the cursor shape are restored however the Runtime_Binary terminates.
 2. IF the Runtime_Binary file does not exist or is not executable, THEN THE Launcher SHALL write a diagnostic message to standard error and SHALL terminate with a non-zero exit code without starting the Runtime_Binary.
 3. IF the weight file or the tokenizer file the Runtime_Binary will load does not exist, THEN THE Launcher SHALL write a diagnostic message to standard error and SHALL terminate with a non-zero exit code without starting the Runtime_Binary.
 4. IF standard output is not a terminal, THEN THE Launcher SHALL write a diagnostic message to standard error and SHALL terminate with a non-zero exit code without starting the Runtime_Binary.
 5. WHEN the environment checks pass, THE Launcher SHALL set the `OPENBLAS_NUM_THREADS` environment variable from the processor count reported by `nproc` before starting the Runtime_Binary.
 6. WHEN the environment checks pass, THE Launcher SHALL forward its own command-line arguments to the Runtime_Binary.
+7. WHEN the environment checks pass, THE Launcher SHALL run the Runtime_Binary as a child process it waits on, rather than replacing itself with the binary, so that its exit trap still runs when the binary is killed, and THE Launcher SHALL exit with the Runtime_Binary's exit status.
+8. WHEN the environment checks pass, THE Launcher SHALL direct the Runtime_Binary's standard error away from the terminal so that the Diagnostic_Stats do not appear on the screen, SHALL send it to the file named by the `COBOTRON_LOG` environment variable when that variable is set, and SHALL discard it otherwise.
 
 ### Requirement 16: Document unsupported direct invocation and record a demo
 
@@ -283,8 +298,26 @@ Out of scope for M8: the installer, lint, and full clean-clone suite (M9); perfo
 
 #### Acceptance Criteria
 
-1. WHEN the TUI test runs the Runtime_Binary under a pseudo-terminal through the `script` utility on the acceptance prompt, THE TUI test SHALL assert that the captured output contains the Banner, the streamed answer, and the Status_Line, and that the output ends with an SGR style-reset escape sequence.
+1. WHEN the TUI test runs the Runtime_Binary under a pseudo-terminal on the acceptance prompt with the binary's standard error captured separately from the pseudo-terminal, THE TUI test SHALL assert that the pseudo-terminal capture contains the Banner, the streamed answer, and the Status_Line, and that the output ends with an SGR style-reset escape sequence.
 2. WHEN the launcher-kill test starts the Launcher under a pseudo-terminal, lets generation begin, and kills the launched process, THE launcher-kill test SHALL assert that the pseudo-terminal is left in cooked mode with echo on after the process dies.
 3. WHEN an M8 COBOL test driver passes, THE driver SHALL print a final line of the form `<NAME> TESTS: all passed` and SHALL exit 0.
-4. WHEN the M8_Gate target runs through the Build_System, THE M8_Gate SHALL run the piped-streaming, byte-parity, no-colour, word-wrap, TUI, and launcher-kill checks and SHALL fail if any one of them fails.
+4. WHEN the M8_Gate target runs through the Build_System, THE M8_Gate SHALL run the piped-streaming, byte-parity, no-colour, word-wrap, TUI, launcher-kill, and TUI-behaviour checks and SHALL fail if any one of them fails.
 5. THE Build_System SHALL build each M8 test driver to `build/test-<name>` and SHALL be the entry point for every M8 test.
+6. WHEN the TUI-behaviour test runs the Runtime_Binary under a pseudo-terminal on the acceptance prompt, THE TUI-behaviour test SHALL assert that no captured line steps right of the previous line's start, that is, every newline in the capture is preceded by a carriage return so each line begins at the first column (no staircase).
+7. WHEN the TUI-behaviour test runs the Runtime_Binary under a pseudo-terminal, THE TUI-behaviour test SHALL assert, after stripping escape sequences, that the `USER:` Query_Prompt label and the `COBOTRON:` Answer_Label begin at the same column.
+8. WHEN the TUI-behaviour test runs the Runtime_Binary under a pseudo-terminal, THE TUI-behaviour test SHALL assert that the Status_Line on the pseudo-terminal reports tokens per second and contains no id count and no `cobotron:` diagnostic text, and that the binary's separately captured standard error does contain the Diagnostic_Stats.
+9. WHEN the TUI-behaviour test feeds a blank line and then an Exit_Command, THE TUI-behaviour test SHALL assert that the blank line did not end the loop and the Exit_Command did, by observing that the prompt was shown again after the blank line and the process exited with the Success_Exit_Code after the Exit_Command.
+10. WHEN the TUI-behaviour test feeds a query, then `/new`, then an Exit_Command, THE TUI-behaviour test SHALL assert that `/new` cleared the screen and reprinted the Logo without producing an answer for the `/new` line.
+11. WHEN the TUI-behaviour test runs the Runtime_Binary under a pseudo-terminal to a normal `exit`, THE TUI-behaviour test SHALL assert that the capture restores the Default_Cursor before the process exits.
+12. WHEN the M8 TUI-behaviour, word-wrap, and launcher-kill checks are aggregated, THE Build_System SHALL expose them through one make target that prints `M8-TUI-CHECKS TESTS: all passed` on success.
+
+### Requirement 19: An all-green TUI with no un-styled byte on screen
+
+**User Story:** As a user, I want the whole interface in one green palette, so that nothing on screen is white or plain.
+
+#### Acceptance Criteria
+
+1. WHILE the Output_Mode is TUI_Mode and the Color_Switch is on, THE Runtime_Binary SHALL render every byte it writes to the screen within the active Theme's styling, so that the chrome, the Logo, the labels, the typed input, the answer, and the Status_Line all appear in the Theme colour and no un-styled byte is written to the screen.
+2. WHEN the TUI renders the startup loading lines and the Facts_Line, THE TUI SHALL write them in the active Theme colour through the Output_Router like the rest of the chrome.
+3. WHILE the user types a query in TUI_Mode with the Color_Switch on, THE Runtime_Binary SHALL leave the active Theme's styling open across the read so that the echoed input is shown in the Theme colour rather than the terminal's default colour.
+4. WHEN the Output_Mode is TUI_Mode, THE Runtime_Binary SHALL keep the Diagnostic_Stats off the screen so that no plain `cobotron:` line is written to standard output.

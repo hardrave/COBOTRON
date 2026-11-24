@@ -66,7 +66,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-output-router test-streamer test-tui test-m8-args \
         test-m8-plain test-m8-stream test-m8-byte-parity test-m8-no-color \
         test-m8-launch-checks test-m8-wrap test-m8-tui test-m8-launch-kill \
-        test-m8-tui-checks
+        test-m8-tui-checks test-m8
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -663,6 +663,41 @@ test-m8-tui-checks: ## Checkpoint: run the three TUI/pty model checks; final lin
 	    exit 1; \
 	fi; \
 	echo "M8-TUI-CHECKS TESTS: all passed"
+
+# test-m8 (M8 task 9): the end-to-end M8 milestone gate. It first builds
+# build/cobotron and every M8 driver and harness, one at a time through SUBMAKE
+# (never a parallel COBOL build), each rule using the temp-name-then-rename
+# discipline (R18.5); a build failure aborts before any check runs. It then runs
+# the three M8 COBOL unit drivers (Output_Router, Streamer, TUI), the three M8
+# property tests at the FULL profile (COBOTRON_PBT=full -- the gate profile, not
+# the per-task fast one; Properties 1-5 Streamer, 6-7 Router, 8 TU-STATUS), the
+# FFI audit (proving M8 added no new foreign call, the no-new-call constraint),
+# and all six model/pty integration checks via the test-m8-plain (streaming,
+# byte parity, no-colour) and test-m8-tui-checks (word-wrap, TUI-under-a-pty,
+# launcher-kill) aggregates. It collects every failure and fails if any single
+# check fails (R18.4), printing M8 TESTS: all passed only when every one passed.
+# The integration checks run the model under a real pseudo-terminal, so this is
+# a gate cost, never a per-task target.
+test-m8: ## Full M8 gate: drivers, full properties, FFI audit, plain + TUI pty checks
+	@for b in build/cobotron build/test-output-router build/test-streamer build/test-tui \
+	          build/output-router-harness build/streamer-harness build/tui-harness build/tok-cli; do \
+	    "$(SUBMAKE)" -s --no-print-directory $$b || { echo "M8 TESTS: FAILED: build $$b"; exit 1; }; \
+	done
+	@failed=""; \
+	for t in test-output-router test-streamer test-tui; do \
+	    "$(SUBMAKE)" -s --no-print-directory $$t || failed="$$failed $$t"; \
+	done; \
+	for d in test_router_props test_streamer_props test_status_props; do \
+	    COBOTRON_PBT=full $(PY) tests/python/$$d.py || failed="$$failed $$d"; \
+	done; \
+	"$(SUBMAKE)" -s --no-print-directory test-ffi-audit || failed="$$failed test-ffi-audit"; \
+	"$(SUBMAKE)" --no-print-directory test-m8-plain || failed="$$failed test-m8-plain"; \
+	"$(SUBMAKE)" --no-print-directory test-m8-tui-checks || failed="$$failed test-m8-tui-checks"; \
+	if [ -n "$$failed" ]; then \
+	    echo "M8 TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	echo "M8 TESTS: all passed"
 
 build/test-toolchain: tests/cobol/test-toolchain.cob
 	@mkdir -p $(@D)

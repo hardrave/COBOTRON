@@ -128,6 +128,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245045
+      },
+      {
+        "executionId": "21c197f8-9b03-41ef-ab57-e9765cb9b85f",
+        "chatSessionId": "sess_99e4c894-df10-4dc4-8574-0950346fd460",
+        "timestamp": 1795500185496
+      },
+      {
+        "executionId": "21c197f8-9b03-41ef-ab57-e9765cb9b85f",
+        "chatSessionId": "sess_99e4c894-df10-4dc4-8574-0950346fd460",
+        "timestamp": 1795500652242
       }
     ],
     "3.2 Loading indicator, prefill indicator, and the status line": [
@@ -135,6 +145,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245091
+      },
+      {
+        "executionId": "21c197f8-9b03-41ef-ab57-e9765cb9b85f",
+        "chatSessionId": "sess_99e4c894-df10-4dc4-8574-0950346fd460",
+        "timestamp": 1795500655407
+      },
+      {
+        "executionId": "21c197f8-9b03-41ef-ab57-e9765cb9b85f",
+        "chatSessionId": "sess_99e4c894-df10-4dc4-8574-0950346fd460",
+        "timestamp": 1795502396441
       }
     ],
     "3.3 Throughput property harness and property test (Property 8)": [
@@ -142,6 +162,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245135
+      },
+      {
+        "executionId": "21c197f8-9b03-41ef-ab57-e9765cb9b85f",
+        "chatSessionId": "sess_99e4c894-df10-4dc4-8574-0950346fd460",
+        "timestamp": 1795502400532
+      },
+      {
+        "executionId": "21c197f8-9b03-41ef-ab57-e9765cb9b85f",
+        "chatSessionId": "sess_99e4c894-df10-4dc4-8574-0950346fd460",
+        "timestamp": 1795503099101
       }
     ],
     "4.1 Parse and validate `--theme` and `--no-color`; add the fast arg gate": [
@@ -149,6 +179,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245182
+      },
+      {
+        "executionId": "5e37b335-bec9-4b8f-9b49-e88830def3c2",
+        "chatSessionId": "sess_2cf1ad39-7aeb-48d0-a469-5b56e57d239f",
+        "timestamp": 1795503187701
+      },
+      {
+        "executionId": "5e37b335-bec9-4b8f-9b49-e88830def3c2",
+        "chatSessionId": "sess_2cf1ad39-7aeb-48d0-a469-5b56e57d239f",
+        "timestamp": 1795503446261
       }
     ],
     "4.2 Output-mode selection, Color_Switch, terminal size, and UI-STATE": [
@@ -156,6 +196,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245235
+      },
+      {
+        "executionId": "5e37b335-bec9-4b8f-9b49-e88830def3c2",
+        "chatSessionId": "sess_2cf1ad39-7aeb-48d0-a469-5b56e57d239f",
+        "timestamp": 1795503449532
+      },
+      {
+        "executionId": "5e37b335-bec9-4b8f-9b49-e88830def3c2",
+        "chatSessionId": "sess_2cf1ad39-7aeb-48d0-a469-5b56e57d239f",
+        "timestamp": 1795503759004
       }
     ],
     "4.3 Compose the Streamer into the Plain_Mode one-shot path; link M8_OBJECTS": [
@@ -163,6 +213,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245283
+      },
+      {
+        "executionId": "5e37b335-bec9-4b8f-9b49-e88830def3c2",
+        "chatSessionId": "sess_2cf1ad39-7aeb-48d0-a469-5b56e57d239f",
+        "timestamp": 1795503762707
+      },
+      {
+        "executionId": "5e37b335-bec9-4b8f-9b49-e88830def3c2",
+        "chatSessionId": "sess_2cf1ad39-7aeb-48d0-a469-5b56e57d239f",
+        "timestamp": 1795504148534
       }
     ],
     "5. Checkpoint - Plain_Mode integration checks (model run)": [
@@ -177,6 +237,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245383
+      },
+      {
+        "executionId": "2936174e-b8b8-48b8-b63f-8d511f830c67",
+        "chatSessionId": "sess_f8f60f8a-dac2-468e-9ed1-b2750b54a21f",
+        "timestamp": 1795505670410
+      },
+      {
+        "executionId": "2936174e-b8b8-48b8-b63f-8d511f830c67",
+        "chatSessionId": "sess_f8f60f8a-dac2-468e-9ed1-b2750b54a21f",
+        "timestamp": 1795505843289
       }
     ],
     "6.2 Demo recorder (dev-only) and the TUI usage documentation": [
@@ -184,6 +254,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245427
+      },
+      {
+        "executionId": "2936174e-b8b8-48b8-b63f-8d511f830c67",
+        "chatSessionId": "sess_f8f60f8a-dac2-468e-9ed1-b2750b54a21f",
+        "timestamp": 1795505846631
+      },
+      {
+        "executionId": "2936174e-b8b8-48b8-b63f-8d511f830c67",
+        "chatSessionId": "sess_f8f60f8a-dac2-468e-9ed1-b2750b54a21f",
+        "timestamp": 1795505958343
       }
     ],
     "7.1 TUI startup: banner and the per-step loading indicator": [
@@ -191,6 +271,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245472
+      },
+      {
+        "executionId": "eab5f0ac-6efb-45a7-a0ad-9730c5c23ac7",
+        "chatSessionId": "sess_aa043771-2384-49af-8962-00ae74c5690d",
+        "timestamp": 1795506282977
+      },
+      {
+        "executionId": "eab5f0ac-6efb-45a7-a0ad-9730c5c23ac7",
+        "chatSessionId": "sess_aa043771-2384-49af-8962-00ae74c5690d",
+        "timestamp": 1795506478553
       }
     ],
     "7.2 Interactive read-eval loop": [
@@ -198,6 +288,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245515
+      },
+      {
+        "executionId": "eab5f0ac-6efb-45a7-a0ad-9730c5c23ac7",
+        "chatSessionId": "sess_aa043771-2384-49af-8962-00ae74c5690d",
+        "timestamp": 1795506482123
+      },
+      {
+        "executionId": "eab5f0ac-6efb-45a7-a0ad-9730c5c23ac7",
+        "chatSessionId": "sess_aa043771-2384-49af-8962-00ae74c5690d",
+        "timestamp": 1795506731829
       }
     ],
     "7.3 Terminal-mode sequencing, prefill/answer/status wiring": [
@@ -205,6 +305,16 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795455245571
+      },
+      {
+        "executionId": "eab5f0ac-6efb-45a7-a0ad-9730c5c23ac7",
+        "chatSessionId": "sess_aa043771-2384-49af-8962-00ae74c5690d",
+        "timestamp": 1795506735132
+      },
+      {
+        "executionId": "eab5f0ac-6efb-45a7-a0ad-9730c5c23ac7",
+        "chatSessionId": "sess_aa043771-2384-49af-8962-00ae74c5690d",
+        "timestamp": 1795507342724
       }
     ],
     "8. Checkpoint - TUI and terminal-restoration integration checks (pty)": [
@@ -233,6 +343,113 @@
         "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
         "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
         "timestamp": 1795458260347
+      }
+    ],
+    "3. TUI module": [
+      {
+        "executionId": "21c197f8-9b03-41ef-ab57-e9765cb9b85f",
+        "chatSessionId": "sess_99e4c894-df10-4dc4-8574-0950346fd460",
+        "timestamp": 1795503099151
+      }
+    ],
+    "4. Main program: argument surface, mode selection, and the Plain_Mode path": [
+      {
+        "executionId": "5e37b335-bec9-4b8f-9b49-e88830def3c2",
+        "chatSessionId": "sess_2cf1ad39-7aeb-48d0-a469-5b56e57d239f",
+        "timestamp": 1795504148610
+      }
+    ],
+    "6. Launcher and demo recorder": [
+      {
+        "executionId": "2936174e-b8b8-48b8-b63f-8d511f830c67",
+        "chatSessionId": "sess_f8f60f8a-dac2-468e-9ed1-b2750b54a21f",
+        "timestamp": 1795505958409
+      }
+    ],
+    "7. Main program: TUI_Mode REPL and terminal-mode management": [
+      {
+        "executionId": "eab5f0ac-6efb-45a7-a0ad-9730c5c23ac7",
+        "chatSessionId": "sess_aa043771-2384-49af-8962-00ae74c5690d",
+        "timestamp": 1795507342782
+      }
+    ],
+    "8.1 Fix the raw-mode staircase in the Platform_Wrapper": [
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795510609418
+      },
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795510661772
+      }
+    ],
+    "8.2 Output_Router: block-cursor, default-cursor, and screen-clear escapes": [
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795510665341
+      },
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795510977745
+      }
+    ],
+    "8.3 TUI: USER:/COBOTRON: labels, block cursor, compact tok/s status, ready line": [
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795510981453
+      },
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795511335850
+      }
+    ],
+    "8.4 Main program: logo-at-top, exit//new/blank REPL, green echo, cursor reset": [
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795511339029
+      },
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795511622685
+      }
+    ],
+    "8.5 Launcher: restore the cursor, run as a child, keep stats off the screen": [
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795511626118
+      },
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795511772166
+      }
+    ],
+    "8.6 Pty checkpoint (`test-m8-tui-checks`) and the task-8 commit": [
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795511776059
+      },
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795513132345
+      }
+    ],
+    "8. Staircase fix and TUI cleanup (one program at a time, then the pty checkpoint)": [
+      {
+        "executionId": "6bfffbcb-e767-4774-9628-7e9a2d910578",
+        "chatSessionId": "sess_130c65aa-058a-4b2d-b18c-e9ecd8e0f627",
+        "timestamp": 1795513132417
       }
     ]
   }

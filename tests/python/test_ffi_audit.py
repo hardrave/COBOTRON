@@ -18,10 +18,13 @@ so the file is tokenized into a flat token stream (comments and string bodies
 handled) rather than scanned line by line; the target is the token after the
 `CALL` verb, and the reported line is the 1-based line of the `CALL` verb.
 
-Audit_Exceptions: two COBOL files predate the wrappers and deliberately call
-libraries directly, so they are exempt from the CALL scan (but not from the
-no-C-source rule):
+Audit_Exceptions: three COBOL files predate or sit outside the wrappers and
+deliberately call libraries directly, so they are exempt from the CALL scan (but
+not from the no-C-source rule):
 - `spikes/spike-ffi.cob` is the throwaway FFI probe (see `spikes/NOTES.md`);
+- `spikes/tty-signal.cob` is a throwaway libcob signal probe (see
+  `spikes/NOTES.md`): it calls fflush/pause directly to observe whether libcob
+  restores the terminal on a signal, so it is not engine code;
 - `tests/cobol/test-toolchain.cob` is the M1 toolchain smoke test, whose own
   comment calls itself the one exception to "all OpenBLAS calls live in
   cobol/blas.cob", made before that wrapper existed.
@@ -71,7 +74,16 @@ ALLOWLISTS: dict[str, frozenset[str]] = {
 
 # COBOL files that deliberately bridge to C/Fortran and predate the wrappers;
 # exempt from the CALL scan only (the no-C-source rule still applies to them).
-AUDIT_EXCEPTIONS = frozenset({"spikes/spike-ffi.cob", "tests/cobol/test-toolchain.cob"})
+# spikes/tty-signal.cob is a throwaway libcob signal probe (not engine code,
+# like spikes/spike-ffi.cob): it calls fflush/pause directly to observe whether
+# libcob restores the terminal on a signal (findings in spikes/NOTES.md).
+AUDIT_EXCEPTIONS = frozenset(
+    {
+        "spikes/spike-ffi.cob",
+        "spikes/tty-signal.cob",
+        "tests/cobol/test-toolchain.cob",
+    }
+)
 
 C_SOURCE_SUFFIXES = (".c", ".h")
 COBOL_SUFFIXES = (".cob", ".cpy")

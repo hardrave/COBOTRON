@@ -387,7 +387,10 @@ never an escape — so the router invariant holds even though the Streamer write
 Pure presentation; every write goes through `OR-WRITE`. Entries: `TU-BANNER`,
 `TU-LOADING-STEP` (`USING TU-STEP-NAME TU-SECONDS`), `TU-QUERY-PROMPT`, `TU-RULE`,
 `TU-PREFILL` (`USING TU-PROMPT-COUNT`), `TU-ANSWER-LABEL`, `TU-STATUS` (`USING the five
-counter/duration items`). The banner's ASCII-art logo and fixed text come from
+counter/duration items`). (Task 8 below changes `TU-QUERY-PROMPT` to the `USER:` label
+with a block cursor, `TU-ANSWER-LABEL` to `COBOTRON:`, and `TU-STATUS` to one compact
+tokens-per-second line, and adds the `OR-CURSOR`/`OR-CLEAR` router entries it uses.) The
+banner's ASCII-art logo and fixed text come from
 `cobol/copy/banner.cpy` (pure data, below). `TU-BANNER` reads `BL-THREAD-COUNT` for the
 Facts_Line and renders:
 
@@ -481,6 +484,13 @@ records the main program and the test drivers pass, and is COPYd by `cobotron.co
 M8 test drivers.
 
 ### Status-line throughput (R13, computed in `TU-STATUS`)
+
+> Superseded by task 8 (see "Task 8: staircase fix and TUI cleanup" below): the
+> Status_Line is reduced to one compact Theme-colour line showing only the
+> Generation_Throughput in tokens per second. The computation below still applies to
+> that one throughput value (the zero-duration guard included); the prefill-throughput
+> and context-used figures are no longer rendered on screen, and the detailed counts and
+> durations move to standard error as the Diagnostic_Stats.
 
 From the M6 counters only, no new measurement (R13.2):
 
@@ -708,3 +718,185 @@ Launcher) and the supported stop methods (Exit_Command between answers; killing 
 the Launcher; no mid-answer keyboard interrupt because raw mode clears ISIG). A short
 `docs/tui.md` describes the Output_Router, Streamer, and TUI and the no-new-foreign-call
 constraint. `docs/wrappers.md` needs no change — M8 adds no wrapper entry.
+
+## Task 8: staircase fix and TUI cleanup
+
+Task 8 is a refinement over the shipped M8 modules: it fixes one terminal defect and
+tightens the interactive look. It touches one program at a time — `cobol/platform.cob`,
+then `cobol/output-router.cob`, then `cobol/tui.cob`, then `cobol/cobotron.cob`, then
+`scripts/cobotron-tui.sh` — and ends with the pty checkpoint (`test-m8-tui-checks`). No
+new foreign call is introduced: the only new OS touch is two extra tokens on the existing
+`stty` command string the Platform_Wrapper already runs through the COBOL `SYSTEM`
+built-in, and every new escape byte stays inside the Output_Router. The pinned-logo
+behaviour (a logo fixed at the top while the answer scrolls) is explicitly out of this
+pass; startup and `/new` simply clear the screen and reprint the logo.
+
+### The staircase, and why `opost onlcr` fixes it
+
+`PF-RAW-MODE` runs `stty raw -echo`. The `raw` setting turns off **OPOST** (the terminal
+driver's output post-processing). With OPOST off, a bare line-feed byte (`0x0A`) the
+Streamer writes moves the cursor straight down without returning it to column 0, so each
+new line of the answer starts one column further right than the last — a staircase down
+the screen. The banner and prompt do not staircase because they are written in cooked
+mode (`stty sane`, OPOST on); only the answer, answer label, and status line, written
+while raw mode is in effect, step right.
+
+The fix is `stty raw -echo opost onlcr`:
+
+- `opost` turns output post-processing back on;
+- `onlcr` maps each output `\n` to carriage-return-plus-`\n`, so every line returns to
+  column 0.
+
+`raw` has already cleared **ISIG** (the signal-generating characters), and nothing here
+re-enables it, so there is still no mid-answer keyboard interrupt (R14.5, R14.6). The two
+extra tokens change only output flags; the input flags `raw` set are untouched, so the
+query `ACCEPT` still reads a line. This is a terminal-driver setting, not a COBOL change:
+the only edit to `platform.cob` is the `stty` literal, and `docs/wrappers.md`'s
+`PF-RAW-MODE` line is updated to match.
+
+Under a pty, output post-processing is applied as bytes move from the slave (where the
+program writes) to the master (where the test reads), so the pty capture shows `\r\n` for
+each `\n` once the slave termios has `opost onlcr` — which is exactly what the no-staircase
+assertion checks (every `\n` is preceded by `\r`).
+
+### Output_Router: cursor-shape and screen-clear escapes
+
+The router stays the one holder of escape bytes. Two entries are added; both are gated by
+the same `UI-COLOR-SWITCH = "Y"` branch the SGR entries use, so Plain_Mode, `--no-color`,
+and a non-tty write nothing (R2.6, R2.7, R7.2, R17.3 all stay true — the single colour
+switch still governs every escape).
+
+| Entry | USING | Writes when colour on |
+| --- | --- | --- |
+| `OR-CURSOR` | `OR-CURSOR-SHAPE` | `ESC[2 q` when shape = 1 (Block_Cursor, DECSCUSR steady block); `ESC[0 q` when shape = 0 (Default_Cursor) |
+| `OR-CLEAR` | (none) | `ESC[2J` then `ESC[H` (erase the screen, home the cursor) |
+
+`OR-CURSOR` emits the DECSCUSR sequence `CSI Ps SP q` — note the literal space before the
+`q` (`"[2 q"` / `"[0 q"`); that space is part of the escape, not padding. `OR-CURSOR-SHAPE`
+is a new `BINARY-LONG` argument added to `cobol/copy/ui-args.cpy` so callers can pass it
+`BY REFERENCE`. The `OR-ESC` byte and these two new sequences live only in
+`output-router.cob`, so the router invariant (R2.5, R2.6) holds. The existing SGR colour
+table is unchanged.
+
+### TUI: labels, cursor, compact status, ready line
+
+Every change keeps the "every TUI byte through the Output_Router" rule, except the one
+documented case the Streamer already established: raw text written inside a styled run the
+caller closes.
+
+- **`TU-QUERY-PROMPT`** renders the label `USER: ` (with a trailing space). To make the
+  echoed input green (R19.3), it opens a Bright styled run (`OR-OPEN`), writes the label
+  text inside that open run, and selects the Block_Cursor (`OR-CURSOR` shape 1) — and it
+  deliberately **leaves the run open**. The REPL closes it (`OR-CLOSE`) after the line is
+  read, so the user's keystrokes, echoed by the terminal in cooked mode while the run is
+  open, inherit the Theme colour. This is the same open-run-closed-by-caller shape the
+  answer uses (the Streamer writes the raw answer bytes between the main program's
+  `OR-OPEN`/`OR-CLOSE`); writing the label text raw inside the run adds no escape byte, so
+  the router invariant is intact. The label starts at column 0.
+- **`TU-ANSWER-LABEL`** renders `COBOTRON:` at Bright with a trailing newline, at column 0
+  — the same start column as `USER:` (R12.2). The answer then streams from column 0 on the
+  following line, and the Streamer wraps to column 0, so the answer and its wrap sit under
+  `COBOTRON:` (R12.3).
+- **`TU-STATUS`** is reduced to one compact line reporting only the Generation_Throughput
+  in tokens per second, in the active Theme colour (R13.1): it computes
+  `emitted / decode_secs` with the same zero-duration guard (render `0` when the duration
+  is not positive, R13.4) and renders e.g. `  12.34 tok/s`. The prefill-throughput and
+  context-used lines are dropped from the screen. The five-item `USING` signature is kept
+  (the main program passes the same items), but only the emitted count and the decode
+  duration are used, so `cobotron.cob`'s `SHOW-STATUS` call is unchanged.
+- **Ready_Line** text changes to drop "blank line to leave" and to mention `/new` and
+  `exit` / `/exit` (R9.5), for example: `Core online. Ask a question. /new starts over;
+  type exit to leave.`
+- **Startup and `/new`** both render the logo at the top by clearing first: the main
+  program calls `OR-CLEAR` then `TU-BANNER`. No new TUI entry is needed — `TU-BANNER` is
+  reused — so the logo appears at the top on startup (R9.1) and is reprinted after a clear
+  on `/new` (R11.6).
+- The loading lines (`TU-LOADING-STEP`) and the Facts_Line already write at Normal
+  Intensity through the router, so they are already in the Theme colour (R19.2); task 8
+  only confirms this and reorders them to appear under the banner.
+
+### Main program (`cobol/cobotron.cob`): startup order, REPL, cursor, echo
+
+- **Startup order.** In TUI_Mode the banner now renders **before** the load steps, preceded
+  by `OR-CLEAR`, so the logo is at the top and the per-step "loaded …" lines appear under
+  it (R9.1). `UI-STATE` is already populated before the loads (`SELECT-OUTPUT-MODE` and
+  `GET-TERM-SIZE` run in `MAIN` before `VALID-PARSE`), and `TU-BANNER` only reads
+  `BL-THREAD-COUNT`, which is available pre-load, so the reorder is safe. Plain_Mode is
+  unchanged: no clear, no banner.
+- **`READ-QUERY` classification.** The trimmed line is classified three ways instead of
+  two:
+  - `exit` or `/exit` → Exit_Command: set `CB-REPL-DONE = "Y"` (R11.3). The word `quit` and
+    the empty line are **no longer** Exit_Commands.
+  - a blank line → ignored: set a new `CB-SKIP-TURN = "Y"`, do not end the loop, do not
+    build a prompt; `RUN-REPL` loops back and shows the prompt again (R11.4).
+  - `/new` → New_Command: set `CB-SKIP-TURN = "Y"`, reset the conversation to the system
+    prompt (`RESET-CONVERSATION`), call `OR-CLEAR` + `TU-BANNER` to clear and reprint the
+    logo, and loop back without answering (R11.6). In M8 the REPL is single-turn (each
+    query already independent, R11.7), so `RESET-CONVERSATION` restores only the configured
+    system-prompt state (there is no accumulated history to drop); the command is defined
+    on the conversation so its contract stays correct as the system grows, and its visible
+    effect in M8 is the clear + logo reprint.
+  - anything else → the query for one answer (R11.5).
+  `RUN-REPL` becomes: cooked mode → `READ-QUERY` → if `CB-REPL-DONE` leave; else if
+  `CB-SKIP-TURN` loop again; else reset answer state, build prompt, raw mode, generate,
+  discard type-ahead, loop.
+- **Green echo and block cursor.** `READ-QUERY` renders the prompt (which opens the Bright
+  run and selects the block cursor), `PF-FLUSH`es so the prompt shows, `ACCEPT`s the line
+  (echoed green because the run is open), then `OR-CLOSE`s. The block cursor stays selected
+  through the session.
+- **Cursor reset on exit.** `FINISH-OUTPUT` (the normal-exit path for both the REPL end and
+  the Plain_Mode one-shot) calls `OR-CURSOR` shape 0 before `OR-CLOSE` + `PF-FLUSH`, so a
+  normal exit restores the Default_Cursor (R8.3). With colour off this writes nothing, so
+  Plain_Mode byte parity is untouched. The abort paths (`FAIL-FORWARD`, degenerate logits,
+  a load/decode failure) call `ST-ABORT` and `STOP RUN` without `FINISH-OUTPUT`; on those
+  the Launcher's trap restores the cursor (R8.4, R15.1).
+- **Status split.** `SHOW-STATUS` still calls `TU-STATUS` (now the compact tok/s line) on
+  standard output, and `REPORT-STATS` still writes the Diagnostic_Stats (`cobotron: prompt
+  ids`, `emitted ids`, `prefill seconds`, `decode seconds`) to standard error, so the
+  detailed figures stay available to the gate and to `--trace-ids` while the screen shows
+  only tok/s (R13.1, R13.5).
+
+### Launcher (`scripts/cobotron-tui.sh`): trap, child process, stderr
+
+Three changes, all shell:
+
+- **Restore the cursor too.** The trap becomes `trap 'stty sane; printf "\033[0 q"' EXIT
+  INT TERM HUP`, so an abnormal exit (a kill during generation) restores both the terminal
+  mode and the Default_Cursor (R8.4, R15.1). This one raw escape in the shell is the
+  backstop for the case the binary is already dead and cannot route it.
+- **Run as a child, do not `exec`.** The current script `exec`s the binary, which replaces
+  the shell image — so when the binary is then killed, no shell trap remains to run
+  `stty sane`, and libcob (which catches `SIGTERM`/`SIGHUP`, exits with the signal number,
+  and does **not** restore termios, per `spikes/NOTES.md`) leaves the terminal raw. Task 8
+  changes the launcher to run the binary as a waited-on child and exit with its status
+  (R15.7), so the trap still fires on a kill — the launcher-kill test's guarantee (R18.2).
+- **Keep the Diagnostic_Stats off the screen.** The binary's standard error is directed to
+  `${COBOTRON_LOG:-/dev/null}` (R15.8): the `cobotron:` lines no longer interleave with the
+  green screen, and a user who wants them sets `COBOTRON_LOG=path`. The gate invokes the
+  binary directly (the test scripts run `build/cobotron`, not the launcher), so it still
+  captures the stats; this redirect only affects the interactive launcher path.
+
+### Testing: the `test-m8-tui-checks` checkpoint
+
+The pty checkpoint is extended to prove the task-8 behaviour. It drives the real binary
+under a pseudo-terminal with the binary's **standard error captured to a separate file**
+(so the pty capture is the screen and the stderr file is the Diagnostic_Stats), feeding
+the acceptance prompt, then a blank line, then `/new`, then `exit`. Three scripts aggregate
+into `test-m8-tui-checks`:
+
+| Script | Runs | Asserts |
+| --- | --- | --- |
+| `tests/integration/m8-wrap.sh` | binary under a 40×24 pty (venv python pty helper) | after stripping escapes, no answer line exceeds 39 columns and no word splits except one longer than 39 (R17.4) |
+| `tests/integration/m8-tui.sh` | binary under a pty, stderr to a file (venv python pty helper) | the pty capture has the Banner, `Warsaw`, and the Status_Line and ends with an SGR reset (R18.1); **no staircase** — every `\n` is preceded by `\r` (R18.6); `USER:` and `COBOTRON:` start at the same column (R18.7); the Status_Line shows tok/s and no id count / no `cobotron:` text while the stderr file holds the Diagnostic_Stats (R18.8); the blank line did not exit and `exit` did, with exit code 0 (R18.9); `/new` emitted a screen-clear and reprinted the Logo with no answer for that line (R18.10); the Default_Cursor reset (`ESC[0 q`) appears before exit (R18.11) |
+| `tests/integration/m8-launch-kill.sh` | launcher under a pty (the `spikes/tty-signal-probe.py` approach), kill mid-generation | the pty is left cooked with ECHO and ICANON on after the process dies (R18.2) |
+
+Because the fixes land in tasks 8.1–8.5 before the checkpoint, the checkpoint's "fail
+first" evidence is produced by pointing each new assertion at the defect it guards —
+running the staircase and label checks against a build with the one relevant fix reverted
+(or a captured pre-fix transcript) to show the assertion fails, then re-running on the
+fixed build to show it passes — so the checks are demonstrably real, not vacuous. The
+aggregate prints `M8-TUI-CHECKS TESTS: all passed` on success (R18.12). These run the model
+and need a pty, so they stay a checkpoint cost, not a per-task gate; the per-task gates for
+8.1–8.5 are the fast drivers (`test-output-router`, `test-tui`) and the fast
+arg/launcher-check surfaces (`test-m8-args`, `test-m8-launch-checks`), with `test-platform`
+rebuilding and re-running the platform driver for the `stty` edit.
