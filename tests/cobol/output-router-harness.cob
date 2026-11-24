@@ -1,9 +1,11 @@
 *> tests/cobol/output-router-harness.cob -> build/output-router-harness
 *> The thin probe the Output_Router Hypothesis property tests drive
-*> (tests/python/test_router_props.py, Properties 6 and 7). It reads one
+*> (tests/python/test_router_props.py, Properties 6 and 7; and
+*> tests/python/test_m8b_router_props.py, Properties 4 and 5). It reads one
 *> case from standard input, sets the EXTERNAL UI-STATE (Color_Switch and
 *> Theme), and reproduces exactly the bytes the router writes for a styled
-*> run, so the Python test can inspect the raw output byte-for-byte.
+*> run or a full-screen escape, so the Python test can inspect the raw
+*> output byte-for-byte.
 *>
 *> It CALLs only OUTPUT-ROUTER's entries (OR-OPEN, OR-CLOSE, OR-WRITE) and
 *> the M2 PF-FLUSH wrapper, never an OpenBLAS/libc symbol directly, so the
@@ -15,19 +17,38 @@
 *> little-endian bytes, no newline or length prefix; the Python driver packs
 *> it with struct "<"):
 *>   color  X     "Y" colour on, "N" colour off          (UI-COLOR-SWITCH)
-*>   verb   X     "O" OR-OPEN + text + OR-CLOSE, "W" OR-WRITE
+*>   verb   X     which router entry to exercise (see below)
 *>   nl     X     "Y"/"N" trailing newline (OR-WRITE only)
-*>   theme  i32   1 Green, 2 Amber, 3 White               (UI-THEME)
-*>   inten  i32   1 Dim, 2 Normal, 3 Bright               (OR-INTENSITY)
+*>   theme  i32   styled runs: 1 Green, 2 Amber, 3 White  (UI-THEME);
+*>                full-screen verbs: the first numeric argument (top / row)
+*>   inten  i32   styled runs: 1 Dim, 2 Normal, 3 Bright  (OR-INTENSITY);
+*>                full-screen verbs: the second numeric argument (bottom /
+*>                col)
 *>   len    i32   number of text bytes to emit (0..256)
 *>   text   X(256) the run text; only text(1:len) is written
 *> Python: struct.pack("<ccciii", color, verb, nl, theme, inten, len)
 *>   + text.ljust(256, b"\x00")
 *>
+*> Verbs:
+*>   "O"  OR-OPEN + text + OR-CLOSE (the styled Streamer path)
+*>   "W"  OR-WRITE (the discrete styled TUI element)
+*>   "A"  OR-ALT-ENTER          (ESC[?1049h)
+*>   "L"  OR-ALT-LEAVE          (ESC[?1049l)
+*>   "G"  OR-SCROLL-REGION top=theme bottom=inten (ESC[{top};{bottom}r)
+*>   "E"  OR-SCROLL-RESET       (ESC[r)
+*>   "P"  OR-CURSOR-POS row=theme col=inten        (ESC[{row};{col}H)
+*>   "V"  OR-CURSOR-SAVE        (ESC7, two bytes)
+*>   "T"  OR-CURSOR-RESTORE     (ESC8, two bytes)
+*> The seven full-screen verbs (A/L/G/E/P/V/T) reuse the theme and inten
+*> int32 fields as the two 1-based numeric arguments, so the record stays
+*> the same 271 bytes the styled-run verbs use and both property tests share
+*> one harness and one make rule.
+*>
 *> Output: the raw router bytes on standard output and nothing else. For
 *> verb "O" the harness writes the text between OR-OPEN and OR-CLOSE itself
 *> (exactly what the Streamer does around the answer); for verb "W" the
-*> router's OR-WRITE writes the whole element.
+*> router's OR-WRITE writes the whole element; the full-screen verbs CALL one
+*> router entry and emit exactly the bytes it writes.
 *>
 *> ---- Non-obvious COBOL features used here (one line each) -----------
 *>  - A fixed-length ORGANIZATION SEQUENTIAL file (RECORDING MODE F) over
@@ -111,6 +132,38 @@ MAIN.
             MOVE OH-IN-LEN  TO OR-LEN
             MOVE OH-IN-NL   TO OR-NL
             CALL "OR-WRITE" USING OR-TEXT OR-LEN OR-INTENSITY OR-NL
+            END-CALL
+        WHEN "A"
+            *> OR-ALT-ENTER: enter the alternate screen (ESC[?1049h).
+            CALL "OR-ALT-ENTER"
+            END-CALL
+        WHEN "L"
+            *> OR-ALT-LEAVE: leave the alternate screen (ESC[?1049l).
+            CALL "OR-ALT-LEAVE"
+            END-CALL
+        WHEN "G"
+            *> OR-SCROLL-REGION: DECSTBM with top=theme, bottom=inten.
+            MOVE OH-IN-THEME TO OR-TOP
+            MOVE OH-IN-INT   TO OR-BOTTOM
+            CALL "OR-SCROLL-REGION" USING OR-TOP OR-BOTTOM
+            END-CALL
+        WHEN "E"
+            *> OR-SCROLL-RESET: clear the DECSTBM region (ESC[r).
+            CALL "OR-SCROLL-RESET"
+            END-CALL
+        WHEN "P"
+            *> OR-CURSOR-POS: CUP with row=theme, col=inten.
+            MOVE OH-IN-THEME TO OR-ROW
+            MOVE OH-IN-INT   TO OR-COL
+            CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
+            END-CALL
+        WHEN "V"
+            *> OR-CURSOR-SAVE: DECSC (ESC7, two bytes).
+            CALL "OR-CURSOR-SAVE"
+            END-CALL
+        WHEN "T"
+            *> OR-CURSOR-RESTORE: DECRC (ESC8, two bytes).
+            CALL "OR-CURSOR-RESTORE"
             END-CALL
     END-EVALUATE
 
