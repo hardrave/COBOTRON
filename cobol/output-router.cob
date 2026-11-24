@@ -8,9 +8,14 @@
 *>   CALL "OR-OPEN"  USING OR-INTENSITY        open a styled run
 *>   CALL "OR-CLOSE"                           close the run (style reset)
 *>   CALL "OR-WRITE" USING OR-TEXT OR-LEN OR-INTENSITY OR-NL  one element
+*>   CALL "OR-CURSOR" USING OR-CURSOR-SHAPE  select cursor shape
+*>   CALL "OR-CLEAR"                         clear screen + home cursor
 *> OR-OPEN/OR-CLOSE bracket the one run the Streamer fills with the answer
 *> text; OR-WRITE is the discrete styled element the TUI uses for banner
-*> lines, labels, rules, and the prompt.
+*> lines, labels, rules, and the prompt. OR-CURSOR selects the Block_Cursor
+*> (shape 1) or restores the Default_Cursor (shape 0); OR-CLEAR erases the
+*> screen and homes the cursor. All cursor-shape and screen-clear escape
+*> bytes live only here (the router invariant, R2.5/R2.6).
 *>
 *> The no-colour branch: when UI-COLOR-SWITCH (the EXTERNAL Color_Switch in
 *> ui-state.cpy) is not "Y", no escape byte is written and the text passes
@@ -73,6 +78,8 @@ LINKAGE SECTION.
 01  OR-TEXT       PIC X(256).
 01  OR-LEN        BINARY-LONG.
 01  OR-NL         PIC X.
+*> OR-CURSOR's shape selector: 1 = steady Block_Cursor, 0 = Default_Cursor.
+01  OR-CURSOR-SHAPE  BINARY-LONG.
 
 PROCEDURE DIVISION.
 *> Primary entry: a CALL by the program-id just returns cleanly. Real
@@ -109,6 +116,23 @@ ENTRY "OR-WRITE" USING OR-TEXT OR-LEN OR-INTENSITY OR-NL.
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
+*> ---- OR-CURSOR: select the cursor shape (R2.6, R2.8) ---------------
+*> Shape 1 selects the steady Block_Cursor, shape 0 restores the
+*> Default_Cursor. Both are DECSCUSR sequences (note the literal space
+*> before "q"). Writes nothing when the Color_Switch is off (R2.7).
+ENTRY "OR-CURSOR" USING OR-CURSOR-SHAPE.
+    PERFORM OR-EMIT-CURSOR
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- OR-CLEAR: erase the screen and home the cursor (R2.6, R2.8) ---
+*> Writes ESC[2J (erase whole screen) then ESC[H (cursor to home), or
+*> nothing when the Color_Switch is off (R2.7).
+ENTRY "OR-CLEAR".
+    PERFORM OR-EMIT-CLEAR
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
 *> ==== Helper paragraphs (after the last ENTRY) ======================
 *> OR-EMIT-OPEN / OR-EMIT-CLOSE are the only places an escape byte is
 *> written. They are PERFORMed, never fallen into, because every ENTRY
@@ -128,4 +152,25 @@ OR-EMIT-OPEN.
 OR-EMIT-CLOSE.
     IF UI-COLOR-SWITCH = "Y"
         DISPLAY OR-ESC "[0m" WITH NO ADVANCING
+    END-IF.
+
+*> Write the DECSCUSR cursor-shape escape for OR-CURSOR-SHAPE, or nothing
+*> when the Color_Switch is off (R2.6, R2.7, R2.8). Shape 1 is the steady
+*> Block_Cursor (ESC[2 q); any other value restores the Default_Cursor
+*> (ESC[0 q). The literal space before "q" is part of the DECSCUSR syntax.
+OR-EMIT-CURSOR.
+    IF UI-COLOR-SWITCH = "Y"
+        IF OR-CURSOR-SHAPE = 1
+            DISPLAY OR-ESC "[2 q" WITH NO ADVANCING
+        ELSE
+            DISPLAY OR-ESC "[0 q" WITH NO ADVANCING
+        END-IF
+    END-IF.
+
+*> Write the screen-clear-and-home escapes for OR-CLEAR, or nothing when
+*> the Color_Switch is off (R2.6, R2.7, R2.8): ESC[2J erases the whole
+*> screen, ESC[H moves the cursor to the home position.
+OR-EMIT-CLEAR.
+    IF UI-COLOR-SWITCH = "Y"
+        DISPLAY OR-ESC "[2J" OR-ESC "[H" WITH NO ADVANCING
     END-IF.

@@ -22,7 +22,9 @@
 *>
 *> Non-obvious COBOL features used here (one line each):
 *>  - ACCEPT ... FROM COMMAND-LINE reads the argument string (no FFI); an
-*>    empty string is the CHECK role, an "EMIT"/"EMITW" prefix the EMIT role.
+*>    empty string is the CHECK role, an "EMIT" prefix the EMIT role
+*>    ("EMIT"/"EMITW" for the styled run, "EMITC"/"EMITX" for the task-8.2
+*>    cursor-shape and screen-clear entries).
 *>  - FUNCTION CHAR(28) yields the escape byte (ordinal 28 = value 27 = ESC)
 *>    without writing an X"1B" literal, so the escape byte stays in the
 *>    router alone (the router invariant R2.5); FUNCTION ORD is its inverse,
@@ -59,10 +61,12 @@ WORKING-STORAGE SECTION.
 01 TR-CASE-NL          PIC X.           *> "Y" or "N" (EMITW only)
 01 TR-CASE-TEXT        PIC X(32).
 01 TR-CASE-NAME        PIC X(24).
+01 TR-CASE-SHAPE       BINARY-LONG.     *> cursor shape 0/1 (EMITC only)
 
 *> digits for building the command line ("1".."3")
 01 TR-DIG-THEME        PIC 9.
 01 TR-DIG-INT          PIC 9.
+01 TR-DIG-SHAPE        PIC 9.
 
 *> the command line passed to CALL "SYSTEM"
 01 TR-CMD              PIC X(256).
@@ -131,6 +135,11 @@ MAIN.
     PERFORM CASE-COLOR-ON-ALL
     PERFORM CASE-WRITE-ON-NL
     PERFORM CASE-WRITE-OFF-NL
+    PERFORM CASE-CURSOR-ON-BLOCK
+    PERFORM CASE-CURSOR-ON-DEFAULT
+    PERFORM CASE-CURSOR-OFF
+    PERFORM CASE-CLEAR-ON
+    PERFORM CASE-CLEAR-OFF
     PERFORM CLEANUP
 
     IF TR-FAILS > 0
@@ -170,6 +179,19 @@ EMIT-ROLE.
             MOVE TR-A5 (1:1) TO OR-NL
             CALL "OR-WRITE" USING OR-TEXT OR-LEN OR-INTENSITY OR-NL
             END-CALL
+        WHEN "EMITC"
+    *> Cursor-shape case: TR-A3 is the shape (0/1). A trailing "." sentinel
+    *> is written by the driver (never through the router) so the capture is
+    *> never a zero-byte file, which PF-MAP-FILE rejects.
+            COMPUTE OR-CURSOR-SHAPE = FUNCTION NUMVAL (TR-A3)
+            CALL "OR-CURSOR" USING OR-CURSOR-SHAPE
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+        WHEN "EMITX"
+    *> Screen-clear case: no router argument. Same trailing "." sentinel.
+            CALL "OR-CLEAR"
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
     END-EVALUATE.
 
 *> ==== CHECK-role cases ===============================================
@@ -227,6 +249,15 @@ CASE-WRITE-OFF-NL.
 *> temp file, maps the file, builds the expected bytes, and compares.
 RUN-CASE.
     PERFORM BUILD-COMMAND
+    PERFORM BUILD-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> ---- Shared capture-and-compare ------------------------------------
+*> Runs the pre-built TR-CMD (an EMIT sub-process redirected to the temp
+*> file), maps the capture with PF-MAP-FILE, and compares it byte for byte
+*> against the pre-built expected sequence (TR-EXP, TR-EXP-LEN). Callers
+*> set TR-CMD, TR-EXP/TR-EXP-LEN, TR-CASE-COLOR, and TR-CASE-NAME first.
+COMPARE-CAPTURE.
     CALL "SYSTEM" USING TR-CMD RETURNING TR-SYS-RC
     END-CALL
     IF TR-SYS-RC NOT = 0
@@ -248,7 +279,6 @@ RUN-CASE.
     END-IF
     MOVE TR-MAP-LEN TO TR-CAP-LEN
     SET ADDRESS OF TR-MAPPED TO TR-MAP-PTR
-    PERFORM BUILD-EXPECTED
     *> Compare captured bytes against the expected sequence.
     IF TR-CAP-LEN NOT = TR-EXP-LEN
         ADD 1 TO TR-FAILS
@@ -336,6 +366,118 @@ BUILD-EXPECTED.
           INTO TR-EXP WITH POINTER TR-EXP-PTR
         END-STRING
     END-IF
+    COMPUTE TR-EXP-LEN = TR-EXP-PTR - 1.
+
+*> ==== Cursor-shape and screen-clear cases (task 8.2) ================
+*> Each capture ends in a non-escape "." sentinel the EMIT role writes
+*> directly (so the file is never zero-length); the expected bytes carry
+*> the same sentinel after any escape sequence.
+
+*> Colour on, OR-CURSOR shape 1: the steady Block_Cursor ESC[2 q (R2.6, R2.8).
+CASE-CURSOR-ON-BLOCK.
+    MOVE "cursor-on-block" TO TR-CASE-NAME
+    MOVE "Y" TO TR-CASE-COLOR
+    MOVE 1 TO TR-CASE-SHAPE
+    PERFORM BUILD-CURSOR-COMMAND
+    PERFORM BUILD-CURSOR-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Colour on, OR-CURSOR shape 0: the Default_Cursor ESC[0 q (R2.6, R2.8).
+CASE-CURSOR-ON-DEFAULT.
+    MOVE "cursor-on-default" TO TR-CASE-NAME
+    MOVE "Y" TO TR-CASE-COLOR
+    MOVE 0 TO TR-CASE-SHAPE
+    PERFORM BUILD-CURSOR-COMMAND
+    PERFORM BUILD-CURSOR-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Colour off, OR-CURSOR: no escape byte, only the sentinel (R2.7).
+CASE-CURSOR-OFF.
+    MOVE "cursor-off" TO TR-CASE-NAME
+    MOVE "N" TO TR-CASE-COLOR
+    MOVE 1 TO TR-CASE-SHAPE
+    PERFORM BUILD-CURSOR-COMMAND
+    PERFORM BUILD-CURSOR-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Colour on, OR-CLEAR: ESC[2J then ESC[H (R2.6, R2.8).
+CASE-CLEAR-ON.
+    MOVE "clear-on" TO TR-CASE-NAME
+    MOVE "Y" TO TR-CASE-COLOR
+    PERFORM BUILD-CLEAR-COMMAND
+    PERFORM BUILD-CLEAR-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Colour off, OR-CLEAR: no escape byte, only the sentinel (R2.7).
+CASE-CLEAR-OFF.
+    MOVE "clear-off" TO TR-CASE-NAME
+    MOVE "N" TO TR-CASE-COLOR
+    PERFORM BUILD-CLEAR-COMMAND
+    PERFORM BUILD-CLEAR-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Build "EMITC <color> <shape> > build/to-out.bin" for a cursor case.
+BUILD-CURSOR-COMMAND.
+    MOVE TR-CASE-SHAPE TO TR-DIG-SHAPE
+    MOVE SPACES TO TR-CMD
+    MOVE 1 TO TR-CMD-PTR
+    STRING "build/test-output-router EMITC " DELIMITED BY SIZE
+           TR-CASE-COLOR DELIMITED BY SIZE
+           " " DELIMITED BY SIZE
+           TR-DIG-SHAPE DELIMITED BY SIZE
+           " > build/to-out.bin" DELIMITED BY SIZE
+      INTO TR-CMD WITH POINTER TR-CMD-PTR
+    END-STRING.
+
+*> Expected cursor bytes: when colour is on, ESC[2 q for shape 1 or ESC[0 q
+*> for shape 0 (note the literal space before q); then the "." sentinel.
+BUILD-CURSOR-EXPECTED.
+    MOVE SPACES TO TR-EXP
+    MOVE 1 TO TR-EXP-PTR
+    IF TR-CASE-COLOR = "Y"
+        IF TR-CASE-SHAPE = 1
+            STRING TR-ESC DELIMITED BY SIZE
+                   "[2 q" DELIMITED BY SIZE
+              INTO TR-EXP WITH POINTER TR-EXP-PTR
+            END-STRING
+        ELSE
+            STRING TR-ESC DELIMITED BY SIZE
+                   "[0 q" DELIMITED BY SIZE
+              INTO TR-EXP WITH POINTER TR-EXP-PTR
+            END-STRING
+        END-IF
+    END-IF
+    STRING "." DELIMITED BY SIZE
+      INTO TR-EXP WITH POINTER TR-EXP-PTR
+    END-STRING
+    COMPUTE TR-EXP-LEN = TR-EXP-PTR - 1.
+
+*> Build "EMITX <color> > build/to-out.bin" for a screen-clear case.
+BUILD-CLEAR-COMMAND.
+    MOVE SPACES TO TR-CMD
+    MOVE 1 TO TR-CMD-PTR
+    STRING "build/test-output-router EMITX " DELIMITED BY SIZE
+           TR-CASE-COLOR DELIMITED BY SIZE
+           " > build/to-out.bin" DELIMITED BY SIZE
+      INTO TR-CMD WITH POINTER TR-CMD-PTR
+    END-STRING.
+
+*> Expected clear bytes: when colour is on, ESC[2J then ESC[H; then the
+*> "." sentinel.
+BUILD-CLEAR-EXPECTED.
+    MOVE SPACES TO TR-EXP
+    MOVE 1 TO TR-EXP-PTR
+    IF TR-CASE-COLOR = "Y"
+        STRING TR-ESC DELIMITED BY SIZE
+               "[2J" DELIMITED BY SIZE
+               TR-ESC DELIMITED BY SIZE
+               "[H" DELIMITED BY SIZE
+          INTO TR-EXP WITH POINTER TR-EXP-PTR
+        END-STRING
+    END-IF
+    STRING "." DELIMITED BY SIZE
+      INTO TR-EXP WITH POINTER TR-EXP-PTR
+    END-STRING
     COMPUTE TR-EXP-LEN = TR-EXP-PTR - 1.
 
 *> Remove the capture temp file, on pass or fail.

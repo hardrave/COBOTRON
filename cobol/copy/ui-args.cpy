@@ -25,6 +25,10 @@
 01  OR-TEXT       PIC X(256).
 01  OR-LEN        BINARY-LONG.
 01  OR-NL         PIC X.
+*> OR-CURSOR's shape selector: 1 selects the steady Block_Cursor
+*> (ESC[2 q), 0 restores the Default_Cursor (ESC[0 q). OR-CLEAR takes no
+*> argument, so it has no mirror record here.
+01  OR-CURSOR-SHAPE  BINARY-LONG.
 
 *> ==== Streamer (STREAMER, ST-) arguments ====
 *> ST-FEED consumes one token's raw UTF-8 bytes: ST-IN(1:ST-IN-LEN). ST-IN
