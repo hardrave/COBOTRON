@@ -347,7 +347,7 @@ ENTRY "PF-TERM-SIZE" USING PF-ROWS PF-COLS.
 *> ---- PF-RAW-MODE: put the terminal in raw, no-echo mode ------------
 ENTRY "PF-RAW-MODE".
     *> stty via the SYSTEM built-in; a non-zero status leaves mode as is.
-    CALL "SYSTEM" USING "stty raw -echo" RETURNING PF-SYS-RC
+    CALL "SYSTEM" USING "stty raw -echo opost onlcr" RETURNING PF-SYS-RC
     END-CALL
     IF PF-SYS-RC NOT = 0
         MOVE -1 TO RETURN-CODE

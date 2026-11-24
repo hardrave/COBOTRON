@@ -247,10 +247,17 @@ request passed `BY VALUE SIZE 8` because an `ioctl` request is an
 ### `PF-RAW-MODE` / `PF-COOKED-MODE` — terminal mode
 
 Each takes no parameters and uses the COBOL `SYSTEM` built-in, not a C symbol:
-`CALL "SYSTEM" USING "stty raw -echo"` and `CALL "SYSTEM" USING "stty sane"`.
-`SYSTEM` returns the command's exit status; a non-zero status → `-1`, mode left
-as it was. The literal `SYSTEM` is uppercase, so the FFI audit treats it as a
-COBOL program-id and does not flag it.
+`CALL "SYSTEM" USING "stty raw -echo opost onlcr"` and
+`CALL "SYSTEM" USING "stty sane"`. `SYSTEM` returns the command's exit status; a
+non-zero status → `-1`, mode left as it was. The literal `SYSTEM` is uppercase,
+so the FFI audit treats it as a COBOL program-id and does not flag it.
+
+`stty raw` turns off OPOST (output post-processing), so a bare `\n` the Streamer
+writes does not return the cursor to column 0 and each answer line steps one
+column right (the staircase). The extra `opost onlcr` tokens turn output
+post-processing back on and map each `\n` to carriage-return-plus-`\n`. They
+change only output flags: the input flags `raw` set are untouched (the query
+`ACCEPT` still reads a line) and ISIG stays off (still no mid-answer interrupt).
 
 ### `PF-DISCARD-INPUT` — drop pending unread input
 
