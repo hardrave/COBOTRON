@@ -377,6 +377,19 @@ WORKING-STORAGE SECTION.
 01  CB-PANEL-ROW          BINARY-LONG VALUE 7.
 01  CB-SCROLL-TOP         BINARY-LONG VALUE 9.
 
+*> M8b (task 3.2): per-token live-panel throughput scratch. COMP-2 = C
+*> double, matching TU-STATS-PANEL's two LINKAGE parameters. CB-LIVE-NOW is
+*> a fresh PF-CLOCK reading taken after each streamed token; subtracting the
+*> decode-start timestamp CB-T2 gives the decode elapsed seconds so far
+*> (CB-LIVE-DECODE-SECS), and CB-T1 - CB-T0 the prefill seconds
+*> (CB-LIVE-PREFILL-SECS). Each throughput is guarded against a zero/negative
+*> duration and a zero count (R4.6, R5.5), so no division by zero occurs.
+01  CB-LIVE-NOW           COMP-2.
+01  CB-LIVE-DECODE-SECS   COMP-2.
+01  CB-LIVE-PREFILL-SECS  COMP-2.
+01  CB-LIVE-TPS           COMP-2.
+01  CB-LIVE-PREFILL-TPS   COMP-2.
+
 *> Caller-side argument records for the loader, forward-pass and sampler
 *> entries. weight-loader.cpy supplies WL-PATH-PTR / WL-DIAG for the WL-LOAD
 *> call (R4.5 reads WL-DIAG-CHECK); forward.cpy supplies the FW-/KV-/RN-/
@@ -1469,6 +1482,45 @@ DECODE-STEP.
     END-IF
     PERFORM EMIT-TOKEN
     ADD 1 TO CB-EMITTED
+    *> M8b (task 3.2): in TUI_Mode refresh the Live_Stats_Panel once per
+    *> emitted token (R4.2), after the token was streamed so CB-EMITTED and
+    *> the decode-elapsed read reflect it. Reuse the existing PF-CLOCK entry
+    *> (no new timing primitive, no new foreign call, R5.2/R5.3) for a fresh
+    *> reading, then compute both throughputs guarded against a zero/negative
+    *> duration and a zero count (R4.6, R5.5) so no division by zero occurs.
+    *> OR-CURSOR-SAVE/-RESTORE (ESC7/ESC8) bracket the panel write: the panel
+    *> row (CB-PANEL-ROW) is in the pinned header, outside the scroll region,
+    *> and reached by absolute CUP, so rewriting it neither scrolls the
+    *> conversation nor moves the logo, and the saved answer cursor (and SGR)
+    *> is restored afterwards. The panel text never goes through ST-FEED, so
+    *> the Streamer's word-wrap column, pending word and UTF-8 holdover are
+    *> untouched and the answer wraps at exactly the same columns. OR-OPEN
+    *> re-asserts the Normal Theme answer run; PF-FLUSH makes the refresh
+    *> appear now. With the Color_Switch off every OR- call writes nothing,
+    *> so Plain_Mode / --no-color do the arithmetic but emit zero bytes (R4.5,
+    *> R10.2).
+    IF UI-MODE = "T"
+        CALL "PF-CLOCK" USING CB-LIVE-NOW END-CALL
+        COMPUTE CB-LIVE-DECODE-SECS = CB-LIVE-NOW - CB-T2
+        IF CB-LIVE-DECODE-SECS > 0 AND CB-EMITTED > 0
+            COMPUTE CB-LIVE-TPS = CB-EMITTED / CB-LIVE-DECODE-SECS
+        ELSE
+            MOVE 0 TO CB-LIVE-TPS
+        END-IF
+        COMPUTE CB-LIVE-PREFILL-SECS = CB-T1 - CB-T0
+        IF CB-LIVE-PREFILL-SECS > 0 AND CB-PROMPT-COUNT > 0
+            COMPUTE CB-LIVE-PREFILL-TPS =
+                CB-PROMPT-COUNT / CB-LIVE-PREFILL-SECS
+        ELSE
+            MOVE 0 TO CB-LIVE-PREFILL-TPS
+        END-IF
+        CALL "OR-CURSOR-SAVE" END-CALL
+        CALL "TU-STATS-PANEL" USING CB-LIVE-PREFILL-TPS CB-LIVE-TPS
+        END-CALL
+        CALL "OR-CURSOR-RESTORE" END-CALL
+        CALL "OR-OPEN" USING CB-ANSWER-INTENSITY END-CALL
+        CALL "PF-FLUSH" END-CALL
+    END-IF
     COMPUTE CB-POS = CB-PROMPT-COUNT + CB-EMITTED - 1
     CALL "FW-TOKEN" USING SM-RESULT-ID CB-POS CB-LOGITS
     END-CALL
