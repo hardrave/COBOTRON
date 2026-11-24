@@ -362,6 +362,21 @@ WORKING-STORAGE SECTION.
 01  CB-STAT-PREFILL-SECS  COMP-2.
 01  CB-STAT-DECODE-SECS   COMP-2.
 
+*> ---- M8b (task 3.1): full-screen lifecycle flags and layout constants -
+*> CB-FS-ACTIVE flips to "Y" the instant OR-ALT-ENTER runs, so a later
+*> teardown knows the alternate screen was entered even if a load step then
+*> fails. CB-FS-TORNDOWN makes the teardown run exactly once (R8.5).
+01  CB-FS-ACTIVE          PIC X VALUE "N".
+01  CB-FS-TORNDOWN        PIC X VALUE "N".
+*> Fixed layout rows, independent of terminal size: the Logo is the fixed
+*> six-row block in banner.cpy (BN-LOGO-ROWS OCCURS 6), so the header is
+*> 6 logo + 1 panel + 1 separator = 8 rows; the panel sits on row 7 (logo
+*> rows + 1) and the scroll region starts on row 9 (Header_Height + 1).
+01  CB-LOGO-LINES         BINARY-LONG VALUE 6.
+01  CB-HEADER-HEIGHT      BINARY-LONG VALUE 8.
+01  CB-PANEL-ROW          BINARY-LONG VALUE 7.
+01  CB-SCROLL-TOP         BINARY-LONG VALUE 9.
+
 *> Caller-side argument records for the loader, forward-pass and sampler
 *> entries. weight-loader.cpy supplies WL-PATH-PTR / WL-DIAG for the WL-LOAD
 *> call (R4.5 reads WL-DIAG-CHECK); forward.cpy supplies the FW-/KV-/RN-/
@@ -381,6 +396,14 @@ WORKING-STORAGE SECTION.
 *> item carries no VALUE clause; the runtime zero-fills it, so the fields are
 *> meaningful only after this program has set them.
     COPY "ui-state.cpy".
+
+*> M8b (task 3.1): caller-side mirrors for the full-screen Output_Router
+*> entries. An ENTRY parameter must be a LINKAGE item, so a caller owns
+*> matching WORKING-STORAGE to pass BY REFERENCE. ui-args.cpy holds the OR-
+*> argument records (OR-TOP/OR-BOTTOM for OR-SCROLL-REGION, OR-ROW/OR-COL
+*> for OR-CURSOR-POS, added in task 1); the same copybook also carries the
+*> Streamer's ST- argument records, unused here but harmless.
+    COPY "ui-args.cpy".
 
 PROCEDURE DIVISION.
 MAIN.
@@ -936,16 +959,37 @@ VALID-PARSE.
     *> and its elapsed seconds. In Plain_Mode the clock is still read but
     *> nothing is written, so the M6 one-shot stdout stays byte-for-byte the
     *> answer.
-    *> M8 (task 8.4): in TUI_Mode the banner now renders BEFORE the load
-    *> steps, preceded by OR-CLEAR, so the Logo is at the top of the screen
-    *> and the per-step "loaded ..." lines appear under it (R9.1). UI-STATE
-    *> is already populated (SELECT-OUTPUT-MODE / GET-TERM-SIZE ran in MAIN)
-    *> and TU-BANNER only reads BL-THREAD-COUNT, available pre-load, so the
-    *> reorder is safe. Plain_Mode is unchanged: no clear, no banner, so the
-    *> M6 one-shot stdout stays byte-for-byte the answer.
+    *> M8b (task 3.1): in TUI_Mode start the full-screen layout here, before
+    *> the load steps, in this order (R1.1, R1.2, R1.3, R2.1, R4.1):
+    *>   1. OR-ALT-ENTER switches to the alternate screen, and CB-FS-ACTIVE
+    *>      is set "Y" immediately so an early LOAD-* failure after this point
+    *>      still runs TEARDOWN-FULLSCREEN (R8.4; teardown wired in task 3.3).
+    *>   2. OR-CLEAR clears the fresh alternate screen.
+    *>   3. TU-HEADER draws the centered pinned logo (rows 1..6), the initial
+    *>      zeroed stats panel (row 7), and the separator rule (row 8).
+    *>   4. If UI-ROWS leaves at least one row below the header
+    *>      (UI-ROWS > CB-HEADER-HEIGHT), set the DECSTBM scroll region to
+    *>      rows CB-HEADER-HEIGHT+1 .. UI-ROWS; otherwise skip it and leave
+    *>      the terminal's default full-screen region (R1.4).
+    *>   5. OR-CURSOR-POS to (CB-SCROLL-TOP, 1) so the per-step "loaded ..."
+    *>      lines land inside the scroll region, under the pinned header.
+    *> UI-STATE is already populated (SELECT-OUTPUT-MODE / GET-TERM-SIZE ran
+    *> in MAIN) and TU-HEADER only reads it plus BL-THREAD-COUNT, available
+    *> pre-load, so the sequence is safe before the load steps. Plain_Mode
+    *> skips all of this, so its stdout stays byte-for-byte the answer.
     IF UI-MODE = "T"
+        CALL "OR-ALT-ENTER" END-CALL
+        MOVE "Y" TO CB-FS-ACTIVE
         CALL "OR-CLEAR" END-CALL
-        CALL "TU-BANNER" END-CALL
+        CALL "TU-HEADER" END-CALL
+        IF UI-ROWS > CB-HEADER-HEIGHT
+            COMPUTE OR-TOP = CB-HEADER-HEIGHT + 1
+            MOVE UI-ROWS TO OR-BOTTOM
+            CALL "OR-SCROLL-REGION" USING OR-TOP OR-BOTTOM END-CALL
+        END-IF
+        MOVE CB-SCROLL-TOP TO OR-ROW
+        MOVE 1 TO OR-COL
+        CALL "OR-CURSOR-POS" USING OR-ROW OR-COL END-CALL
     END-IF
     MOVE "tokenizer" TO CB-STEP-NAME
     PERFORM START-LOAD-STEP
