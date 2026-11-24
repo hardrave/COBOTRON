@@ -40,3 +40,18 @@ generated C must be byte for byte the same. A contained change in one or two
 compiler files.
 
 M7b is its own spec (m7-native-float-compiler), written when I get there.
+
+## M8 split: shipped the TUI, now the full-screen app (decided 2026-11-24)
+
+M8a is done. Streaming, the green scrolling TUI, the launcher (spec
+m8-streaming-tui). It works but it scrolls like a plain log. I want it to look
+like a real app.
+
+So M8 becomes two. M8a was the streaming TUI. M8b is the full screen version:
+the logo pinned and centered at the top the whole time, a live prefill/decode
+tok/s panel under it, the conversation in a scroll region below. Pure COBOL and
+ANSI escapes, no ncurses, no new foreign calls, built on the M8a Output_Router /
+Streamer / TUI. Terminal always restored on exit or a kill.
+
+M8b is its own spec (m8-full-screen), written when I get there. The installer
+stays M9.
