@@ -1,0 +1,239 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Implement `cobol/output-router.cob`, the shared copybooks, and the COBOL unit driver": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455244691
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455255113
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455947535
+      }
+    ],
+    "1.2 Output_Router property harness and property test (Properties 6, 7)": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455244755
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455954926
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795456285629
+      }
+    ],
+    "2.1 UTF-8 holdover state machine and the COBOL unit driver": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455244793
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795456289050
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795456804730
+      }
+    ],
+    "2.2 Word wrap at a space boundary and the break-replaces-a-space rule": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455244848
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795456808361
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795457226446
+      }
+    ],
+    "2.3 Mid-line over-long word fix and model-newline-as-content": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455244904
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795457229621
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795457560079
+      },
+      {
+        "executionId": "731fc988-cd5f-4f34-952a-2722a2a54609",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795469647566
+      },
+      {
+        "executionId": "a4d234a1-9bd3-488e-a903-0c06e66ed0b4",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795471224835
+      },
+      {
+        "executionId": "a4d234a1-9bd3-488e-a903-0c06e66ed0b4",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795472075000
+      }
+    ],
+    "2.4 Streamer property harness and property test (Properties 1-5)": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455244950
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795457563410
+      },
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795458260291
+      },
+      {
+        "executionId": "a4d234a1-9bd3-488e-a903-0c06e66ed0b4",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795472091969
+      }
+    ],
+    "3.1 Banner, logo, and the TUI render entries": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245045
+      }
+    ],
+    "3.2 Loading indicator, prefill indicator, and the status line": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245091
+      }
+    ],
+    "3.3 Throughput property harness and property test (Property 8)": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245135
+      }
+    ],
+    "4.1 Parse and validate `--theme` and `--no-color`; add the fast arg gate": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245182
+      }
+    ],
+    "4.2 Output-mode selection, Color_Switch, terminal size, and UI-STATE": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245235
+      }
+    ],
+    "4.3 Compose the Streamer into the Plain_Mode one-shot path; link M8_OBJECTS": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245283
+      }
+    ],
+    "5. Checkpoint - Plain_Mode integration checks (model run)": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245341
+      }
+    ],
+    "6.1 Launcher script and its fast environment-check gate": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245383
+      }
+    ],
+    "6.2 Demo recorder (dev-only) and the TUI usage documentation": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245427
+      }
+    ],
+    "7.1 TUI startup: banner and the per-step loading indicator": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245472
+      }
+    ],
+    "7.2 Interactive read-eval loop": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245515
+      }
+    ],
+    "7.3 Terminal-mode sequencing, prefill/answer/status wiring": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245571
+      }
+    ],
+    "8. Checkpoint - TUI and terminal-restoration integration checks (pty)": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245618
+      }
+    ],
+    "9. Final gate - M8 milestone (`make test-m8`, full profiles, and the commit)": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795455245659
+      }
+    ],
+    "1. Output_Router and the shared UI copybooks": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795456285684
+      }
+    ],
+    "2. Streamer": [
+      {
+        "executionId": "0e203166-d8ef-4ad0-add5-3d917d59e60b",
+        "chatSessionId": "sess_139e0067-27fd-4b1f-8c40-38e9cfcaff84",
+        "timestamp": 1795458260347
+      }
+    ]
+  }
+}

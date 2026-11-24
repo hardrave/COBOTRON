@@ -57,9 +57,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. Output_Router and the shared UI copybooks
+- [x] 1. Output_Router and the shared UI copybooks
 
-  - [ ] 1.1 Implement `cobol/output-router.cob`, the shared copybooks, and the COBOL unit driver
+  - [x] 1.1 Implement `cobol/output-router.cob`, the shared copybooks, and the COBOL unit driver
     - Create `cobol/copy/ui-state.cpy`: the `01 UI-STATE EXTERNAL` record
       (`UI-MODE`, `UI-COLOR-SWITCH`, `UI-THEME`, `UI-ROWS`, `UI-COLS`,
       `UI-WRAP-WIDTH`) from the Data Models section. COBOL note: `EXTERNAL` gives
@@ -94,7 +94,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 3.2, 3.3, 3.4, 3.5, 9.6, 9.7_
     - Gate: `make test-output-router` -> last line `OUTPUT-ROUTER TESTS: all passed`, exit 0
 
-  - [ ] 1.2 Output_Router property harness and property test (Properties 6, 7)
+  - [x] 1.2 Output_Router property harness and property test (Properties 6, 7)
     - Write `tests/cobol/output-router-harness.cob`: a thin driver that reads a
       Color_Switch flag, Theme, Intensity, and text on its stdin protocol and
       writes exactly what `OR-OPEN`+text+`OR-CLOSE` (or `OR-WRITE`) produces, so
@@ -110,9 +110,9 @@ Conventions for every task (from the project steering):
     - _Requirements: 2.2, 2.3, 2.4, 8.1 (Properties 6, 7)_
     - Gate: `make t T=tests/python/test_router_props.py` -> last line `ROUTER-PROPS TESTS: all passed`, exit 0
 
-- [ ] 2. Streamer
+- [x] 2. Streamer
 
-  - [ ] 2.1 UTF-8 holdover state machine and the COBOL unit driver
+  - [x] 2.1 UTF-8 holdover state machine and the COBOL unit driver
     - Create `cobol/streamer.cob` (program-id `STREAMER`, prefix `ST-`): entries
       `ST-BEGIN`, `ST-FEED` (USING `ST-IN ST-IN-LEN`), `ST-END`, `ST-ABORT`, and
       the per-byte state machine of the design (lead-byte decode sets
@@ -138,7 +138,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 7.1, 7.2_
     - Gate: `make test-streamer` -> last line `STREAMER TESTS: all passed`, exit 0
 
-  - [ ] 2.2 Word wrap at a space boundary and the break-replaces-a-space rule
+  - [x] 2.2 Word wrap at a space boundary and the break-replaces-a-space rule
     - Extend `cobol/streamer.cob` with the classify step and `COMMIT-WORD`: a
       word character appends to `ST-WORD`; a U+0020 space commits the pending
       word and sets a single pending separator `ST-SEP`; `COMMIT-WORD` writes the
@@ -154,7 +154,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 7.3_
     - Gate: `make test-streamer` -> last line `STREAMER TESTS: all passed`, exit 0
 
-  - [ ] 2.3 Mid-line over-long word fix and model-newline-as-content
+  - [x] 2.3 Mid-line over-long word fix and model-newline-as-content
     - Extend `cobol/streamer.cob`: a word longer than Wrap_Width **always starts
       on a fresh line first** (if `ST-COL > 0`, emit a word-boundary break
       consuming the pending separator), then is written in Wrap_Width-column
@@ -173,7 +173,7 @@ Conventions for every task (from the project steering):
     - _Requirements: 6.5, 7.4, 7.5, 5.4_
     - Gate: `make test-streamer` -> last line `STREAMER TESTS: all passed`, exit 0
 
-  - [ ] 2.4 Streamer property harness and property test (Properties 1-5)
+  - [x] 2.4 Streamer property harness and property test (Properties 1-5)
     - Write `tests/cobol/streamer-harness.cob`: a driver that reads a mode
       (Plain/TUI), a Wrap_Width, and a sequence of byte-slices (the token
       splitting), feeds them through `ST-BEGIN`/`ST-FEED`/`ST-END`, and emits the

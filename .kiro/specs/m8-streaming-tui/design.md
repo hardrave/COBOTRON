@@ -287,7 +287,7 @@ Three classes, with explicit flags so a model newline is never mistaken for a wr
   the word began mid-line. The rule is: **a word longer than `Wrap_Width` always starts on
   a fresh line, then is chunked by `Wrap_Width` columns.** Concretely, if `ST-COL > 0` when
   the over-long word is to be laid down, first emit a **Streamer-inserted word-boundary
-  break** (a newline) in place of the pending inter-word separator, consuming `ST-SEP` and
+  break** (a newline) in place of the pending separator run, dropping that run and
   setting `ST-COL = 0` — this is exactly the R7.3 "break replaces the space" rule, so
   reconstruction turns it back into one space. Then, with the word at a fresh line start,
   write it in `Wrap_Width`-column chunks: write `Wrap_Width` columns, write a
@@ -296,43 +296,76 @@ Three classes, with explicit flags so a model newline is never mistaken for a wr
   reconstruction deletes with no space. Because the word is moved to a fresh line before
   chunking and every chunk is at most `Wrap_Width` columns, **no rendered line ever exceeds
   `Wrap_Width`, even for a word longer than `Wrap_Width` that begins mid-line.**
-- **space** (U+0020): commit the pending word, then set `ST-SEP = "Y"` (one inter-word
-  space is now pending before the next word). A second consecutive space with `ST-SEP`
-  already `"Y"` is written to the line as a literal space (preserving the exact byte for
-  parity) and may itself trigger a wrap.
-- **model newline** (U+000A, a `0x0A` byte the model produced): commit the pending word,
-  write any pending literal space, write the `0x0A` **as answer content**, set
-  `ST-COL = 0`, clear `ST-SEP`. This is marked a model newline, **not** a wrap break, so
-  reconstruction leaves it alone (R7.5).
+- **space** (U+0020): a maximal run of spaces between content is held as a *pending
+  separator run* of length `k` (`k >= 1`) — none of its bytes are written yet, only the
+  count is kept. A space ends the pending word (commit it first if one is open), then grows
+  the run. The run is resolved when the next word commits, when a model newline arrives, or
+  when the stream ends:
+  - **A word follows and the whole group fits** (`ST-COL + k + ST-WORD-COLS <= Wrap_Width`):
+    write all `k` spaces literally (`ST-COL += k`), then the word. The run is preserved byte
+    for byte.
+  - **A word follows, the group does not fit, and `ST-COL > 0`**: emit one Streamer-inserted
+    word-boundary break (a newline) *in place of the entire pending run*, `ST-COL = 0`, then
+    write the word (an over-long word still chunks per R6.5). The `k` spaces are not written;
+    reconstruction turns that one break back into exactly one space.
+  - **A word follows, the group does not fit, and `ST-COL = 0`** (line start — the start of
+    the stream or right after a model newline): do **not** emit a break (there is no
+    preceding space to replace, and a break would open with a blank line). Drop the pending
+    run and write the word at column 0 (an over-long word still chunks). Reconstruction
+    reduces that leading run to zero.
+  - **A model newline or the end of the stream follows** (no further word on this line): the
+    pending run is trailing whitespace and is dropped; nothing is written for it.
+  A run at a line start (`ST-COL = 0`) is resolved the same way against the first following
+  word, so leading indentation that fits is preserved and a run that cannot fit is reduced
+  rather than overflowing the line. **Documented consequence:** leading indentation before a
+  word *longer* than the line is also dropped — an over-long word never fits, so its leading
+  run takes the "does not fit" branch, and at `ST-COL = 0` that branch drops the run and then
+  the word chunks. Net: leading and mid-line runs are preserved exactly when they lie within
+  one rendered line; the only normalization is at a line end, no rendered line ever exceeds
+  `Wrap_Width`, and a space run is never split across two lines.
+- **model newline** (U+000A, a `0x0A` byte the model produced): commit the pending word
+  (which resolves its own preceding run), drop any pending separator run that now sits before
+  the newline (trailing whitespace is never written), write the `0x0A` **as answer content**,
+  set `ST-COL = 0`. This is marked a model newline, **not** a wrap break, so reconstruction
+  leaves it alone (R7.5).
 
-Commit-word (write `ST-WORD` honouring the pending separator) is where the wrap decision —
-and the "one space replaced by a break" rule (R7.3) — lives:
+Commit-word (resolve the pending separator run of `k` spaces together with the word) is
+where the wrap decision — and the "a break replaces the run" rule (R7.3) — lives. The
+single-space case is just `k = 1`:
 
 ```
-COMMIT-WORD.
-    IF ST-WORD-LEN = 0 GOBACK-equiv (nothing to commit)
+COMMIT-WORD.                          *> resolve the pending run of k spaces + the word
+    IF ST-WORD-LEN = 0 then clear the run (k := 0) and return (nothing to commit)
     IF ST-COL = 0
-        *> start of a line: no separator; the replaced space (if any) was the break
-        write ST-WORD; ST-COL = ST-WORD-COLS
-    ELSE   *> ST-COL > 0, a genuine mid-line word, ST-SEP = "Y"
-        IF ST-COL + 1 + ST-WORD-COLS <= Wrap_Width
-            write one space; write ST-WORD; ST-COL = ST-COL + 1 + ST-WORD-COLS
+        IF k + ST-WORD-COLS <= Wrap_Width            *> leading run fits
+            write k spaces; ST-COL = k; write ST-WORD (chunk if over-long)
+        ELSE                                          *> does not fit at a line start
+            write ST-WORD at column 0 (chunk if over-long); the k spaces are dropped
+        END-IF
+    ELSE   *> ST-COL > 0, a genuine mid-line word, k >= 1
+        IF ST-COL + k + ST-WORD-COLS <= Wrap_Width
+            write k spaces; ST-COL = ST-COL + k; write ST-WORD (chunk if over-long)
         ELSE
-            write a Streamer-inserted WORD-BOUNDARY break (newline) in place of the space;
-            ST-COL = 0; write ST-WORD; ST-COL = ST-WORD-COLS
+            write a Streamer-inserted WORD-BOUNDARY break (newline) in place of the run;
+            ST-COL = 0; write ST-WORD (chunk if over-long)
         END-IF
     END-IF
-    clear ST-WORD; clear ST-SEP.
+    clear ST-WORD; clear the pending run (k := 0).
 ```
 
-A word-boundary break **replaces exactly one inter-word space** (R7.3); reconstruction
-turns it back into one space. A mid-word break adds a byte reconstruction removes. A model
-newline is content. These three are the only line breaks in the stream, and the three
-dispositions make the R7.4 reconstruction well defined:
+In the two fits branches the word is always within `Wrap_Width`, so it is written whole; a
+word that reaches the chunking path (over-long, R6.5) only ever does so on a fresh line at
+`ST-COL = 0`. A word-boundary break **replaces the pending inter-word separator run** (R7.3);
+reconstruction turns that one break back into exactly one space. A mid-word break adds a byte
+reconstruction removes. A model newline is content. These three are the only line breaks in
+the stream, and the three dispositions make the R7.4 reconstruction well defined:
 
 > take the Streamer output, strip escapes, turn each word-boundary break back into one
 > space, delete each mid-word break, leave model newlines as-is ⇒ equals the all-at-once
-> `TK-DECODE` of the full emitted id list.
+> `TK-DECODE` of the full emitted id list up to a single trailing-whitespace normalization:
+> a run the Streamer replaced with a word-boundary break reconstructs to one space, a run at
+> a line start that did not fit reconstructs to zero, and a run before a model newline or at
+> the end of the answer is dropped.
 
 **Column width.** The model's answers are left-to-right single-width text, so the Streamer
 counts one column per Unicode character (full grapheme/east-asian width is out of scope,
