@@ -17,13 +17,16 @@
 # given, and exits with the binary's status.
 set -u
 
-# R15.1, R8.4 -- restore the terminal however we leave, including a kill of the
-# launched binary (libcob exits on the signal without restoring termios, so
-# this trap in the launcher is the only restoration on an abnormal exit). The
-# trap restores both the terminal mode (stty sane) and the Default_Cursor
-# (ESC[0 q, the DECSCUSR reset -- note the literal space before q), because a
-# kill mid-answer leaves the Block_Cursor the binary selected in place.
-trap 'stty sane; printf "\033[0 q"' EXIT INT TERM HUP
+# R15.1, R8.4, R9.1 -- restore the terminal however we leave, including a kill
+# of the launched binary (libcob exits on the signal without restoring termios,
+# so this trap in the launcher is the only restoration on an abnormal exit). The
+# trap resets the Scroll_Region to the full screen (ESC[r), leaves the
+# Alternate_Screen (ESC[?1049l), and restores the Default_Cursor (ESC[0 q, the
+# DECSCUSR reset -- note the literal space before q), then runs stty sane. The
+# scroll-reset-before-alt-leave order matches the runtime's own
+# TEARDOWN-FULLSCREEN, so a kill mid-answer leaves no alternate-screen residue,
+# no custom scroll region, and no Block_Cursor behind.
+trap 'stty sane; printf "\033[r\033[?1049l\033[0 q"' EXIT INT TERM HUP
 
 # Resolve paths relative to the repository root, so the launcher works from any
 # working directory.

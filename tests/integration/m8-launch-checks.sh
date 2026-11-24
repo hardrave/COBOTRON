@@ -115,11 +115,14 @@ if ! grep -qiF "terminal" "$ERR"; then
     fail "stderr does not mention the terminal (stderr: $(head -c 200 "$ERR"))"
 fi
 
-# ======================================= R8.4/R15.1 trap restores the cursor
-# The exit trap must restore both the terminal mode (stty sane) and the
-# Default_Cursor (the DECSCUSR reset ESC[0 q, written here as the printf escape
-# \033[0 q), so a kill mid-answer leaves neither raw mode nor the block cursor.
-new_case "exit trap restores the Default_Cursor"
+# ============================ R8.4/R15.1/R9.1 trap leaves the full-screen state
+# The exit trap must restore the terminal mode (stty sane), reset the
+# Scroll_Region to the full screen (ESC[r, the printf escape \033[r), leave the
+# Alternate_Screen (ESC[?1049l, the printf escape \033[?1049l), and restore the
+# Default_Cursor (the DECSCUSR reset ESC[0 q, the printf escape \033[0 q), so a
+# kill mid-answer leaves no raw mode, no alternate-screen residue, no custom
+# scroll region, and no block cursor.
+new_case "exit trap leaves the alternate screen and resets the scroll region"
 TRAP_LINE="$(grep -E '^[[:space:]]*trap ' "$LAUNCHER" | head -n 1)"
 if [ -z "$TRAP_LINE" ]; then
     fail "no trap line found in the launcher"
@@ -129,8 +132,16 @@ else
         *) fail "trap does not restore terminal mode with stty sane (trap: $TRAP_LINE)" ;;
     esac
     case "$TRAP_LINE" in
-        *'[0 q'*) ;;
-        *) fail "trap does not restore the Default_Cursor (missing [0 q) (trap: $TRAP_LINE)" ;;
+        *'\033[r'*) ;;
+        *) fail "trap does not reset the Scroll_Region (missing \\033[r) (trap: $TRAP_LINE)" ;;
+    esac
+    case "$TRAP_LINE" in
+        *'\033[?1049l'*) ;;
+        *) fail "trap does not leave the Alternate_Screen (missing \\033[?1049l) (trap: $TRAP_LINE)" ;;
+    esac
+    case "$TRAP_LINE" in
+        *'\033[0 q'*) ;;
+        *) fail "trap does not restore the Default_Cursor (missing \\033[0 q) (trap: $TRAP_LINE)" ;;
     esac
 fi
 
