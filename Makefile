@@ -1080,6 +1080,25 @@ build/tui-harness: build/obj/tui.o build/obj/output-router.o cobol/copy/ui-state
 	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/tui-harness.cob build/obj/tui.o build/obj/output-router.o cobol/blas.cob cobol/platform.cob $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
 
+# build/tui-layout-harness: the thin probe the M8b layout/throughput property
+# test (tests/python/test_m8b_layout_props.py, Properties 1, 2, 3) drives on
+# stdin (M8b task 2.2). Links the TUI object (TU-HEADER centers the Logo and
+# emits the real CUP escapes), the Output_Router object (OR-CURSOR-POS /
+# OR-SCROLL-REGION), and the M2 platform wrapper (PF-FLUSH) plus its own driver
+# source (the main, via -x). No model (no weights or tokenizer) is loaded. BLAS
+# is linked (cobol/blas.cob + -lopenblas) only to resolve the BL-THREAD-COUNT
+# symbol that TU-BANNER leaves in build/obj/tui.o (a static -fstatic-call link
+# must resolve every symbol the object references); this harness never calls it,
+# exactly like build/test-tui and build/tui-harness. The two objects and the
+# three UI copybooks are prerequisites, so a TUI/router or copybook edit
+# recompiles the binary. Same temp-name-then-rename discipline as the other
+# harnesses, so a cobc failure leaves no stale or partial binary behind.
+build/tui-layout-harness: build/obj/tui.o build/obj/output-router.o cobol/copy/ui-state.cpy cobol/copy/ui-args.cpy cobol/copy/banner.cpy cobol/blas.cob cobol/platform.cob tests/cobol/tui-layout-harness.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/tui-layout-harness.cob build/obj/tui.o build/obj/output-router.o cobol/blas.cob cobol/platform.cob $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
 # Run a single Python test through make with the venv env the Makefile
 # already exports (PYTHONPATH, PYTHONPYCACHEPREFIX). COBOTRON_PBT comes from
 # the environment, defaulting to fast, so every test goes through make.
