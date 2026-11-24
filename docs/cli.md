@@ -28,7 +28,9 @@ switch state of its **last** occurrence.
 | `--top-p` | decimal 0 < p <= 1 | `1.0` (no truncation) | Nucleus threshold: keep the smallest leading set of tokens whose probabilities reach this cumulative mass. Requires `--temperature`. |
 | `--seed` | integer >= 0 | `42` | Seed for the sampling PRNG; the same seed reproduces the same sampled text. |
 | `--trace-ids` | switch | off | Print each emitted token id, in order, to stderr. |
-| `--no-tui` | switch | off | Plain-text streaming (the terminal UI is deferred to M8; output is plain text either way). |
+| `--no-tui` | switch | off | Force plain-text streaming (no terminal UI) even when stdout is a terminal. |
+| `--theme` | `green` \| `amber` \| `white` | `green` | Phosphor colour palette for the terminal UI. An invalid value is a usage error (exit 2) naming `--theme`. |
+| `--no-color` | switch | off | Disable all colour and styling; output is plain text with no ANSI escape sequence. |
 | `--version` | switch | — | Print the program and version, then exit 0 (loads nothing). |
 | `--help` | switch | — | Print this flag list, then exit 0 (loads nothing). `--help` wins over `--version`. |
 
@@ -61,9 +63,11 @@ produced (from M6 task 4.3 on).
   `cobotron: prefill seconds: S`, and `cobotron: decode seconds: S`. The two
   durations are the monotonic-clock wall time of the prefill phase and of the
   decode loop, in seconds.
-- **Plain text, no control sequences.** The stream is plain text with no
-  terminal control sequences whether or not `--no-tui` is given; the green
-  terminal UI is deferred to M8, so `--no-tui` is currently the only behavior.
+- **Plain text in Plain_Mode.** In Plain_Mode the stream is plain text with no
+  terminal control sequences. Plain_Mode is selected when stdout is not a
+  terminal, when `--no-tui` is given, or (for colour) when `--no-color` is
+  given; the green-screen terminal UI (and the `--theme` palette) is the M8
+  terminal-UI behaviour selected only when stdout is a terminal.
 
 ## When generation stops
 
@@ -87,3 +91,24 @@ All three end the run with exit code `0`.
 
 Validation always runs before any model load, so a mistyped command (`2`) is
 never confused with a model failure (`1`), and never pays the load cost.
+
+## Environment variables
+
+| Variable | Read by | Purpose |
+| --- | --- | --- |
+| `OPENBLAS_NUM_THREADS` | OpenBLAS | Number of BLAS threads. The Launcher sets it from `nproc`. |
+| `COBOTRON_LOG` | Launcher | Where the Launcher sends the binary's standard error (the Diagnostic_Stats). When set, the Launcher redirects standard error to this file; when unset, it is discarded to `/dev/null` so the stats stay off the green screen. Set it (for example `COBOTRON_LOG=run.log scripts/cobotron-tui.sh`) to capture the prompt/emitted counts and phase timings while running the TUI. |
+
+The Launcher (`scripts/cobotron-tui.sh`) runs the binary as a waited-on child
+and keeps its standard error off the terminal by directing it to `COBOTRON_LOG`
+(or `/dev/null`). Running the binary directly instead leaves its standard-error
+diagnostics going wherever the invoking shell's standard error points.
+
+## Stopping the TUI
+
+There is no mid-answer keyboard interrupt. While an answer streams the terminal
+is in raw mode, which clears the signal-generating characters (ISIG), so
+`Ctrl-C` is read as ordinary input and discarded rather than interrupting
+generation. The supported ways to stop are to type an Exit_Command (`exit` or
+`/exit`) at the query prompt between answers, or to kill the process through the
+Launcher, whose exit trap restores the terminal. See `docs/tui.md`.
