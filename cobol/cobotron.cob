@@ -377,6 +377,15 @@ WORKING-STORAGE SECTION.
 01  CB-PANEL-ROW          BINARY-LONG VALUE 7.
 01  CB-SCROLL-TOP         BINARY-LONG VALUE 9.
 
+*> M8b (task 3.3): resize tracking across answers. Seeded at startup from
+*> the first terminal size, then compared at the top of GENERATE-ANSWER:
+*> when either dimension differs the header centering and the scroll-region
+*> bottom are recomputed and redrawn, else the pinned header is left alone
+*> (R11.3-R11.6). VALUE 0 is never a real terminal size, so the first
+*> GENERATE-ANSWER redraws only when the startup seeding is somehow skipped.
+01  CB-PREV-ROWS          BINARY-LONG VALUE 0.
+01  CB-PREV-COLS          BINARY-LONG VALUE 0.
+
 *> M8b (task 3.2): per-token live-panel throughput scratch. COMP-2 = C
 *> double, matching TU-STATS-PANEL's two LINKAGE parameters. CB-LIVE-NOW is
 *> a fresh PF-CLOCK reading taken after each streamed token; subtracting the
@@ -1003,6 +1012,10 @@ VALID-PARSE.
         MOVE CB-SCROLL-TOP TO OR-ROW
         MOVE 1 TO OR-COL
         CALL "OR-CURSOR-POS" USING OR-ROW OR-COL END-CALL
+        *> M8b (task 3.3): seed the resize baseline from the startup size,
+        *> so the first GENERATE-ANSWER redraws only on a real resize (R11.5).
+        MOVE UI-ROWS TO CB-PREV-ROWS
+        MOVE UI-COLS TO CB-PREV-COLS
     END-IF
     MOVE "tokenizer" TO CB-STEP-NAME
     PERFORM START-LOAD-STEP
@@ -1158,10 +1171,32 @@ READ-QUERY.
             WHEN "/exit"
                 MOVE "Y" TO CB-REPL-DONE
             WHEN "/new"
+                *> M8b (task 3.3): /new keeps the header PINNED (R7.4). Reset
+                *> the conversation, clear the whole screen, then re-render
+                *> TU-HEADER at the SAME rows 1..6 (so the logo stays in place
+                *> rather than being reprinted lower), re-set the scroll region
+                *> to the current bounds (skipping it when no row is left below
+                *> the header), re-zero the live panel, and finally position the
+                *> cursor back at the scroll-region top so the next prompt lands
+                *> inside the cleared conversation area, not on a header row.
                 MOVE "Y" TO CB-SKIP-TURN
                 PERFORM RESET-CONVERSATION
                 CALL "OR-CLEAR" END-CALL
-                CALL "TU-BANNER" END-CALL
+                CALL "TU-HEADER" END-CALL
+                IF UI-ROWS > CB-HEADER-HEIGHT
+                    COMPUTE OR-TOP = CB-HEADER-HEIGHT + 1
+                    MOVE UI-ROWS TO OR-BOTTOM
+                    CALL "OR-SCROLL-REGION" USING OR-TOP OR-BOTTOM
+                    END-CALL
+                END-IF
+                MOVE 0 TO CB-LIVE-PREFILL-TPS
+                MOVE 0 TO CB-LIVE-TPS
+                CALL "TU-STATS-PANEL"
+                    USING CB-LIVE-PREFILL-TPS CB-LIVE-TPS
+                END-CALL
+                MOVE CB-SCROLL-TOP TO OR-ROW
+                MOVE 1 TO OR-COL
+                CALL "OR-CURSOR-POS" USING OR-ROW OR-COL END-CALL
             WHEN OTHER
                 CONTINUE
         END-EVALUATE
@@ -1222,10 +1257,44 @@ FINISH-LOAD-STEP.
 *> FINISH-OUTPUT, so there the Launcher's trap restores the cursor (R8.4).
 *> DISPLAY/CALL here do not disturb RETURN-CODE's final value: VALID-PARSE
 *> sets it to 0 after this paragraph, so a normal run still exits 0.
+*> M8b (task 3.3): on the normal exit, a full-screen session is torn down
+*> through TEARDOWN-FULLSCREEN (reset the scroll region, leave the alternate
+*> screen, restore the Default_Cursor, reset styling, flush once). When the
+*> full screen was never entered (Plain_Mode, or a TUI run that failed before
+*> OR-ALT-ENTER), CB-FS-ACTIVE is "N" and the M8a cursor/close/flush runs
+*> instead - which in Plain_Mode writes nothing because the Color_Switch is
+*> off, keeping byte parity. The teardown's own run-once flag makes a later
+*> exit path a no-op (R8.5).
 FINISH-OUTPUT.
-    CALL "OR-CURSOR" USING CB-CURSOR-DEFAULT END-CALL
-    CALL "OR-CLOSE" END-CALL
-    CALL "PF-FLUSH" END-CALL.
+    IF CB-FS-ACTIVE = "Y"
+        PERFORM TEARDOWN-FULLSCREEN
+    ELSE
+        CALL "OR-CURSOR" USING CB-CURSOR-DEFAULT END-CALL
+        CALL "OR-CLOSE" END-CALL
+        CALL "PF-FLUSH" END-CALL
+    END-IF.
+
+*> ---- M8b (task 3.3): the Full_Screen_Teardown (R8) -----------------
+*> Guarded so it runs exactly once per TUI_Mode session (CB-FS-ACTIVE "Y"
+*> means OR-ALT-ENTER ran; CB-FS-TORNDOWN "N" means teardown has not run
+*> yet). The restoration order is load-bearing (R8.1, R8.2): reset the
+*> scroll region (ESC[r) BEFORE leaving the alternate screen (ESC[?1049l),
+*> so the terminal returns to its main screen with full-screen margins;
+*> then restore the Default_Cursor (OR-CURSOR shape 0, the existing entry),
+*> then OR-CLOSE to reset any residual SGR, then PF-FLUSH as the FINAL step
+*> so every restoration byte reaches the terminal before the process exits
+*> (R8.3). CB-FS-TORNDOWN is set last so a second exit path (e.g. an error
+*> exit after FINISH-OUTPUT already ran) cannot emit the bytes twice (R8.5).
+*> Every escape byte still originates inside the Output_Router.
+TEARDOWN-FULLSCREEN.
+    IF CB-FS-ACTIVE = "Y" AND CB-FS-TORNDOWN = "N"
+        CALL "OR-SCROLL-RESET" END-CALL
+        CALL "OR-ALT-LEAVE" END-CALL
+        CALL "OR-CURSOR" USING CB-CURSOR-DEFAULT END-CALL
+        CALL "OR-CLOSE" END-CALL
+        CALL "PF-FLUSH" END-CALL
+        MOVE "Y" TO CB-FS-TORNDOWN
+    END-IF.
 
 *> ---- TK-LOAD the --tokenizer path (R4.1); failure -> code 1 (R4.5) -
 *> TK-ERR-FORMAT (2) names the failing validation check in CB-TK-DIAG-CHECK;
@@ -1248,6 +1317,7 @@ LOAD-TOKENIZER.
                     FUNCTION TRIM (CB-TOKENIZER-PATH) "'" UPON SYSERR
         END-IF
         CALL "ST-ABORT" END-CALL
+        PERFORM TEARDOWN-FULLSCREEN
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -1274,6 +1344,7 @@ LOAD-WEIGHTS.
                     FUNCTION TRIM (WL-DIAG-CHECK) "'" UPON SYSERR
         END-IF
         CALL "ST-ABORT" END-CALL
+        PERFORM TEARDOWN-FULLSCREEN
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -1288,6 +1359,7 @@ INIT-ROPE.
         DISPLAY "cobotron: RoPE init failed (code "
                 FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
         CALL "ST-ABORT" END-CALL
+        PERFORM TEARDOWN-FULLSCREEN
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -1323,6 +1395,7 @@ BUILD-PROMPT.
         DISPLAY "cobotron: building the chat prompt failed (code "
                 FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
         CALL "ST-ABORT" END-CALL
+        PERFORM TEARDOWN-FULLSCREEN
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF
@@ -1337,6 +1410,7 @@ BUILD-PROMPT.
                 " (the prompt must be shorter than the context limit)"
                 UPON SYSERR
         CALL "ST-ABORT" END-CALL
+        PERFORM TEARDOWN-FULLSCREEN
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF.
@@ -1351,6 +1425,30 @@ GENERATE-ANSWER.
     *> M8 (R4.3): re-read the terminal size into UI-STATE before each answer,
     *> so a window resized since the previous answer is honoured by the wrap.
     PERFORM GET-TERM-SIZE
+    *> M8b (task 3.3): in TUI_Mode, if the terminal was resized since the last
+    *> answer (either dimension differs from the seeded CB-PREV-ROWS/-COLS),
+    *> redraw the full-screen layout for the new size (R11.3, R11.4): clear,
+    *> re-render TU-HEADER (which recomputes the logo centering from the new
+    *> UI-COLS), re-set the scroll region to the new bounds (skipping it when
+    *> no row is left below the header, R11.6), and position the cursor back at
+    *> the scroll-region top. When nothing changed the header and region are
+    *> left untouched (R11.5). Plain_Mode skips this entirely.
+    IF UI-MODE = "T"
+        IF UI-ROWS NOT = CB-PREV-ROWS OR UI-COLS NOT = CB-PREV-COLS
+            CALL "OR-CLEAR" END-CALL
+            CALL "TU-HEADER" END-CALL
+            IF UI-ROWS > CB-HEADER-HEIGHT
+                COMPUTE OR-TOP = CB-HEADER-HEIGHT + 1
+                MOVE UI-ROWS TO OR-BOTTOM
+                CALL "OR-SCROLL-REGION" USING OR-TOP OR-BOTTOM END-CALL
+            END-IF
+            MOVE CB-SCROLL-TOP TO OR-ROW
+            MOVE 1 TO OR-COL
+            CALL "OR-CURSOR-POS" USING OR-ROW OR-COL END-CALL
+            MOVE UI-ROWS TO CB-PREV-ROWS
+            MOVE UI-COLS TO CB-PREV-COLS
+        END-IF
+    END-IF
     *> M8 (task 7.2): in TUI_Mode render the Prefill_Indicator reporting the
     *> prompt token count before the prefill runs, so the wait never looks
     *> frozen (R12.1). Plain_Mode draws nothing here, keeping the one-shot
@@ -1471,6 +1569,7 @@ DECODE-STEP.
           "cobotron: no selectable token (degenerate logit vector)"
           UPON SYSERR
         CALL "ST-ABORT" END-CALL
+        PERFORM TEARDOWN-FULLSCREEN
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF
@@ -1555,6 +1654,7 @@ EMIT-TOKEN.
         DISPLAY "cobotron: decoding an emitted token failed (code "
                 FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
         CALL "ST-ABORT" END-CALL
+        PERFORM TEARDOWN-FULLSCREEN
         MOVE 1 TO RETURN-CODE
         STOP RUN
     END-IF
@@ -1581,6 +1681,7 @@ FAIL-FORWARD.
             FUNCTION TRIM (CB-NUM-TXT2) " (code "
             FUNCTION TRIM (CB-NUM-TXT1) ")" UPON SYSERR
     CALL "ST-ABORT" END-CALL
+    PERFORM TEARDOWN-FULLSCREEN
     MOVE 1 TO RETURN-CODE
     STOP RUN.
 
