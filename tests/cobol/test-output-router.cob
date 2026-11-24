@@ -68,6 +68,25 @@ WORKING-STORAGE SECTION.
 01 TR-DIG-INT          PIC 9.
 01 TR-DIG-SHAPE        PIC 9.
 
+*> ---- M8b full-screen escape cases (task 1.1) ------------------------
+*> One shared record drives the seven new OR- entries: the EMIT-role verb,
+*> whether it carries two numeric arguments (DECSTBM top/bottom, CUP
+*> row/col), the two argument values, and the independently built expected
+*> escape sequence (TR-FS-SEQ, the test's own oracle). The numeric-edited
+*> PIC Z(4)9 + PIC X + FUNCTION TRIM idiom renders the digits the same way
+*> the router does, so the test does not just mirror the router's code.
+01 TR-FS-VERB          PIC X(6).
+01 TR-FS-HASARG        PIC X.           *> "Y" when the verb takes two ints
+01 TR-FS-N1            BINARY-LONG.
+01 TR-FS-N2            BINARY-LONG.
+01 TR-FS-N1-ED         PIC Z(4)9.
+01 TR-FS-N1-TXT        PIC X(5).
+01 TR-FS-N2-ED         PIC Z(4)9.
+01 TR-FS-N2-TXT        PIC X(5).
+01 TR-FS-SEQ           PIC X(16).       *> expected escape bytes (sans ".")
+01 TR-FS-SEQ-PTR       BINARY-LONG.
+01 TR-FS-SEQ-LEN       BINARY-LONG.
+
 *> the command line passed to CALL "SYSTEM"
 01 TR-CMD              PIC X(256).
 01 TR-CMD-PTR          BINARY-LONG.
@@ -140,6 +159,13 @@ MAIN.
     PERFORM CASE-CURSOR-OFF
     PERFORM CASE-CLEAR-ON
     PERFORM CASE-CLEAR-OFF
+    PERFORM CASE-FS-ALT-ENTER
+    PERFORM CASE-FS-ALT-LEAVE
+    PERFORM CASE-FS-SCROLL-REGION
+    PERFORM CASE-FS-SCROLL-RESET
+    PERFORM CASE-FS-CURSOR-POS
+    PERFORM CASE-FS-CURSOR-SAVE
+    PERFORM CASE-FS-CURSOR-RESTORE
     PERFORM CLEANUP
 
     IF TR-FAILS > 0
@@ -190,6 +216,42 @@ EMIT-ROLE.
         WHEN "EMITX"
     *> Screen-clear case: no router argument. Same trailing "." sentinel.
             CALL "OR-CLEAR"
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+    *> ---- M8b full-screen entries (task 1.1). Each appends the same "."
+    *> sentinel so a colour-off capture (which writes no escape byte) is
+    *> never a zero-length file PF-MAP-FILE would reject. TR-A3/TR-A4 carry
+    *> the DECSTBM/CUP numeric arguments for the two entries that take them.
+        WHEN "EMITAE"
+            CALL "OR-ALT-ENTER"
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+        WHEN "EMITAL"
+            CALL "OR-ALT-LEAVE"
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+        WHEN "EMITSR"
+            COMPUTE OR-TOP = FUNCTION NUMVAL (TR-A3)
+            COMPUTE OR-BOTTOM = FUNCTION NUMVAL (TR-A4)
+            CALL "OR-SCROLL-REGION" USING OR-TOP OR-BOTTOM
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+        WHEN "EMITSX"
+            CALL "OR-SCROLL-RESET"
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+        WHEN "EMITCP"
+            COMPUTE OR-ROW = FUNCTION NUMVAL (TR-A3)
+            COMPUTE OR-COL = FUNCTION NUMVAL (TR-A4)
+            CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+        WHEN "EMITCS"
+            CALL "OR-CURSOR-SAVE"
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+        WHEN "EMITCR"
+            CALL "OR-CURSOR-RESTORE"
             END-CALL
             DISPLAY "." WITH NO ADVANCING
     END-EVALUATE.
@@ -472,6 +534,185 @@ BUILD-CLEAR-EXPECTED.
                "[2J" DELIMITED BY SIZE
                TR-ESC DELIMITED BY SIZE
                "[H" DELIMITED BY SIZE
+          INTO TR-EXP WITH POINTER TR-EXP-PTR
+        END-STRING
+    END-IF
+    STRING "." DELIMITED BY SIZE
+      INTO TR-EXP WITH POINTER TR-EXP-PTR
+    END-STRING
+    COMPUTE TR-EXP-LEN = TR-EXP-PTR - 1.
+
+*> ==== M8b full-screen escape cases (task 1.1) =======================
+*> Each of the seven new entries is checked twice: with the Color_Switch on
+*> ("Y") the capture must equal the one defined escape sequence plus the "."
+*> sentinel, byte for byte; with it off ("N") the capture must be only the
+*> sentinel and hold no escape byte (COMPARE-CAPTURE scans for 0x1B on any
+*> non-"Y" case). Each case paragraph sets the verb, any numeric arguments,
+*> and builds TR-FS-SEQ (the expected escape bytes) independently.
+
+*> OR-ALT-ENTER: ESC[?1049h.
+CASE-FS-ALT-ENTER.
+    MOVE "fs-alt-enter" TO TR-CASE-NAME
+    MOVE "EMITAE" TO TR-FS-VERB
+    MOVE "N" TO TR-FS-HASARG
+    MOVE SPACES TO TR-FS-SEQ
+    MOVE 1 TO TR-FS-SEQ-PTR
+    STRING TR-ESC DELIMITED BY SIZE
+           "[?1049h" DELIMITED BY SIZE
+      INTO TR-FS-SEQ WITH POINTER TR-FS-SEQ-PTR
+    END-STRING
+    COMPUTE TR-FS-SEQ-LEN = TR-FS-SEQ-PTR - 1
+    PERFORM RUN-FS-BOTH.
+
+*> OR-ALT-LEAVE: ESC[?1049l.
+CASE-FS-ALT-LEAVE.
+    MOVE "fs-alt-leave" TO TR-CASE-NAME
+    MOVE "EMITAL" TO TR-FS-VERB
+    MOVE "N" TO TR-FS-HASARG
+    MOVE SPACES TO TR-FS-SEQ
+    MOVE 1 TO TR-FS-SEQ-PTR
+    STRING TR-ESC DELIMITED BY SIZE
+           "[?1049l" DELIMITED BY SIZE
+      INTO TR-FS-SEQ WITH POINTER TR-FS-SEQ-PTR
+    END-STRING
+    COMPUTE TR-FS-SEQ-LEN = TR-FS-SEQ-PTR - 1
+    PERFORM RUN-FS-BOTH.
+
+*> OR-SCROLL-REGION(9,24): ESC[9;24r.
+CASE-FS-SCROLL-REGION.
+    MOVE "fs-scroll-region" TO TR-CASE-NAME
+    MOVE "EMITSR" TO TR-FS-VERB
+    MOVE "Y" TO TR-FS-HASARG
+    MOVE 9 TO TR-FS-N1
+    MOVE 24 TO TR-FS-N2
+    MOVE TR-FS-N1 TO TR-FS-N1-ED
+    MOVE TR-FS-N1-ED TO TR-FS-N1-TXT
+    MOVE TR-FS-N2 TO TR-FS-N2-ED
+    MOVE TR-FS-N2-ED TO TR-FS-N2-TXT
+    MOVE SPACES TO TR-FS-SEQ
+    MOVE 1 TO TR-FS-SEQ-PTR
+    STRING TR-ESC DELIMITED BY SIZE
+           "[" DELIMITED BY SIZE
+           FUNCTION TRIM (TR-FS-N1-TXT) DELIMITED BY SIZE
+           ";" DELIMITED BY SIZE
+           FUNCTION TRIM (TR-FS-N2-TXT) DELIMITED BY SIZE
+           "r" DELIMITED BY SIZE
+      INTO TR-FS-SEQ WITH POINTER TR-FS-SEQ-PTR
+    END-STRING
+    COMPUTE TR-FS-SEQ-LEN = TR-FS-SEQ-PTR - 1
+    PERFORM RUN-FS-BOTH.
+
+*> OR-SCROLL-RESET: ESC[r.
+CASE-FS-SCROLL-RESET.
+    MOVE "fs-scroll-reset" TO TR-CASE-NAME
+    MOVE "EMITSX" TO TR-FS-VERB
+    MOVE "N" TO TR-FS-HASARG
+    MOVE SPACES TO TR-FS-SEQ
+    MOVE 1 TO TR-FS-SEQ-PTR
+    STRING TR-ESC DELIMITED BY SIZE
+           "[r" DELIMITED BY SIZE
+      INTO TR-FS-SEQ WITH POINTER TR-FS-SEQ-PTR
+    END-STRING
+    COMPUTE TR-FS-SEQ-LEN = TR-FS-SEQ-PTR - 1
+    PERFORM RUN-FS-BOTH.
+
+*> OR-CURSOR-POS(9,1): ESC[9;1H.
+CASE-FS-CURSOR-POS.
+    MOVE "fs-cursor-pos" TO TR-CASE-NAME
+    MOVE "EMITCP" TO TR-FS-VERB
+    MOVE "Y" TO TR-FS-HASARG
+    MOVE 9 TO TR-FS-N1
+    MOVE 1 TO TR-FS-N2
+    MOVE TR-FS-N1 TO TR-FS-N1-ED
+    MOVE TR-FS-N1-ED TO TR-FS-N1-TXT
+    MOVE TR-FS-N2 TO TR-FS-N2-ED
+    MOVE TR-FS-N2-ED TO TR-FS-N2-TXT
+    MOVE SPACES TO TR-FS-SEQ
+    MOVE 1 TO TR-FS-SEQ-PTR
+    STRING TR-ESC DELIMITED BY SIZE
+           "[" DELIMITED BY SIZE
+           FUNCTION TRIM (TR-FS-N1-TXT) DELIMITED BY SIZE
+           ";" DELIMITED BY SIZE
+           FUNCTION TRIM (TR-FS-N2-TXT) DELIMITED BY SIZE
+           "H" DELIMITED BY SIZE
+      INTO TR-FS-SEQ WITH POINTER TR-FS-SEQ-PTR
+    END-STRING
+    COMPUTE TR-FS-SEQ-LEN = TR-FS-SEQ-PTR - 1
+    PERFORM RUN-FS-BOTH.
+
+*> OR-CURSOR-SAVE: the two-byte ESC7 (DECSC, not a CSI form).
+CASE-FS-CURSOR-SAVE.
+    MOVE "fs-cursor-save" TO TR-CASE-NAME
+    MOVE "EMITCS" TO TR-FS-VERB
+    MOVE "N" TO TR-FS-HASARG
+    MOVE SPACES TO TR-FS-SEQ
+    MOVE 1 TO TR-FS-SEQ-PTR
+    STRING TR-ESC DELIMITED BY SIZE
+           "7" DELIMITED BY SIZE
+      INTO TR-FS-SEQ WITH POINTER TR-FS-SEQ-PTR
+    END-STRING
+    COMPUTE TR-FS-SEQ-LEN = TR-FS-SEQ-PTR - 1
+    PERFORM RUN-FS-BOTH.
+
+*> OR-CURSOR-RESTORE: the two-byte ESC8 (DECRC, not a CSI form).
+CASE-FS-CURSOR-RESTORE.
+    MOVE "fs-cursor-restore" TO TR-CASE-NAME
+    MOVE "EMITCR" TO TR-FS-VERB
+    MOVE "N" TO TR-FS-HASARG
+    MOVE SPACES TO TR-FS-SEQ
+    MOVE 1 TO TR-FS-SEQ-PTR
+    STRING TR-ESC DELIMITED BY SIZE
+           "8" DELIMITED BY SIZE
+      INTO TR-FS-SEQ WITH POINTER TR-FS-SEQ-PTR
+    END-STRING
+    COMPUTE TR-FS-SEQ-LEN = TR-FS-SEQ-PTR - 1
+    PERFORM RUN-FS-BOTH.
+
+*> Run the current full-screen case with the Color_Switch on and off.
+RUN-FS-BOTH.
+    MOVE "Y" TO TR-CASE-COLOR
+    PERFORM BUILD-FS-COMMAND
+    PERFORM BUILD-FS-EXPECTED
+    PERFORM COMPARE-CAPTURE
+    MOVE "N" TO TR-CASE-COLOR
+    PERFORM BUILD-FS-COMMAND
+    PERFORM BUILD-FS-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Build "<verb> <color> [n1 n2] > build/to-out.bin". The two numeric
+*> arguments are present only for the DECSTBM/CUP entries (TR-FS-HASARG).
+BUILD-FS-COMMAND.
+    MOVE SPACES TO TR-CMD
+    MOVE 1 TO TR-CMD-PTR
+    STRING "build/test-output-router " DELIMITED BY SIZE
+           FUNCTION TRIM (TR-FS-VERB) DELIMITED BY SIZE
+           " " DELIMITED BY SIZE
+           TR-CASE-COLOR DELIMITED BY SIZE
+      INTO TR-CMD WITH POINTER TR-CMD-PTR
+    END-STRING
+    IF TR-FS-HASARG = "Y"
+        MOVE TR-FS-N1 TO TR-FS-N1-ED
+        MOVE TR-FS-N1-ED TO TR-FS-N1-TXT
+        MOVE TR-FS-N2 TO TR-FS-N2-ED
+        MOVE TR-FS-N2-ED TO TR-FS-N2-TXT
+        STRING " " DELIMITED BY SIZE
+               FUNCTION TRIM (TR-FS-N1-TXT) DELIMITED BY SIZE
+               " " DELIMITED BY SIZE
+               FUNCTION TRIM (TR-FS-N2-TXT) DELIMITED BY SIZE
+          INTO TR-CMD WITH POINTER TR-CMD-PTR
+        END-STRING
+    END-IF
+    STRING " > build/to-out.bin" DELIMITED BY SIZE
+      INTO TR-CMD WITH POINTER TR-CMD-PTR
+    END-STRING.
+
+*> Expected full-screen bytes: when colour is on, the defined escape
+*> sequence (TR-FS-SEQ); then always the "." sentinel.
+BUILD-FS-EXPECTED.
+    MOVE SPACES TO TR-EXP
+    MOVE 1 TO TR-EXP-PTR
+    IF TR-CASE-COLOR = "Y"
+        STRING TR-FS-SEQ (1:TR-FS-SEQ-LEN) DELIMITED BY SIZE
           INTO TR-EXP WITH POINTER TR-EXP-PTR
         END-STRING
     END-IF

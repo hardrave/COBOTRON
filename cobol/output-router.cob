@@ -10,6 +10,13 @@
 *>   CALL "OR-WRITE" USING OR-TEXT OR-LEN OR-INTENSITY OR-NL  one element
 *>   CALL "OR-CURSOR" USING OR-CURSOR-SHAPE  select cursor shape
 *>   CALL "OR-CLEAR"                         clear screen + home cursor
+*>   CALL "OR-ALT-ENTER"                     enter the alternate screen
+*>   CALL "OR-ALT-LEAVE"                     leave the alternate screen
+*>   CALL "OR-SCROLL-REGION" USING OR-TOP OR-BOTTOM  set DECSTBM region
+*>   CALL "OR-SCROLL-RESET"                  clear the DECSTBM region
+*>   CALL "OR-CURSOR-POS" USING OR-ROW OR-COL  absolute cursor move (CUP)
+*>   CALL "OR-CURSOR-SAVE"                   save cursor + SGR (DECSC, ESC7)
+*>   CALL "OR-CURSOR-RESTORE"                restore cursor + SGR (DECRC, ESC8)
 *> OR-OPEN/OR-CLOSE bracket the one run the Streamer fills with the answer
 *> text; OR-WRITE is the discrete styled element the TUI uses for banner
 *> lines, labels, rules, and the prompt. OR-CURSOR selects the Block_Cursor
@@ -48,6 +55,17 @@ WORKING-STORAGE SECTION.
 01  OR-ESC          PIC X VALUE X"1B".
 01  OR-NEWLINE      PIC X VALUE X"0A".
 
+*> Scratch for building the DECSTBM (OR-SCROLL-REGION) and CUP
+*> (OR-CURSOR-POS) numeric parameters, the M6 CB-SEC-ED / M8a TU-TPS-ED
+*> idiom: a BINARY-LONG is MOVEd into a numeric-edited PIC Z(4)9 that
+*> suppresses leading zeros to spaces, then to a plain PIC X field so
+*> FUNCTION TRIM can drop the padding before the digits reach the terminal.
+*> Two pairs so both parameters of one sequence survive a single DISPLAY.
+01  OR-NUM-ED       PIC Z(4)9.
+01  OR-NUM-TXT      PIC X(5).
+01  OR-NUM-ED2      PIC Z(4)9.
+01  OR-NUM-TXT2     PIC X(5).
+
 *> The SGR parameter table (the escape payload). Rows are themes
 *> (1 Green, 2 Amber, 3 White); within a row the three Intensity payloads
 *> are Dim (1), Normal (2), Bright (3). Dim is SGR 2, Normal 22, Bright 1;
@@ -80,6 +98,12 @@ LINKAGE SECTION.
 01  OR-NL         PIC X.
 *> OR-CURSOR's shape selector: 1 = steady Block_Cursor, 0 = Default_Cursor.
 01  OR-CURSOR-SHAPE  BINARY-LONG.
+*> OR-SCROLL-REGION's DECSTBM top/bottom rows and OR-CURSOR-POS's CUP
+*> row/column (all 1-based). The callers mirror these in ui-args.cpy.
+01  OR-TOP         BINARY-LONG.
+01  OR-BOTTOM      BINARY-LONG.
+01  OR-ROW         BINARY-LONG.
+01  OR-COL         BINARY-LONG.
 
 PROCEDURE DIVISION.
 *> Primary entry: a CALL by the program-id just returns cleanly. Real
@@ -133,6 +157,64 @@ ENTRY "OR-CLEAR".
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
+*> ---- OR-ALT-ENTER: switch to the alternate screen buffer -----------
+*> Writes ESC[?1049h (DECSET 1049: save the cursor and enter the alternate
+*> screen), or nothing when the Color_Switch is off (R6.1, R1.3).
+ENTRY "OR-ALT-ENTER".
+    PERFORM OR-EMIT-ALT-ENTER
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- OR-ALT-LEAVE: restore the main screen buffer ------------------
+*> Writes ESC[?1049l (DECRST 1049: leave the alternate screen and restore
+*> the main screen), or nothing when the Color_Switch is off (R6.1, R8.1).
+ENTRY "OR-ALT-LEAVE".
+    PERFORM OR-EMIT-ALT-LEAVE
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- OR-SCROLL-REGION: set the DECSTBM scrolling region ------------
+*> Writes ESC[{top};{bottom}r (DECSTBM: confine scrolling to rows
+*> top..bottom, 1-based), or nothing when the Color_Switch is off (R6.3).
+ENTRY "OR-SCROLL-REGION" USING OR-TOP OR-BOTTOM.
+    PERFORM OR-EMIT-SCROLL-REGION
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- OR-SCROLL-RESET: clear the scrolling region -------------------
+*> Writes ESC[r (DECSTBM with no parameters: the whole screen scrolls
+*> again), or nothing when the Color_Switch is off (R6.3, R8.1).
+ENTRY "OR-SCROLL-RESET".
+    PERFORM OR-EMIT-SCROLL-RESET
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- OR-CURSOR-POS: move the cursor to an absolute cell ------------
+*> Writes ESC[{row};{col}H (CUP: cursor to row/column, 1-based), or nothing
+*> when the Color_Switch is off (R6.4).
+ENTRY "OR-CURSOR-POS" USING OR-ROW OR-COL.
+    PERFORM OR-EMIT-CURSOR-POS
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- OR-CURSOR-SAVE: save cursor position and SGR ------------------
+*> Writes ESC7 (DECSC, a TWO-byte sequence: the escape byte then a literal
+*> '7', NOT a CSI "[" form). Per the DEC spec DECSC saves the cursor
+*> position AND the current SGR together. Nothing when colour is off (R6.5).
+ENTRY "OR-CURSOR-SAVE".
+    PERFORM OR-EMIT-CURSOR-SAVE
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- OR-CURSOR-RESTORE: restore cursor position and SGR ------------
+*> Writes ESC8 (DECRC, the two-byte companion of DECSC: escape then a
+*> literal '8', NOT a CSI form). It restores the cursor position AND the
+*> SGR DECSC saved. Nothing when the Color_Switch is off (R6.5).
+ENTRY "OR-CURSOR-RESTORE".
+    PERFORM OR-EMIT-CURSOR-RESTORE
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
 *> ==== Helper paragraphs (after the last ENTRY) ======================
 *> OR-EMIT-OPEN / OR-EMIT-CLOSE are the only places an escape byte is
 *> written. They are PERFORMed, never fallen into, because every ENTRY
@@ -173,4 +255,70 @@ OR-EMIT-CURSOR.
 OR-EMIT-CLEAR.
     IF UI-COLOR-SWITCH = "Y"
         DISPLAY OR-ESC "[2J" OR-ESC "[H" WITH NO ADVANCING
+    END-IF.
+
+*> Enter the alternate screen: ESC[?1049h, or nothing when colour is off.
+OR-EMIT-ALT-ENTER.
+    IF UI-COLOR-SWITCH = "Y"
+        DISPLAY OR-ESC "[?1049h" WITH NO ADVANCING
+    END-IF.
+
+*> Leave the alternate screen: ESC[?1049l, or nothing when colour is off.
+OR-EMIT-ALT-LEAVE.
+    IF UI-COLOR-SWITCH = "Y"
+        DISPLAY OR-ESC "[?1049l" WITH NO ADVANCING
+    END-IF.
+
+*> Set the DECSTBM region: ESC[{top};{bottom}r. The top/bottom BINARY-LONGs
+*> are rendered through the Z(4)9 numeric-edited + PIC X + FUNCTION TRIM
+*> idiom so only the significant digits reach the terminal. Two separate
+*> pairs so both parameters survive one DISPLAY. Nothing when colour is off.
+OR-EMIT-SCROLL-REGION.
+    IF UI-COLOR-SWITCH = "Y"
+        MOVE OR-TOP TO OR-NUM-ED
+        MOVE OR-NUM-ED TO OR-NUM-TXT
+        MOVE OR-BOTTOM TO OR-NUM-ED2
+        MOVE OR-NUM-ED2 TO OR-NUM-TXT2
+        DISPLAY OR-ESC "["
+                FUNCTION TRIM (OR-NUM-TXT)
+                ";"
+                FUNCTION TRIM (OR-NUM-TXT2)
+                "r"
+                WITH NO ADVANCING
+    END-IF.
+
+*> Clear the DECSTBM region: ESC[r, or nothing when colour is off.
+OR-EMIT-SCROLL-RESET.
+    IF UI-COLOR-SWITCH = "Y"
+        DISPLAY OR-ESC "[r" WITH NO ADVANCING
+    END-IF.
+
+*> Absolute cursor move (CUP): ESC[{row};{col}H, built with the same
+*> numeric-edited + FUNCTION TRIM idiom. Nothing when colour is off.
+OR-EMIT-CURSOR-POS.
+    IF UI-COLOR-SWITCH = "Y"
+        MOVE OR-ROW TO OR-NUM-ED
+        MOVE OR-NUM-ED TO OR-NUM-TXT
+        MOVE OR-COL TO OR-NUM-ED2
+        MOVE OR-NUM-ED2 TO OR-NUM-TXT2
+        DISPLAY OR-ESC "["
+                FUNCTION TRIM (OR-NUM-TXT)
+                ";"
+                FUNCTION TRIM (OR-NUM-TXT2)
+                "H"
+                WITH NO ADVANCING
+    END-IF.
+
+*> Save cursor + SGR (DECSC): the two-byte ESC7, not a CSI form. Nothing
+*> when the Color_Switch is off.
+OR-EMIT-CURSOR-SAVE.
+    IF UI-COLOR-SWITCH = "Y"
+        DISPLAY OR-ESC "7" WITH NO ADVANCING
+    END-IF.
+
+*> Restore cursor + SGR (DECRC): the two-byte ESC8, not a CSI form. Nothing
+*> when the Color_Switch is off.
+OR-EMIT-CURSOR-RESTORE.
+    IF UI-COLOR-SWITCH = "Y"
+        DISPLAY OR-ESC "8" WITH NO ADVANCING
     END-IF.

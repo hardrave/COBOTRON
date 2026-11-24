@@ -29,6 +29,14 @@
 *> (ESC[2 q), 0 restores the Default_Cursor (ESC[0 q). OR-CLEAR takes no
 *> argument, so it has no mirror record here.
 01  OR-CURSOR-SHAPE  BINARY-LONG.
+*> Full-screen (M8b) arguments. OR-SCROLL-REGION takes the DECSTBM top and
+*> bottom rows; OR-CURSOR-POS takes the CUP row and column (all 1-based).
+*> OR-ALT-ENTER/OR-ALT-LEAVE/OR-SCROLL-RESET/OR-CURSOR-SAVE/OR-CURSOR-RESTORE
+*> take no argument, so like OR-CLEAR they have no mirror record here.
+01  OR-TOP         BINARY-LONG.
+01  OR-BOTTOM      BINARY-LONG.
+01  OR-ROW         BINARY-LONG.
+01  OR-COL         BINARY-LONG.
 
 *> ==== Streamer (STREAMER, ST-) arguments ====
 *> ST-FEED consumes one token's raw UTF-8 bytes: ST-IN(1:ST-IN-LEN). ST-IN
