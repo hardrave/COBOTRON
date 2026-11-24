@@ -63,7 +63,10 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-m4 test-tokenizer \
         test-m5 test-rmsnorm test-rope test-attention test-ffn test-header-scalars \
         test-sampler test-chat-sys test-m6 \
-        test-output-router test-streamer
+        test-output-router test-streamer test-tui test-m8-args \
+        test-m8-plain test-m8-stream test-m8-byte-parity test-m8-no-color \
+        test-m8-launch-checks test-m8-wrap test-m8-tui test-m8-launch-kill \
+        test-m8-tui-checks
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -147,7 +150,7 @@ OBJ_COBFLAGS := $(filter-out -x,$(COBFLAGS))
 # Streamer object (streamer.o); tui.o is appended by task 3.1. The shared UI
 # copybooks are listed as prerequisites of each object below, so a copybook edit
 # recompiles only the dependent objects.
-M8_OBJECTS := build/obj/output-router.o build/obj/streamer.o
+M8_OBJECTS := build/obj/output-router.o build/obj/streamer.o build/obj/tui.o
 
 # The full-profile property drivers test-m5 runs at COBOTRON_PBT=full: the PBT of
 # tasks 2.2, 3.3, 4.2, 5.2, 6.2 and 7.2 (one per operator plus forward
@@ -495,6 +498,9 @@ test-output-router: build/test-output-router ## Per-task gate: Output_Router col
 test-streamer: build/test-streamer ## Per-task gate: Streamer UTF-8 holdover + Plain_Mode byte parity
 	@build/test-streamer
 
+test-tui: build/test-tui ## Per-task gate: TUI banner/rule/prompt/label text, Facts_Line, no escape byte
+	@build/test-tui
+
 test-chat-sys: build/test-chat-sys ## Per-task gate: TK-CHAT-SYS parity with TK-CHAT
 	@build/test-chat-sys
 
@@ -581,6 +587,82 @@ bench-native: ## Microbenchmark: Float_Hot_Path native vs stock, pass when the s
 test-m6: build/cobotron ## Run the end-to-end M6 gate: greedy acceptance, determinism, budget, bad args
 	@bash tests/integration/m6-gate.sh
 	@echo "M6 TESTS: all passed"
+
+# test-m8-args (M8 task 4.1): the fast argument-surface gate for the M8 UI
+# flags --theme and --no-color. build/cobotron is a real prerequisite, so a
+# changed cobol/cobotron.cob relinks the binary before the gate runs. Every
+# case validates arguments only (or fails the instant open of a bogus tokenizer
+# path), so this never loads the model and stays well under a second -- a
+# genuine per-task gate, unlike the model-running test-m6 checkpoint.
+test-m8-args: build/cobotron ## Per-task gate: --theme / --no-color arg validation (fast, no model load)
+	@bash tests/integration/m8-args.sh
+
+# The M8 Plain_Mode integration checkpoint (task 5). Unlike test-m8-args, these
+# three scripts RUN THE MODEL (a short bounded Plain_Mode decode each), so they
+# are a checkpoint cost, not a per-task gate -- the design's "keeping it fast"
+# rule keeps model runs out of per-task gates. build/cobotron is a real
+# prerequisite of each (a changed runtime source relinks the binary before the
+# checkpoint runs); test-m8-byte-parity also needs build/tok-cli for the
+# all-at-once reference detokenization. Each script owns its pass line; the
+# aggregate test-m8-plain runs all three via SUBMAKE, collecting failures, and
+# prints M8-PLAIN TESTS: all passed only when every one passes.
+test-m8-stream: build/cobotron ## Checkpoint: Plain_Mode answer streams in more than one flushed chunk (R17.1)
+	@bash tests/integration/m8-stream.sh
+
+test-m8-byte-parity: build/cobotron build/tok-cli ## Checkpoint: Plain_Mode stdout equals the all-at-once detokenization (R17.2, R7.6)
+	@bash tests/integration/m8-byte-parity.sh
+
+test-m8-no-color: build/cobotron ## Checkpoint: --no-color stdout carries no ESC (0x1B) byte (R17.3)
+	@bash tests/integration/m8-no-color.sh
+
+test-m8-plain: ## Checkpoint: run the three Plain_Mode model checks; final line M8-PLAIN TESTS: all passed
+	@failed=""; \
+	for t in test-m8-stream test-m8-byte-parity test-m8-no-color; do \
+	    "$(SUBMAKE)" -s --no-print-directory $$t || failed="$$failed $$t"; \
+	done; \
+	if [ -n "$$failed" ]; then \
+	    echo "M8-PLAIN TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	echo "M8-PLAIN TESTS: all passed"
+
+# test-m8-launch-checks (M8 task 6.1): the fast launcher environment-check gate.
+# It exercises the four refusals the launcher (scripts/cobotron-tui.sh) performs
+# before starting the binary -- missing/bogus binary, missing model file, stdout
+# not a terminal -- plus a bash -n syntax check. It runs each check in a
+# throwaway sandbox copy of the launcher, so it needs neither build/cobotron nor
+# the git-ignored model files and stays well under a second: no model, no build.
+test-m8-launch-checks: ## Per-task gate: launcher environment checks (fast, no model, no build)
+	@bash tests/integration/m8-launch-checks.sh
+
+# The M8 TUI-under-a-pty integration checkpoint (task 8.6). Like the Plain_Mode
+# checkpoint these RUN THE MODEL under a real pseudo-terminal, so they are a
+# checkpoint cost, not a per-task gate. build/cobotron is a real prerequisite of
+# each (a changed runtime source relinks the binary before the checkpoint runs);
+# test-m8-wrap also needs build/tok-cli for the all-at-once reference
+# detokenization, and test-m8-launch-kill drives scripts/cobotron-tui.sh. Each
+# script owns its pass line; the aggregate test-m8-tui-checks runs all three via
+# SUBMAKE, collecting failures, and prints M8-TUI-CHECKS TESTS: all passed only
+# when every one passes (R18.12).
+test-m8-wrap: build/cobotron build/tok-cli ## Checkpoint: TUI word-wrap at 40 cols -- no line over 39, no word split (R17.4)
+	@bash tests/integration/m8-wrap.sh
+
+test-m8-tui: build/cobotron ## Checkpoint: TUI under a pty -- banner, no staircase, /new, exit, cursor reset (R18.1-R18.11)
+	@bash tests/integration/m8-tui.sh
+
+test-m8-launch-kill: build/cobotron ## Checkpoint: launcher restores the terminal after the binary is killed (R18.2)
+	@bash tests/integration/m8-launch-kill.sh
+
+test-m8-tui-checks: ## Checkpoint: run the three TUI/pty model checks; final line M8-TUI-CHECKS TESTS: all passed
+	@failed=""; \
+	for t in test-m8-wrap test-m8-tui test-m8-launch-kill; do \
+	    "$(SUBMAKE)" -s --no-print-directory $$t || failed="$$failed $$t"; \
+	done; \
+	if [ -n "$$failed" ]; then \
+	    echo "M8-TUI-CHECKS TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	echo "M8-TUI-CHECKS TESTS: all passed"
 
 build/test-toolchain: tests/cobol/test-toolchain.cob
 	@mkdir -p $(@D)
@@ -743,6 +825,19 @@ build/obj/streamer.o: cobol/streamer.cob cobol/copy/ui-state.cpy cobol/copy/ui-a
 	@mkdir -p $(@D)
 	$(COBC) -c $(OBJ_COBFLAGS) -o $@ $<
 
+# build/obj/tui.o: the M8 TUI object module (task 3.1). An explicit rule
+# overriding the generic build/obj/%.o pattern so it depends on the TUI source
+# and the UI copybooks it COPYs (the shared state, the OR-WRITE argument record,
+# and the static banner data) only; a TUI or copybook edit then recompiles only
+# this object. Compiled with OBJ_COBFLAGS (no -x), a GnuCOBOL module object like
+# the M5 operators; the single main() is supplied by the -x link step of
+# whatever executable includes it (build/test-tui here, build/cobotron in M8
+# task 4.3). The TUI calls BL-THREAD-COUNT (a COBOL CALL to the BLAS wrapper),
+# so the executables that include this object also link cobol/blas.cob.
+build/obj/tui.o: cobol/tui.cob cobol/copy/ui-state.cpy cobol/copy/ui-args.cpy cobol/copy/banner.cpy
+	@mkdir -p $(@D)
+	$(COBC) -c $(OBJ_COBFLAGS) -o $@ $<
+
 # The four M4 tokenizer programs build/cobotron links so cobol/cobotron.cob can
 # CALL TK-LOAD / TK-CHAT / TK-CHAT-SYS / TK-DECODE (M6 task 4.2): TOK_SOURCES
 # without cobol/platform.cob, which build/cobotron already links exactly once
@@ -762,13 +857,20 @@ COBOTRON_TOK := $(filter-out cobol/platform.cob,$(TOK_SOURCES))
 # (it is pure COBOL). platform.cob, blas.cob and weight-loader.cob each appear
 # once (via WL_SOURCES) and sampler.o once, so there is no duplicate symbol.
 # cobol/copy/sampler.cpy is a prerequisite so a sampler.cpy edit relinks the
-# binary. Same temp-name-then-rename discipline as the M2/M3/M4 binaries:
-# compile to $@.tmp, rename only on success, drop any stale binary first, so a
-# cobc failure leaves no stale or partial binary behind.
-build/cobotron: cobol/cobotron.cob $(FW_OBJECTS) $(FW_COPY) build/obj/sampler.o cobol/copy/sampler.cpy $(WL_SOURCES) $(WL_COPYBOOKS) $(COBOTRON_TOK) $(TOK_COPY)
+# binary. cobol/copy/ui-state.cpy is a prerequisite too (M8 task 4.2): the main
+# program COPYs the shared UI-STATE EXTERNAL record, so an edit to that copybook
+# relinks the binary. M8 task 4.3 adds $(M8_OBJECTS) -- the Output_Router,
+# Streamer and TUI object modules -- so cobol/cobotron.cob can CALL ST-BEGIN /
+# ST-FEED / ST-END / ST-ABORT and OR-CLOSE. Each of the three is linked exactly
+# once; they reach the OS only through PF-FLUSH (platform.cob) and the TUI
+# through BL-THREAD-COUNT (blas.cob), both already linked once via WL_SOURCES,
+# so no library symbol is duplicated. Same temp-name-then-rename discipline as
+# the M2/M3/M4 binaries: compile to $@.tmp, rename only on success, drop any
+# stale binary first, so a cobc failure leaves no stale or partial binary behind.
+build/cobotron: cobol/cobotron.cob $(FW_OBJECTS) $(FW_COPY) build/obj/sampler.o cobol/copy/sampler.cpy cobol/copy/ui-state.cpy $(M8_OBJECTS) $(WL_SOURCES) $(WL_COPYBOOKS) $(COBOTRON_TOK) $(TOK_COPY)
 	@mkdir -p $(@D)
 	@rm -f $@
-	$(COBC) $(COBFLAGS) -o $@.tmp cobol/cobotron.cob $(FW_OBJECTS) build/obj/sampler.o $(WL_SOURCES) $(COBOTRON_TOK) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	$(COBC) $(COBFLAGS) -o $@.tmp cobol/cobotron.cob $(FW_OBJECTS) build/obj/sampler.o $(M8_OBJECTS) $(WL_SOURCES) $(COBOTRON_TOK) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
 
 # The four per-operator test drivers, the Stage_Dumper and the property harness.
@@ -907,6 +1009,40 @@ build/streamer-harness: build/obj/streamer.o build/obj/output-router.o cobol/cop
 	@mkdir -p $(@D)
 	@rm -f $@
 	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/streamer-harness.cob build/obj/streamer.o build/obj/output-router.o cobol/platform.cob || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+# build/test-tui: the M8 TUI unit driver (task 3.1). Links the TUI object, the
+# Output_Router object (the TUI's every write goes through OR-WRITE), the M2
+# BLAS wrapper with -lopenblas (the TUI and the driver call BL-THREAD-COUNT for
+# the Facts_Line), and the M2 platform wrapper (the driver uses PF-MAP-FILE /
+# PF-UNMAP-FILE to read back the bytes it captured to a temp file) plus its own
+# driver source (the main, via -x). The two objects and the three UI copybooks
+# are prerequisites, so a TUI/router or copybook edit recompiles the binary.
+# Same temp-name-then-rename discipline as the other drivers, so a cobc failure
+# leaves no stale or partial binary behind.
+build/test-tui: build/obj/tui.o build/obj/output-router.o cobol/copy/ui-state.cpy cobol/copy/ui-args.cpy cobol/copy/banner.cpy cobol/blas.cob cobol/platform.cob tests/cobol/test-tui.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/test-tui.cob build/obj/tui.o build/obj/output-router.o cobol/blas.cob cobol/platform.cob $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+# build/tui-harness: the thin probe the TU-STATUS throughput property test
+# (tests/python/test_status_props.py, Property 8) drives on stdin (M8 task
+# 3.3). Links the TUI object, the Output_Router object (TU-STATUS writes its
+# status lines through OR-WRITE), and the M2 platform wrapper (for PF-FLUSH)
+# plus its own driver source (the main, via -x). No model (no weights or
+# tokenizer) is loaded. BLAS is linked (cobol/blas.cob + -lopenblas) only to
+# resolve the BL-THREAD-COUNT symbol that TU-BANNER leaves in build/obj/tui.o:
+# TU-STATUS itself calls no library, but a static link (-fstatic-call) of the
+# whole TUI object must resolve every symbol it references, exactly as
+# build/test-tui does. The two objects and the three UI copybooks are
+# prerequisites, so a TUI/router or copybook edit recompiles the binary. Same
+# temp-name-then-rename discipline as the other harnesses, so a cobc failure
+# leaves no stale or partial binary behind.
+build/tui-harness: build/obj/tui.o build/obj/output-router.o cobol/copy/ui-state.cpy cobol/copy/ui-args.cpy cobol/copy/banner.cpy cobol/blas.cob cobol/platform.cob tests/cobol/tui-harness.cob
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(COBC) $(COBFLAGS) -o $@.tmp tests/cobol/tui-harness.cob build/obj/tui.o build/obj/output-router.o cobol/blas.cob cobol/platform.cob $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
 
 # Run a single Python test through make with the venv env the Makefile
