@@ -16,6 +16,16 @@
 *>     the BLAS wrapper (R9.4);
 *>   - no run (banner, rule, prompt, or label) writes an escape byte with
 *>     the Color_Switch off (R2.2, R9.6/R9.7 honoured through the router).
+*> It also covers the M8b full-screen header entries (task 2.1):
+*>   - TU-HEADER with the Color_Switch off renders the Logo art, the panel
+*>     labels/units, and the zeroed figures, and writes no escape byte;
+*>   - TU-HEADER with the Color_Switch ON positions every one of the six
+*>     Logo rows at column (left pad + 1) via a CUP escape, with the left
+*>     pad recomputed here as int((80 - longest-trimmed-Logo-row) / 2) for
+*>     the known 80-column terminal (R2.2, R2.3);
+*>   - TU-STATS-PANEL with both figures zero emits exactly the 48-byte
+*>     fixed-width layout "prefill: ... tok/s   decode: ... tok/s" and no
+*>     escape byte (R4.1, R4.4, R4.5, R4.7).
 *>
 *> A COBOL program cannot read back its own DISPLAY output, so the driver
 *> works in two roles in one binary (the test-output-router idiom):
@@ -88,9 +98,37 @@ WORKING-STORAGE SECTION.
 01 TT-ST-DECODE-S      COMP-2.
 01 TT-ST-CONTEXT       BINARY-LONG.
 
+*> ---- M8b header / panel EMIT and CHECK work items ------------------
+*> TT-ST-PANEL-* are the COMP-2 arguments the EMIT role passes to
+*> TU-STATS-PANEL (both zero, the initial panel). The CHECK role rebuilds
+*> the expected fixed-width panel line the same way the TUI does, so it
+*> asserts the exact 48-byte layout without hand-counting spaces.
+01 TT-ST-PANEL-PRE     COMP-2.
+01 TT-ST-PANEL-DEC     COMP-2.
+01 TT-PANEL-VAL        COMP-2 VALUE 0.
+01 TT-PANEL-ED         PIC ZZZZ9.99.
+01 TT-PANEL-TXT        PIC X(8).
+01 TT-EXP-PANEL        PIC X(48).
+
+*> ---- M8b logo-centering CHECK work items ---------------------------
+*> The CHECK role recomputes the longest trimmed Logo row and the clamped
+*> floor-division left pad for the known 80-column terminal, independently
+*> of the TUI, then builds the CUP needle ESC[{row};{col}H it must find in
+*> the colour-ON header capture for each of the six Logo rows (col = pad+1).
+01 TT-LOGO-WIDTH       BINARY-LONG.
+01 TT-ROW-WIDTH        BINARY-LONG.
+01 TT-LEFTPAD          BINARY-LONG.
+01 TT-COL              BINARY-LONG.
+01 TT-ROW-ED           PIC Z(4)9.
+01 TT-COL-ED           PIC Z(4)9.
+01 TT-NPTR             BINARY-LONG.
+
 *> The shared UI state the EMIT role sets before calling the TUI entries
 *> (the same EXTERNAL record the router reads when deciding colour on/off).
    COPY "ui-state.cpy".
+*> The static Logo data, so the CHECK role can recompute the Logo width and
+*> the expected left pad from the same source the TUI renders (R2.2).
+   COPY "banner.cpy".
 
 LINKAGE SECTION.
 *> A window over the captured file's mapped bytes (read in place). The
@@ -120,6 +158,9 @@ MAIN.
     PERFORM CASE-LABEL
     PERFORM CASE-STATUS-D0
     PERFORM CASE-STATUS-OK
+    PERFORM CASE-HEADER
+    PERFORM CASE-HEADER-POS
+    PERFORM CASE-PANEL
     PERFORM CLEANUP
 
     IF TT-FAILS > 0
@@ -137,6 +178,11 @@ EMIT-ROLE.
     MOVE "N" TO UI-COLOR-SWITCH
     MOVE 1 TO UI-THEME
     MOVE "T" TO UI-MODE
+*>  A known 80-column, 24-row terminal so the CHECK role can predict the
+*>  centering left pad; the existing cases ignore the size.
+    MOVE 80 TO UI-COLS
+    MOVE 24 TO UI-ROWS
+    MOVE 79 TO UI-WRAP-WIDTH
     EVALUATE TT-ARGS (1:6)
         WHEN "BANNER"
             CALL "TU-BANNER"
@@ -174,6 +220,24 @@ EMIT-ROLE.
             CALL "TU-STATUS" USING TT-ST-PROMPT TT-ST-EMITTED
                                    TT-ST-PREFILL-S TT-ST-DECODE-S
                                    TT-ST-CONTEXT
+            END-CALL
+        WHEN "HEADER"
+*>          The pinned header with the Color_Switch off: the Logo rows,
+*>          the initial zeroed panel, and the rule, with no escape byte.
+            CALL "TU-HEADER"
+            END-CALL
+        WHEN "HDRPOS"
+*>          The same header with the Color_Switch ON, so the CUP cursor
+*>          escapes appear and the per-row left pad can be verified.
+            MOVE "Y" TO UI-COLOR-SWITCH
+            CALL "TU-HEADER"
+            END-CALL
+        WHEN "PANEL "
+*>          TU-STATS-PANEL with both throughputs zero (the initial panel),
+*>          Color_Switch off: just the fixed-width line, no escape byte.
+            MOVE 0 TO TT-ST-PANEL-PRE
+            MOVE 0 TO TT-ST-PANEL-DEC
+            CALL "TU-STATS-PANEL" USING TT-ST-PANEL-PRE TT-ST-PANEL-DEC
             END-CALL
     END-EVALUATE.
 
@@ -297,6 +361,96 @@ CASE-STATUS-OK.
                 ": entry produced no output"
     END-IF.
 
+*> TU-HEADER, Color_Switch off: the capture holds the Logo art, the panel
+*> labels and zeroed figures, and the "tok/s" units, and carries no escape
+*> byte (OR-CURSOR-POS writes nothing with colour off, so the left pad is
+*> not observable here -- CASE-HEADER-POS checks it with colour on).
+CASE-HEADER.
+    MOVE "header" TO TT-CASE-NAME
+    MOVE "HEADER" TO TT-CASE-ENTRY
+    PERFORM CAPTURE-CASE
+    IF TT-CAP-LEN > 0
+*>      A distinctive run from Logo row 4 ("| |___ ...").
+        MOVE "| |___" TO TT-NEEDLE
+        MOVE 6 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        MOVE "prefill:" TO TT-NEEDLE
+        MOVE 8 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        MOVE "decode:" TO TT-NEEDLE
+        MOVE 7 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        MOVE "tok/s" TO TT-NEEDLE
+        MOVE 5 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        MOVE "0.00" TO TT-NEEDLE
+        MOVE 4 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        PERFORM ASSERT-NO-ESC
+        PERFORM UNMAP-CASE
+    ELSE
+        ADD 1 TO TT-FAILS
+        DISPLAY "MISMATCH " FUNCTION TRIM (TT-CASE-NAME)
+                ": entry produced no output"
+    END-IF.
+
+*> TU-HEADER, Color_Switch ON: the per-row left pad equals
+*> int((80 - logo_width) / 2) with logo_width the longest trimmed Logo row
+*> (R2.2). The CHECK role recomputes that pad from banner.cpy and asserts
+*> the capture contains the CUP sequence ESC[{row};{pad+1}H for every one
+*> of the six Logo rows.
+CASE-HEADER-POS.
+    MOVE "header-pos" TO TT-CASE-NAME
+    MOVE "HDRPOS" TO TT-CASE-ENTRY
+    PERFORM CAPTURE-CASE
+    IF TT-CAP-LEN > 0
+        PERFORM COMPUTE-EXPECTED-LEFTPAD
+        COMPUTE TT-COL = TT-LEFTPAD + 1
+        PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 6
+            PERFORM BUILD-CUP-NEEDLE
+            PERFORM ASSERT-CONTAINS
+        END-PERFORM
+        PERFORM UNMAP-CASE
+    ELSE
+        ADD 1 TO TT-FAILS
+        DISPLAY "MISMATCH " FUNCTION TRIM (TT-CASE-NAME)
+                ": entry produced no output"
+    END-IF.
+
+*> TU-STATS-PANEL with both figures zero, Color_Switch off: the capture is
+*> exactly the fixed-width layout the TUI builds (48 bytes,
+*> "prefill:     0.00 tok/s   decode:     0.00 tok/s"), rebuilt here the
+*> same way, and carries no escape byte (R4.4/R4.5, R4.7).
+CASE-PANEL.
+    MOVE "panel" TO TT-CASE-NAME
+    MOVE "PANEL" TO TT-CASE-ENTRY
+    PERFORM CAPTURE-CASE
+    IF TT-CAP-LEN > 0
+        PERFORM BUILD-EXPECTED-PANEL
+        IF TT-CAP-LEN = 48 AND TT-MAPPED (1:48) = TT-EXP-PANEL (1:48)
+            CONTINUE
+        ELSE
+            ADD 1 TO TT-FAILS
+            DISPLAY "MISMATCH panel: line is not the fixed-width layout"
+        END-IF
+*>      Spell out the labels and units as well, so a layout drift is named.
+        MOVE "prefill:" TO TT-NEEDLE
+        MOVE 8 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        MOVE "decode:" TO TT-NEEDLE
+        MOVE 7 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        MOVE "tok/s" TO TT-NEEDLE
+        MOVE 5 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        PERFORM ASSERT-NO-ESC
+        PERFORM UNMAP-CASE
+    ELSE
+        ADD 1 TO TT-FAILS
+        DISPLAY "MISMATCH " FUNCTION TRIM (TT-CASE-NAME)
+                ": entry produced no output"
+    END-IF.
+
 *> ---- shared helpers -------------------------------------------------
 
 *> Capture one entry's bytes, assert non-empty and no escape byte, unmap.
@@ -408,6 +562,60 @@ BUILD-FACTS.
            FUNCTION TRIM (TT-THREADS-ED) DELIMITED BY SIZE
            " BLAS threads" DELIMITED BY SIZE
       INTO TT-FACTS WITH POINTER TT-FACTS-PTR
+    END-STRING.
+
+*> Recompute the Logo width (longest trimmed row) and the clamped,
+*> floor-division left pad for the known 80-column terminal, exactly as the
+*> TUI does, so the position assertions compare against an independent
+*> figure rather than against the code under test.
+COMPUTE-EXPECTED-LEFTPAD.
+    MOVE 0 TO TT-LOGO-WIDTH
+    PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 6
+        COMPUTE TT-ROW-WIDTH =
+            FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TT-IDX) TRAILING))
+        IF TT-ROW-WIDTH > TT-LOGO-WIDTH
+            MOVE TT-ROW-WIDTH TO TT-LOGO-WIDTH
+        END-IF
+    END-PERFORM
+    IF TT-LOGO-WIDTH >= 80
+        MOVE 0 TO TT-LEFTPAD
+    ELSE
+        COMPUTE TT-LEFTPAD = (80 - TT-LOGO-WIDTH) / 2
+    END-IF.
+
+*> Build the CUP needle ESC[{TT-IDX};{TT-COL}H for the current Logo row
+*> into TT-NEEDLE(1:TT-NEEDLE-LEN). TT-ESC is the escape byte (named via
+*> FUNCTION CHAR, so the test holds no X"1B" literal); the row/col digits
+*> use the Z(4)9 + FUNCTION TRIM idiom the router itself uses.
+BUILD-CUP-NEEDLE.
+    MOVE TT-IDX TO TT-ROW-ED
+    MOVE TT-COL TO TT-COL-ED
+    MOVE SPACES TO TT-NEEDLE
+    MOVE 1 TO TT-NPTR
+    STRING TT-ESC DELIMITED BY SIZE
+           "[" DELIMITED BY SIZE
+           FUNCTION TRIM (TT-ROW-ED) DELIMITED BY SIZE
+           ";" DELIMITED BY SIZE
+           FUNCTION TRIM (TT-COL-ED) DELIMITED BY SIZE
+           "H" DELIMITED BY SIZE
+      INTO TT-NEEDLE WITH POINTER TT-NPTR
+    END-STRING
+    COMPUTE TT-NEEDLE-LEN = TT-NPTR - 1.
+
+*> Build the expected zeroed panel line the same way TU-EMIT-PANEL does:
+*> an 8-byte PIC ZZZZ9.99 of 0 ("    0.00") for each figure, assembled into
+*> the 48-byte fixed layout. Rebuilding it here (rather than a hand-typed
+*> literal) keeps the spacing in lock-step with the runtime.
+BUILD-EXPECTED-PANEL.
+    MOVE TT-PANEL-VAL TO TT-PANEL-ED
+    MOVE TT-PANEL-ED TO TT-PANEL-TXT
+    MOVE SPACES TO TT-EXP-PANEL
+    STRING "prefill: " DELIMITED BY SIZE
+           TT-PANEL-TXT DELIMITED BY SIZE
+           " tok/s   decode: " DELIMITED BY SIZE
+           TT-PANEL-TXT DELIMITED BY SIZE
+           " tok/s" DELIMITED BY SIZE
+      INTO TT-EXP-PANEL
     END-STRING.
 
 *> Remove the capture temp file, on pass or fail.

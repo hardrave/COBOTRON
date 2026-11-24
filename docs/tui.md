@@ -71,6 +71,31 @@ no escape byte of its own.** It passes text and an intensity code only (1 Dim,
 | `TU-LOADING-STEP` | `TU-STEP-NAME TU-SECONDS` | Name one load step and report its elapsed seconds as it finishes (a per-step figure, not a live counter). |
 | `TU-PREFILL` | `TU-PROMPT-COUNT` | Report the prompt token count. |
 | `TU-STATUS` | `TU-PROMPT-COUNT TU-EMITTED-COUNT TU-PREFILL-SECS TU-DECODE-SECS TU-CONTEXT-LIMIT` | The per-answer status line (see below). |
+| `TU-HEADER` | (none) | M8b: render the pinned full-screen header — the centered six-row Logo (rows 1–6), the initial zeroed Live_Stats_Panel (row 7), and a Dim separator rule (row 8). |
+| `TU-STATS-PANEL` | `TU-PREFILL-TPS TU-DECODE-TPS` | M8b: rewrite the Live_Stats_Panel in place with the two throughput figures. |
+
+### The M8b pinned header
+
+`TU-HEADER` draws the full-screen header the M8b layout pins above the scroll
+region. It centers the Logo as a block: the Logo width is the length of the
+longest Logo row after trimming trailing spaces (about 51 columns, **not** the
+64-character `PIC X(64)` field width), and every row gets the same left pad
+`max(0, (UI-COLS − logo_width) / 2)` under COBOL integer truncation (the floor
+for non-negative operands), clamped to 0 when the Logo is at least as wide as
+the terminal. Each of the six rows is placed with an absolute cursor move
+(`OR-CURSOR-POS`) and written at Bright; row 6 of the art is blank, a spacer.
+The fixed layout is Logo rows 1–6, the panel on row 7, the separator rule on
+row 8 (Header_Height 8 = 6 logo + 1 panel + 1 separator).
+
+`TU-STATS-PANEL` writes both throughputs on the panel row in a **fixed-width**
+layout — `prefill: NNNNN.NN tok/s   decode: NNNNN.NN tok/s`, each figure an
+8-byte `PIC ZZZZ9.99` (leading zeros shown as spaces, the width constant). The
+fixed width means an in-place rewrite overwrites the previous figures
+byte-for-byte, so the per-token refresh needs no erase-to-end-of-line escape.
+`TU-HEADER` renders the initial panel with both figures 0 (no counter data
+yet). Both entries route every byte through `OR-WRITE`/`OR-CURSOR-POS`, so the
+TUI still holds no escape byte; with the Color_Switch off those router calls
+write nothing.
 
 ### The status line
 

@@ -18,6 +18,11 @@
 *>   CALL "TU-STATUS" USING TU-PROMPT-COUNT TU-EMITTED-COUNT
 *>                          TU-PREFILL-SECS TU-DECODE-SECS TU-CONTEXT-LIMIT
 *>                           the per-answer status line (R13)
+*>   CALL "TU-HEADER"        render the pinned, centered Logo, the initial
+*>                           zeroed Live_Stats_Panel, and the separator
+*>                           rule of the M8b full-screen header (R2, R4.1)
+*>   CALL "TU-STATS-PANEL" USING TU-PREFILL-TPS TU-DECODE-TPS
+*>                           rewrite the live tok/s panel in place (M8b, R4)
 *>
 *> TU-STATUS renders ONE compact line, the Generation_Throughput in tok/s
 *> only (R13.1): it computes TU-EMITTED-COUNT / decode seconds from the M6
@@ -96,10 +101,47 @@ WORKING-STORAGE SECTION.
 01  TU-TPS-TXT      PIC X(16).
 01  TU-LIM-TXT      PIC X(16).
 
+*> ---- M8b full-screen header / live-panel work items ----------------
+*> TU-HEADER centers the six-row Logo as a block: TU-LOGO-WIDTH is the
+*> length of the LONGEST Logo row after trimming trailing spaces (about 51
+*> columns, NOT the 64-char PIC field width); TU-ROW-WIDTH holds one row's
+*> trimmed length during the max scan; TU-LEFTPAD is the clamped
+*> floor-division left pad (UI-COLS - TU-LOGO-WIDTH) / 2 applied to every
+*> row (COBOL integer divide truncates toward zero = floor here), 0 when
+*> the Logo is at least as wide as the terminal. Fixed layout rows mirror
+*> banner.cpy's six-row Logo: Logo rows 1..6, panel row 7, separator row 8
+*> (Header_Height 8 = 6 logo + 1 panel + 1 separator).
+01  TU-LEFTPAD      BINARY-LONG.
+01  TU-LOGO-WIDTH   BINARY-LONG.
+01  TU-ROW-WIDTH    BINARY-LONG.
+01  TU-PANEL-ROW    BINARY-LONG VALUE 7.
+01  TU-SEP-ROW      BINARY-LONG VALUE 8.
+
+*> The Live_Stats_Panel figures to render (set from TU-STATS-PANEL's
+*> LINKAGE parameters, or to 0 for TU-HEADER's initial panel) and their
+*> FIXED-WIDTH numeric-edited pictures. PIC ZZZZ9.99 is ALWAYS 8 bytes
+*> (leading zeros become spaces but the width never changes), so a later
+*> in-place rewrite overwrites the previous figures byte-for-byte and needs
+*> no erase-to-end-of-line escape -- keeping the M8b new-escape set to the
+*> seven Output_Router entries only. Each edited field is MOVEd to a plain
+*> PIC X(8) before the STRING (the TU-TPS-ED idiom; a numeric-edited field
+*> is not a STRING source), and the full 8 bytes are kept (no TRIM) so the
+*> layout stays fixed. TU-PANEL-LINE is the assembled 48-byte line.
+01  TU-PANEL-PRE    COMP-2.
+01  TU-PANEL-DEC    COMP-2.
+01  TU-PANEL-PRE-ED PIC ZZZZ9.99.
+01  TU-PANEL-DEC-ED PIC ZZZZ9.99.
+01  TU-PANEL-PRE-TX PIC X(8).
+01  TU-PANEL-DEC-TX PIC X(8).
+01  TU-PANEL-LINE   PIC X(48).
+
 *> The static banner data (Logo, Title_Bar text, model name, rule).
    COPY "banner.cpy".
 *> The OR-WRITE argument record this program fills and passes BY REFERENCE.
    COPY "ui-args.cpy".
+*> The shared EXTERNAL UI-STATE: TU-HEADER reads UI-COLS to center the Logo
+*> (the same record the Output_Router reads for the Color_Switch/Theme).
+   COPY "ui-state.cpy".
 
 LINKAGE SECTION.
 *> The arguments of the three render entries that take parameters. An ENTRY
@@ -118,6 +160,11 @@ LINKAGE SECTION.
 01  TU-PREFILL-SECS   COMP-2.         *> Prefill_Phase duration (CB-T1-CB-T0)
 01  TU-DECODE-SECS    COMP-2.         *> Decode_Phase duration (CB-T3-CB-T2)
 01  TU-CONTEXT-LIMIT  BINARY-LONG.    *> Context_Limit (2048)
+*> TU-STATS-PANEL's two throughput figures (tok/s), COMP-2 = C double so a
+*> value below 1 keeps its fraction. Bound BY REFERENCE from the caller's
+*> CB-LIVE-PREFILL-TPS / CB-LIVE-TPS at each per-token rewrite.
+01  TU-PREFILL-TPS    COMP-2.         *> Prefill_Throughput (tok/s)
+01  TU-DECODE-TPS     COMP-2.         *> Generation_Throughput (tok/s)
 
 PROCEDURE DIVISION.
 *> Primary entry: a CALL by the program-id just returns cleanly. Real
@@ -255,6 +302,52 @@ ENTRY "TU-STATUS" USING TU-PROMPT-COUNT TU-EMITTED-COUNT
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
+*> ---- TU-HEADER: the pinned, centered Logo + initial panel + rule ---
+*> Renders the whole M8b Pinned_Header (R2, R4.1). It computes the Logo
+*> block width (the longest trimmed row), derives the clamped centering
+*> left pad once, and for each of the six Logo rows positions the cursor
+*> absolutely with OR-CURSOR-POS (row i, left pad + 1) and writes the
+*> trimmed row at Bright. Row 6 of the art is blank, so it renders as an
+*> empty spacer. It then draws the initial Live_Stats_Panel (both figures
+*> 0, since no counter data exists yet, R4.7) on the panel row and a Dim
+*> separator rule on the separator row. Every byte still leaves through
+*> OR-WRITE / OR-CURSOR-POS, so the TUI holds no escape byte (R6.5); with
+*> the Color_Switch off those router calls write nothing.
+ENTRY "TU-HEADER".
+    PERFORM TU-COMPUTE-LEFTPAD
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 6
+        MOVE TU-IDX TO OR-ROW
+        COMPUTE OR-COL = TU-LEFTPAD + 1
+        CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
+        END-CALL
+        MOVE BN-LOGO-ROWS (TU-IDX) TO OR-TEXT
+        COMPUTE OR-LEN =
+            FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING))
+        MOVE 3 TO OR-INTENSITY
+        MOVE "N" TO OR-NL
+        PERFORM TU-WRITE
+    END-PERFORM
+    MOVE 0 TO TU-PANEL-PRE
+    MOVE 0 TO TU-PANEL-DEC
+    PERFORM TU-EMIT-PANEL
+    PERFORM TU-EMIT-SEPARATOR
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
+*> ---- TU-STATS-PANEL: rewrite the live tok/s panel in place (R4.2) --
+*> Positions the cursor on the panel row and writes both throughputs in a
+*> FIXED-WIDTH layout at the Theme colour (Normal Intensity 2, nothing when
+*> the Color_Switch is off, R4.4/R4.5). Because the layout is fixed width,
+*> an in-place rewrite overwrites the previous figures byte-for-byte with
+*> no erase escape. The caller does OR-CURSOR-SAVE before and
+*> OR-CURSOR-RESTORE after, so the streamed answer's cursor is undisturbed.
+ENTRY "TU-STATS-PANEL" USING TU-PREFILL-TPS TU-DECODE-TPS.
+    MOVE TU-PREFILL-TPS TO TU-PANEL-PRE
+    MOVE TU-DECODE-TPS TO TU-PANEL-DEC
+    PERFORM TU-EMIT-PANEL
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
 *> ==== Helper paragraphs (after the last ENTRY) ======================
 
 *> Read the active OpenBLAS thread count through the BLAS wrapper for the
@@ -318,4 +411,68 @@ TU-EMIT-DECODE-STAT.
     COMPUTE OR-LEN = TU-PTR - 1
     MOVE 2 TO OR-INTENSITY
     MOVE "Y" TO OR-NL
+    PERFORM TU-WRITE.
+
+*> Compute the clamped, centered left pad for the Logo block (R2.2, R2.3).
+*> TU-LOGO-WIDTH is the longest Logo row after trimming trailing spaces,
+*> found by scanning all six rows; the blank sixth row contributes nothing.
+*> The pad is the floor of (UI-COLS - width) / 2 (COBOL integer divide
+*> truncates toward zero, the floor for the non-negative numerator here),
+*> or 0 when the Logo is at least as wide as the terminal.
+TU-COMPUTE-LEFTPAD.
+    MOVE 0 TO TU-LOGO-WIDTH
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 6
+        COMPUTE TU-ROW-WIDTH =
+            FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING))
+        IF TU-ROW-WIDTH > TU-LOGO-WIDTH
+            MOVE TU-ROW-WIDTH TO TU-LOGO-WIDTH
+        END-IF
+    END-PERFORM
+    IF TU-LOGO-WIDTH >= UI-COLS
+        MOVE 0 TO TU-LEFTPAD
+    ELSE
+        COMPUTE TU-LEFTPAD = (UI-COLS - TU-LOGO-WIDTH) / 2
+    END-IF.
+
+*> Build and write the fixed-width Live_Stats_Panel line from TU-PANEL-PRE
+*> / TU-PANEL-DEC on the panel row (R4.1-R4.5). Each COMP-2 is edited into
+*> an 8-byte PIC ZZZZ9.99, MOVEd to a plain PIC X(8) (a numeric-edited item
+*> is not a valid STRING source), then STRINGed WITH the full 8 bytes kept
+*> (no TRIM) so the column layout is constant. OR-CURSOR-POS to (panel row,
+*> 1) then OR-WRITE at Normal Intensity; both write nothing with colour off.
+TU-EMIT-PANEL.
+    MOVE TU-PANEL-PRE TO TU-PANEL-PRE-ED
+    MOVE TU-PANEL-PRE-ED TO TU-PANEL-PRE-TX
+    MOVE TU-PANEL-DEC TO TU-PANEL-DEC-ED
+    MOVE TU-PANEL-DEC-ED TO TU-PANEL-DEC-TX
+    MOVE SPACES TO TU-PANEL-LINE
+    STRING "prefill: " DELIMITED BY SIZE
+           TU-PANEL-PRE-TX DELIMITED BY SIZE
+           " tok/s   decode: " DELIMITED BY SIZE
+           TU-PANEL-DEC-TX DELIMITED BY SIZE
+           " tok/s" DELIMITED BY SIZE
+      INTO TU-PANEL-LINE
+    END-STRING
+    MOVE TU-PANEL-ROW TO OR-ROW
+    MOVE 1 TO OR-COL
+    CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
+    END-CALL
+    MOVE TU-PANEL-LINE TO OR-TEXT
+    MOVE 48 TO OR-LEN
+    MOVE 2 TO OR-INTENSITY
+    MOVE "N" TO OR-NL
+    PERFORM TU-WRITE.
+
+*> Draw the Dim separator rule on the separator row (R2 header block).
+*> Positions the cursor absolutely then writes the existing 64-'=' rule at
+*> Dim Intensity, so the header reads as a block above the scroll region.
+TU-EMIT-SEPARATOR.
+    MOVE TU-SEP-ROW TO OR-ROW
+    MOVE 1 TO OR-COL
+    CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
+    END-CALL
+    MOVE BN-RULE TO OR-TEXT
+    MOVE 64 TO OR-LEN
+    MOVE 1 TO OR-INTENSITY
+    MOVE "N" TO OR-NL
     PERFORM TU-WRITE.
