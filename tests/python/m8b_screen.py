@@ -23,7 +23,10 @@ stays untouched. It interprets:
 
 `strip_escapes` extends the M8a CSI-stripping regex to also remove the two-byte
 ESC7 / ESC8 forms (the M8a regex only matched ESC[... CSI sequences, so it left
-DECSC / DECRC bytes behind). The content assertions reuse it.
+DECSC / DECRC bytes behind) and the M8c OSC sequences (ESC ] ... terminated by
+BEL 0x07 or ST ESC-backslash), so the cursor-colour bytes OR-CURSOR-COLOR emits
+(OSC-12 set / OSC-112 reset) do not pollute the content assertions. The content
+assertions reuse it.
 """
 
 from __future__ import annotations
@@ -40,11 +43,22 @@ ESC = 0x1B
 # The second alternative, ESC7 / ESC8, is the two-byte DECSC / DECRC pair that
 # has no '[' and so is NOT matched by the CSI alternative -- the extension M8b
 # task 5.1 calls for.
-_STRIP = re.compile(rb"\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]|\x1b[78]")
+#
+# The third alternative is an OSC sequence (M8c task 6.1): ESC ] <content>
+# terminated by BEL (0x07) or ST (ESC backslash). Unlike a CSI (ESC [) this has
+# no fixed final-byte range, it runs to an explicit terminator, so OR-CURSOR-COLOR's
+# OSC-12 (ESC]12;#00ff00 BEL) and OSC-112 (ESC]112 BEL) must be matched as a
+# whole. The content run excludes BEL and ESC so an unterminated OSC does not
+# swallow the rest of the stream.
+_STRIP = re.compile(
+    rb"\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]"
+    rb"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
+    rb"|\x1b[78]"
+)
 
 
 def strip_escapes(data: bytes) -> bytes:
-    """Remove every CSI sequence and the two-byte ESC7/ESC8 cursor save/restore."""
+    """Remove every CSI sequence, each OSC sequence, and the two-byte ESC7/ESC8."""
     return _STRIP.sub(b"", data)
 
 
@@ -188,6 +202,23 @@ class Screen:
                 return None  # truncated CSI
             self._csi(bytes(params), buf[j])
             return j + 1
+        if second == 0x5D:  # ']' -> OSC: consume to the terminator, no grid effect.
+            # An OSC sets a terminal property (here the cursor colour); it moves
+            # no cursor and writes no cell. Run to BEL (0x07) or ST (ESC '\').
+            j = i + 2
+            while j < n:
+                if buf[j] == 0x07:  # BEL terminator
+                    return j + 1
+                if buf[j] == ESC:
+                    if j + 1 >= n:
+                        return None  # truncated ST at end-of-chunk
+                    if buf[j + 1] == 0x5C:  # ST == ESC backslash
+                        return j + 2
+                    # An ESC that is not an ST ends the OSC abnormally; stop so
+                    # the stray ESC is re-examined as the start of a new escape.
+                    return j
+                j += 1
+            return None  # truncated OSC at end-of-chunk
         if second == 0x37:  # ESC7 -> DECSC save cursor
             self._saved = (self.cur_row, self.cur_col)
             return i + 2

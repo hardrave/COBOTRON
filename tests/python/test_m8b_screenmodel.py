@@ -20,8 +20,9 @@ a real terminal would show:
   * the conversation rows 9..24 hold exactly the last 16 lines streamed, with the
     earlier lines scrolled off the top of the region (DECSTBM + scroll work).
 
-It also checks `strip_escapes` removes both the M8a CSI forms and the new
-ESC7/ESC8 two-byte cursor save/restore the extended regex must cover.
+It also checks `strip_escapes` removes the M8a CSI forms, the ESC7/ESC8 two-byte
+cursor save/restore, and the M8c OSC sequences (the cursor-colour bytes), and
+that an OSC moves no cursor and changes no grid cell.
 """
 
 from __future__ import annotations
@@ -210,10 +211,68 @@ def check_strip_escapes(run: Run) -> None:
     )
 
 
+def check_osc_sequences(run: Run) -> None:
+    """OSC-12 (set cursor colour) and OSC-112 (reset) must be stripped from the
+    content and must leave the grid and the cursor untouched (M8c task 6.1).
+
+    OR-CURSOR-COLOR emits these as BEL-terminated OSC sequences: ESC]12;#00ff00
+    BEL to set the green cursor, ESC]112 BEL to reset it. An OSC is not a CSI --
+    it runs to an explicit terminator rather than a final byte -- so the screen
+    model treats ESC ] as a consume-to-terminator no-op and strip_escapes removes
+    the whole sequence.
+    """
+    osc12 = ESC + b"]12;#00ff00\x07"  # set the cursor colour (green), BEL-terminated
+    osc112 = ESC + b"]112\x07"  # reset the cursor colour, BEL-terminated
+
+    # Feeding text with the two OSC sequences interleaved must leave exactly the
+    # same grid and cursor as feeding the text with the OSC sequences removed.
+    with_osc = Screen(rows=ROWS, cols=COLS)
+    with_osc.feed(b"AB" + osc12 + b"CD" + osc112 + b"EF")
+    without_osc = Screen(rows=ROWS, cols=COLS)
+    without_osc.feed(b"ABCDEF")
+    run.check(
+        with_osc.rows_text(rstrip=True) == without_osc.rows_text(rstrip=True),
+        "OSC-12/OSC-112 must leave the grid unchanged",
+    )
+    run.check(
+        with_osc.cursor == without_osc.cursor,
+        f"OSC-12/OSC-112 must leave the cursor unchanged: "
+        f"got {with_osc.cursor}, want {without_osc.cursor}",
+    )
+
+    # The ST (ESC backslash) terminator form is also a no-op on the grid.
+    osc12_st = ESC + b"]12;#00ff00" + ESC + b"\\"
+    with_st = Screen(rows=ROWS, cols=COLS)
+    with_st.feed(b"X" + osc12_st + b"Y")
+    without_st = Screen(rows=ROWS, cols=COLS)
+    without_st.feed(b"XY")
+    run.check(
+        with_st.rows_text(rstrip=True) == without_st.rows_text(rstrip=True)
+        and with_st.cursor == without_st.cursor,
+        "an ST-terminated OSC must leave the grid and cursor unchanged",
+    )
+
+    # strip_escapes removes both OSC forms, leaving only the surrounding text.
+    stripped = strip_escapes(b"AB" + osc12 + b"CD" + osc112 + b"EF")
+    run.check(
+        stripped == b"ABCDEF",
+        f"strip_escapes must remove the OSC-12/OSC-112 sequences, got {stripped!r}",
+    )
+    run.check(
+        ESC not in stripped,
+        f"strip_escapes left an escape byte behind: {stripped!r}",
+    )
+    run.check(
+        strip_escapes(b"X" + osc12_st + b"Y") == b"XY",
+        "strip_escapes must remove an ST-terminated OSC sequence",
+    )
+
+
 def main() -> None:
     run = Run()
     check_screen_model(run)
     check_strip_escapes(run)
+    check_osc_sequences(run)
     run.finish(driver_name(__file__))
 
 
