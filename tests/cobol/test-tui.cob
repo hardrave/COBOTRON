@@ -10,7 +10,7 @@
 *>     count/duration and throughput (R13.3, R13.4).
 *> For the banner it also verifies:
 *>   - the banner contains the fixed strings "COBOTRON", "COBOL inference
-*>     core", and "Llama 3.2 1B Instruct" (R9.2);
+*>     engine" (the M8c wording, R5.2), and "Llama 3.2 1B Instruct" (R9.2);
 *>   - the banner contains a Facts_Line "16 layers ... 32 heads ... context
 *>     2048 ... N BLAS threads" with the live thread count N read through
 *>     the BLAS wrapper (R9.4);
@@ -19,10 +19,12 @@
 *> It also covers the M8b full-screen header entries (task 2.1):
 *>   - TU-HEADER with the Color_Switch off renders the Logo art, the panel
 *>     labels/units, and the zeroed figures, and writes no escape byte;
-*>   - TU-HEADER with the Color_Switch ON positions every one of the six
+*>   - TU-HEADER with the Color_Switch ON positions every one of the three
 *>     Logo rows at column (left pad + 1) via a CUP escape, with the left
-*>     pad recomputed here as int((80 - longest-trimmed-Logo-row) / 2) for
-*>     the known 80-column terminal (R2.2, R2.3);
+*>     pad recomputed here as int((80 - display_width) / 2) for the known
+*>     80-column terminal, display_width being the non-continuation-byte
+*>     count of the longest trimmed Logo row (R4.3-R4.5), and writes no
+*>     fourth logo row;
 *>   - TU-STATS-PANEL with both figures zero emits exactly the 48-byte
 *>     fixed-width layout "prefill: ... tok/s   decode: ... tok/s" and no
 *>     escape byte (R4.1, R4.4, R4.5, R4.7).
@@ -122,6 +124,13 @@ WORKING-STORAGE SECTION.
 01 TT-ROW-ED           PIC Z(4)9.
 01 TT-COL-ED           PIC Z(4)9.
 01 TT-NPTR             BINARY-LONG.
+*> Display-column scan of a trimmed Logo row (the non-continuation-byte
+*> count): TT-TRIM holds the trimmed row, TT-TRIM-LEN its byte length,
+*> TT-BIDX the scan cursor, and TT-BYTE-VAL the value (FUNCTION ORD - 1)
+*> of the byte at it.
+01 TT-TRIM             PIC X(192).
+01 TT-TRIM-LEN         BINARY-LONG.
+01 TT-BIDX             BINARY-LONG.
 
 *> The shared UI state the EMIT role sets before calling the TUI entries
 *> (the same EXTERNAL record the router reads when deciding colour on/off).
@@ -253,8 +262,8 @@ CASE-BANNER.
         MOVE "COBOTRON" TO TT-NEEDLE
         MOVE 8 TO TT-NEEDLE-LEN
         PERFORM ASSERT-CONTAINS
-        MOVE "COBOL inference core" TO TT-NEEDLE
-        MOVE 20 TO TT-NEEDLE-LEN
+        MOVE "COBOL inference engine" TO TT-NEEDLE
+        MOVE 22 TO TT-NEEDLE-LEN
         PERFORM ASSERT-CONTAINS
         MOVE "Llama 3.2 1B Instruct" TO TT-NEEDLE
         MOVE 21 TO TT-NEEDLE-LEN
@@ -370,9 +379,11 @@ CASE-HEADER.
     MOVE "HEADER" TO TT-CASE-ENTRY
     PERFORM CAPTURE-CASE
     IF TT-CAP-LEN > 0
-*>      A distinctive run from Logo row 4 ("| |___ ...").
-        MOVE "| |___" TO TT-NEEDLE
-        MOVE 6 TO TT-NEEDLE-LEN
+*>      A block glyph from the new three-row art (U+2588 █ = 3 UTF-8 bytes
+*>      E2 96 88): the logo bytes are written even with colour off, so the
+*>      glyph appears in the capture.
+        MOVE "█" TO TT-NEEDLE
+        MOVE 3 TO TT-NEEDLE-LEN
         PERFORM ASSERT-CONTAINS
         MOVE "prefill:" TO TT-NEEDLE
         MOVE 8 TO TT-NEEDLE-LEN
@@ -395,10 +406,13 @@ CASE-HEADER.
     END-IF.
 
 *> TU-HEADER, Color_Switch ON: the per-row left pad equals
-*> int((80 - logo_width) / 2) with logo_width the longest trimmed Logo row
-*> (R2.2). The CHECK role recomputes that pad from banner.cpy and asserts
-*> the capture contains the CUP sequence ESC[{row};{pad+1}H for every one
-*> of the six Logo rows.
+*> int((80 - display_width) / 2) with display_width the DISPLAY-COLUMN
+*> width (the non-continuation-byte count) of the longest trimmed Logo row
+*> (R4.3-R4.5). The CHECK role recomputes that pad from banner.cpy and
+*> asserts the capture contains the CUP sequence ESC[{row};{pad+1}H for
+*> every one of the three Logo rows -- and, to prove TU-HEADER writes
+*> EXACTLY three logo rows, that no CUP for a fourth logo row at that same
+*> column is present.
 CASE-HEADER-POS.
     MOVE "header-pos" TO TT-CASE-NAME
     MOVE "HDRPOS" TO TT-CASE-ENTRY
@@ -406,10 +420,13 @@ CASE-HEADER-POS.
     IF TT-CAP-LEN > 0
         PERFORM COMPUTE-EXPECTED-LEFTPAD
         COMPUTE TT-COL = TT-LEFTPAD + 1
-        PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 6
+        PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 3
             PERFORM BUILD-CUP-NEEDLE
             PERFORM ASSERT-CONTAINS
         END-PERFORM
+        MOVE 4 TO TT-IDX
+        PERFORM BUILD-CUP-NEEDLE
+        PERFORM ASSERT-NOT-CONTAINS
         PERFORM UNMAP-CASE
     ELSE
         ADD 1 TO TT-FAILS
@@ -564,15 +581,26 @@ BUILD-FACTS.
       INTO TT-FACTS WITH POINTER TT-FACTS-PTR
     END-STRING.
 
-*> Recompute the Logo width (longest trimmed row) and the clamped,
-*> floor-division left pad for the known 80-column terminal, exactly as the
-*> TUI does, so the position assertions compare against an independent
-*> figure rather than against the code under test.
+*> Recompute the Logo DISPLAY width (longest trimmed row in terminal cells)
+*> and the clamped, floor-division left pad for the known 80-column
+*> terminal, exactly as the TUI does, so the position assertions compare
+*> against an independent figure rather than against the code under test.
+*> The display width is the count of bytes that are NOT a UTF-8
+*> continuation byte (value 128..191): each 3-byte glyph and each 1-byte
+*> space counts as one cell, so there is NO divide by 3.
 COMPUTE-EXPECTED-LEFTPAD.
     MOVE 0 TO TT-LOGO-WIDTH
-    PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 6
-        COMPUTE TT-ROW-WIDTH =
+    PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 3
+        MOVE FUNCTION TRIM (BN-LOGO-ROWS (TT-IDX) TRAILING) TO TT-TRIM
+        COMPUTE TT-TRIM-LEN =
             FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TT-IDX) TRAILING))
+        MOVE 0 TO TT-ROW-WIDTH
+        PERFORM VARYING TT-BIDX FROM 1 BY 1 UNTIL TT-BIDX > TT-TRIM-LEN
+            COMPUTE TT-BYTE-VAL = FUNCTION ORD (TT-TRIM (TT-BIDX:1)) - 1
+            IF TT-BYTE-VAL < 128 OR TT-BYTE-VAL > 191
+                ADD 1 TO TT-ROW-WIDTH
+            END-IF
+        END-PERFORM
         IF TT-ROW-WIDTH > TT-LOGO-WIDTH
             MOVE TT-ROW-WIDTH TO TT-LOGO-WIDTH
         END-IF

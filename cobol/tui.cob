@@ -102,18 +102,29 @@ WORKING-STORAGE SECTION.
 01  TU-LIM-TXT      PIC X(16).
 
 *> ---- M8b full-screen header / live-panel work items ----------------
-*> TU-HEADER centers the six-row Logo as a block: TU-LOGO-WIDTH is the
-*> length of the LONGEST Logo row after trimming trailing spaces (about 51
-*> columns, NOT the 64-char PIC field width); TU-ROW-WIDTH holds one row's
-*> trimmed length during the max scan; TU-LEFTPAD is the clamped
+*> TU-HEADER centers the three-row Logo as a block: TU-LOGO-WIDTH is the
+*> DISPLAY-COLUMN width of the LONGEST Logo row after trimming trailing
+*> spaces (its meaning is columns, not bytes; the name is kept). A column
+*> is one rendered terminal cell: the art mixes 3-byte UTF-8 glyphs and
+*> 1-byte ASCII spaces, and each counts as exactly one cell, so the width
+*> is the count of bytes that are NOT a UTF-8 continuation byte (a byte
+*> whose value lies in 128..191, i.e. (byte AND 0xC0) = 0x80) -- there is
+*> NO divide by 3. TU-ROW-WIDTH holds one row's column count during the max
+*> scan; TU-TRIM/TU-TRIM-LEN hold the trimmed row and its byte length for
+*> the per-byte scan; TU-BYTE-IDX/TU-BYTE-VAL are the scan cursor and the
+*> value (FUNCTION ORD - 1) of the byte at it. TU-LEFTPAD is the clamped
 *> floor-division left pad (UI-COLS - TU-LOGO-WIDTH) / 2 applied to every
 *> row (COBOL integer divide truncates toward zero = floor here), 0 when
 *> the Logo is at least as wide as the terminal. Fixed layout rows mirror
-*> banner.cpy's six-row Logo: Logo rows 1..6, panel row 7, separator row 8
-*> (Header_Height 8 = 6 logo + 1 panel + 1 separator).
+*> banner.cpy's three-row Logo: Logo rows 1..3, panel row 7, separator
+*> row 8.
 01  TU-LEFTPAD      BINARY-LONG.
 01  TU-LOGO-WIDTH   BINARY-LONG.
 01  TU-ROW-WIDTH    BINARY-LONG.
+01  TU-TRIM         PIC X(192).
+01  TU-TRIM-LEN     BINARY-LONG.
+01  TU-BYTE-IDX     BINARY-LONG.
+01  TU-BYTE-VAL     BINARY-LONG.
 01  TU-PANEL-ROW    BINARY-LONG VALUE 7.
 01  TU-SEP-ROW      BINARY-LONG VALUE 8.
 
@@ -188,9 +199,10 @@ ENTRY "TU-BANNER".
     MOVE "Y" TO OR-NL
     PERFORM TU-WRITE
     PERFORM TU-EMIT-RULE
-    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 6
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 3
         MOVE BN-LOGO-ROWS (TU-IDX) TO OR-TEXT
-        MOVE 64 TO OR-LEN
+        COMPUTE OR-LEN =
+            FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING))
         MOVE 3 TO OR-INTENSITY
         MOVE "Y" TO OR-NL
         PERFORM TU-WRITE
@@ -304,18 +316,22 @@ ENTRY "TU-STATUS" USING TU-PROMPT-COUNT TU-EMITTED-COUNT
 
 *> ---- TU-HEADER: the pinned, centered Logo + initial panel + rule ---
 *> Renders the whole M8b Pinned_Header (R2, R4.1). It computes the Logo
-*> block width (the longest trimmed row), derives the clamped centering
-*> left pad once, and for each of the six Logo rows positions the cursor
-*> absolutely with OR-CURSOR-POS (row i, left pad + 1) and writes the
-*> trimmed row at Bright. Row 6 of the art is blank, so it renders as an
-*> empty spacer. It then draws the initial Live_Stats_Panel (both figures
-*> 0, since no counter data exists yet, R4.7) on the panel row and a Dim
-*> separator rule on the separator row. Every byte still leaves through
-*> OR-WRITE / OR-CURSOR-POS, so the TUI holds no escape byte (R6.5); with
-*> the Color_Switch off those router calls write nothing.
+*> block DISPLAY width (the longest trimmed row in terminal cells), derives
+*> the clamped centering left pad once, and for each of the three Logo rows
+*> positions the cursor absolutely with OR-CURSOR-POS (row i, left pad + 1)
+*> and writes the trimmed row at Bright. The R4 trap: the column argument
+*> uses TU-LEFTPAD (a display-COLUMN count), but OR-LEN is the trimmed
+*> row's BYTE length (FUNCTION LENGTH of the trim, generally larger than
+*> the display width because each 3-byte glyph spans three bytes), because
+*> OR-WRITE emits OR-TEXT (1:OR-LEN) raw bytes. It then draws the initial
+*> Live_Stats_Panel (both figures 0, since no counter data exists yet,
+*> R4.7) on the panel row and a Dim separator rule on the separator row.
+*> Every byte still leaves through OR-WRITE / OR-CURSOR-POS, so the TUI
+*> holds no escape byte (R6.5); with the Color_Switch off those router
+*> calls write nothing.
 ENTRY "TU-HEADER".
     PERFORM TU-COMPUTE-LEFTPAD
-    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 6
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 3
         MOVE TU-IDX TO OR-ROW
         COMPUTE OR-COL = TU-LEFTPAD + 1
         CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
@@ -413,17 +429,33 @@ TU-EMIT-DECODE-STAT.
     MOVE "Y" TO OR-NL
     PERFORM TU-WRITE.
 
-*> Compute the clamped, centered left pad for the Logo block (R2.2, R2.3).
-*> TU-LOGO-WIDTH is the longest Logo row after trimming trailing spaces,
-*> found by scanning all six rows; the blank sixth row contributes nothing.
-*> The pad is the floor of (UI-COLS - width) / 2 (COBOL integer divide
+*> Compute the clamped, centered left pad for the Logo block (R4.3-R4.5).
+*> TU-LOGO-WIDTH is the longest Logo row measured in DISPLAY COLUMNS after
+*> trimming trailing spaces, found by scanning all three rows. The art
+*> mixes 3-byte UTF-8 glyphs and 1-byte ASCII spaces, so the display width
+*> is the count of bytes that start a cell -- every byte that is NOT a
+*> UTF-8 continuation byte (a continuation byte has value 128..191, i.e.
+*> (byte AND 0xC0) = 0x80). Each 3-byte glyph contributes 1 (its lead byte
+*> 0xE2; the two continuation bytes are skipped) and each space contributes
+*> 1, so the total equals the terminal-cell count with NO divide by 3. The
+*> pad is the floor of (UI-COLS - width) / 2 (COBOL integer divide
 *> truncates toward zero, the floor for the non-negative numerator here),
 *> or 0 when the Logo is at least as wide as the terminal.
 TU-COMPUTE-LEFTPAD.
     MOVE 0 TO TU-LOGO-WIDTH
-    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 6
-        COMPUTE TU-ROW-WIDTH =
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 3
+        MOVE FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING) TO TU-TRIM
+        COMPUTE TU-TRIM-LEN =
             FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING))
+        MOVE 0 TO TU-ROW-WIDTH
+        PERFORM VARYING TU-BYTE-IDX FROM 1 BY 1
+                UNTIL TU-BYTE-IDX > TU-TRIM-LEN
+            COMPUTE TU-BYTE-VAL =
+                FUNCTION ORD (TU-TRIM (TU-BYTE-IDX:1)) - 1
+            IF TU-BYTE-VAL < 128 OR TU-BYTE-VAL > 191
+                ADD 1 TO TU-ROW-WIDTH
+            END-IF
+        END-PERFORM
         IF TU-ROW-WIDTH > TU-LOGO-WIDTH
             MOVE TU-ROW-WIDTH TO TU-LOGO-WIDTH
         END-IF
