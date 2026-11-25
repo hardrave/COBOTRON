@@ -116,8 +116,8 @@ WORKING-STORAGE SECTION.
 *> floor-division left pad (UI-COLS - TU-LOGO-WIDTH) / 2 applied to every
 *> row (COBOL integer divide truncates toward zero = floor here), 0 when
 *> the Logo is at least as wide as the terminal. Fixed layout rows mirror
-*> banner.cpy's three-row Logo: Logo rows 1..3, panel row 7, separator
-*> row 8.
+*> banner.cpy's three-row Logo plus the two restored lines: Logo rows 1..3,
+*> Title_Line row 4, Model_Line row 5, panel row 6, separator row 7.
 01  TU-LEFTPAD      BINARY-LONG.
 01  TU-LOGO-WIDTH   BINARY-LONG.
 01  TU-ROW-WIDTH    BINARY-LONG.
@@ -125,8 +125,10 @@ WORKING-STORAGE SECTION.
 01  TU-TRIM-LEN     BINARY-LONG.
 01  TU-BYTE-IDX     BINARY-LONG.
 01  TU-BYTE-VAL     BINARY-LONG.
-01  TU-PANEL-ROW    BINARY-LONG VALUE 7.
-01  TU-SEP-ROW      BINARY-LONG VALUE 8.
+01  TU-TITLE-ROW    BINARY-LONG VALUE 4.
+01  TU-MODEL-ROW    BINARY-LONG VALUE 5.
+01  TU-PANEL-ROW    BINARY-LONG VALUE 6.
+01  TU-SEP-ROW      BINARY-LONG VALUE 7.
 
 *> The Live_Stats_Panel figures to render (set from TU-STATS-PANEL's
 *> LINKAGE parameters, or to 0 for TU-HEADER's initial panel) and their
@@ -323,9 +325,12 @@ ENTRY "TU-STATUS" USING TU-PROMPT-COUNT TU-EMITTED-COUNT
 *> uses TU-LEFTPAD (a display-COLUMN count), but OR-LEN is the trimmed
 *> row's BYTE length (FUNCTION LENGTH of the trim, generally larger than
 *> the display width because each 3-byte glyph spans three bytes), because
-*> OR-WRITE emits OR-TEXT (1:OR-LEN) raw bytes. It then draws the initial
-*> Live_Stats_Panel (both figures 0, since no counter data exists yet,
-*> R4.7) on the panel row and a Dim separator rule on the separator row.
+*> OR-WRITE emits OR-TEXT (1:OR-LEN) raw bytes. It then draws the restored
+*> Title_Line (BN-TITLE at Bright) on row 4 and Model_Line (BN-MODEL at
+*> Normal) on row 5, both left-aligned at column 1 (R5.1, R5.3), then the
+*> initial Live_Stats_Panel (both figures 0, since no counter data exists
+*> yet, R4.7) on the panel row and a Dim separator rule on the separator
+*> row.
 *> Every byte still leaves through OR-WRITE / OR-CURSOR-POS, so the TUI
 *> holds no escape byte (R6.5); with the Color_Switch off those router
 *> calls write nothing.
@@ -343,6 +348,8 @@ ENTRY "TU-HEADER".
         MOVE "N" TO OR-NL
         PERFORM TU-WRITE
     END-PERFORM
+    PERFORM TU-EMIT-TITLE
+    PERFORM TU-EMIT-MODEL
     MOVE 0 TO TU-PANEL-PRE
     MOVE 0 TO TU-PANEL-DEC
     PERFORM TU-EMIT-PANEL
@@ -465,6 +472,35 @@ TU-COMPUTE-LEFTPAD.
     ELSE
         COMPUTE TU-LEFTPAD = (UI-COLS - TU-LOGO-WIDTH) / 2
     END-IF.
+
+*> Draw the Title_Line on row 4, left-aligned at column 1 (R5.1, R5.3).
+*> Positions the cursor absolutely then writes the trimmed BN-TITLE at
+*> Bright Intensity, no trailing newline (the pinned header is placed by
+*> absolute CUP, not by line flow); with the Color_Switch off OR-CURSOR-POS
+*> writes nothing and OR-WRITE writes the bare text.
+TU-EMIT-TITLE.
+    MOVE TU-TITLE-ROW TO OR-ROW
+    MOVE 1 TO OR-COL
+    CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
+    END-CALL
+    MOVE BN-TITLE TO OR-TEXT
+    COMPUTE OR-LEN = FUNCTION LENGTH (FUNCTION TRIM (BN-TITLE TRAILING))
+    MOVE 3 TO OR-INTENSITY
+    MOVE "N" TO OR-NL
+    PERFORM TU-WRITE.
+
+*> Draw the Model_Line on row 5, left-aligned at column 1 (R5.1, R5.3).
+*> Same absolute placement as the Title_Line but at Normal Intensity.
+TU-EMIT-MODEL.
+    MOVE TU-MODEL-ROW TO OR-ROW
+    MOVE 1 TO OR-COL
+    CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
+    END-CALL
+    MOVE BN-MODEL TO OR-TEXT
+    COMPUTE OR-LEN = FUNCTION LENGTH (FUNCTION TRIM (BN-MODEL TRAILING))
+    MOVE 2 TO OR-INTENSITY
+    MOVE "N" TO OR-NL
+    PERFORM TU-WRITE.
 
 *> Build and write the fixed-width Live_Stats_Panel line from TU-PANEL-PRE
 *> / TU-PANEL-DEC on the panel row (R4.1-R4.5). Each COMP-2 is edited into

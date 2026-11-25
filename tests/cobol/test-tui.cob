@@ -397,6 +397,20 @@ CASE-HEADER.
         MOVE "0.00" TO TT-NEEDLE
         MOVE 4 TO TT-NEEDLE-LEN
         PERFORM ASSERT-CONTAINS
+*>      The restored Title_Line and Model_Line (R5.1): the full title
+*>      wording and the model name appear in the header capture, between
+*>      the Logo and the panel. Their first-column placement is proven by
+*>      the CUP escapes in CASE-HEADER-POS (colour off emits no CUP).
+        MOVE "COBOTRON  -  COBOL inference engine" TO TT-NEEDLE
+        MOVE 35 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+        MOVE "Llama 3.2 1B Instruct" TO TT-NEEDLE
+        MOVE 21 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
+*>      The separator rule still renders (a run of '=' from BN-RULE).
+        MOVE "========" TO TT-NEEDLE
+        MOVE 8 TO TT-NEEDLE-LEN
+        PERFORM ASSERT-CONTAINS
         PERFORM ASSERT-NO-ESC
         PERFORM UNMAP-CASE
     ELSE
@@ -427,6 +441,17 @@ CASE-HEADER-POS.
         MOVE 4 TO TT-IDX
         PERFORM BUILD-CUP-NEEDLE
         PERFORM ASSERT-NOT-CONTAINS
+*>      The restored Title_Line (row 4) and Model_Line (row 5) are
+*>      left-aligned at column 1 (R5.1, R5.3): assert the CUP escapes
+*>      ESC[4;1H and ESC[5;1H, which sit on the rows between the Logo
+*>      (rows 1..3) and the panel (row 6).
+        MOVE 1 TO TT-COL
+        MOVE 4 TO TT-IDX
+        PERFORM BUILD-CUP-NEEDLE
+        PERFORM ASSERT-CONTAINS
+        MOVE 5 TO TT-IDX
+        PERFORM BUILD-CUP-NEEDLE
+        PERFORM ASSERT-CONTAINS
         PERFORM UNMAP-CASE
     ELSE
         ADD 1 TO TT-FAILS
