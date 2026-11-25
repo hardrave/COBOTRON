@@ -247,7 +247,7 @@ request passed `BY VALUE SIZE 8` because an `ioctl` request is an
 ### `PF-RAW-MODE` / `PF-COOKED-MODE` — terminal mode
 
 Each takes no parameters and uses the COBOL `SYSTEM` built-in, not a C symbol:
-`CALL "SYSTEM" USING "stty raw -echo opost onlcr"` and
+`CALL "SYSTEM" USING "stty raw -echo opost onlcr isig quit undef susp undef"` and
 `CALL "SYSTEM" USING "stty sane"`. `SYSTEM` returns the command's exit status; a
 non-zero status → `-1`, mode left as it was. The literal `SYSTEM` is uppercase,
 so the FFI audit treats it as a COBOL program-id and does not flag it.
@@ -255,9 +255,15 @@ so the FFI audit treats it as a COBOL program-id and does not flag it.
 `stty raw` turns off OPOST (output post-processing), so a bare `\n` the Streamer
 writes does not return the cursor to column 0 and each answer line steps one
 column right (the staircase). The extra `opost onlcr` tokens turn output
-post-processing back on and map each `\n` to carriage-return-plus-`\n`. They
-change only output flags: the input flags `raw` set are untouched (the query
-`ACCEPT` still reads a line) and ISIG stays off (still no mid-answer interrupt).
+post-processing back on and map each `\n` to carriage-return-plus-`\n`.
+
+`raw` also clears ISIG, which disables the signal-generating keys. The trailing
+`isig quit undef susp undef` tokens re-enable signal processing but keep only
+`^C`: `isig` turns ISIG back on so keyboard `^C` delivers SIGINT and quits;
+`quit undef` disables `^\` so it cannot core-dump the process; `susp undef`
+disables `^Z` so it cannot suspend onto a stranded alternate screen. The input
+flags otherwise stay as `raw` set them (the query `ACCEPT` still reads a line)
+and the output flags are unchanged.
 
 ### `PF-DISCARD-INPUT` — drop pending unread input
 

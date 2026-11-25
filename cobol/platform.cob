@@ -347,7 +347,11 @@ ENTRY "PF-TERM-SIZE" USING PF-ROWS PF-COLS.
 *> ---- PF-RAW-MODE: put the terminal in raw, no-echo mode ------------
 ENTRY "PF-RAW-MODE".
     *> stty via the SYSTEM built-in; a non-zero status leaves mode as is.
-    CALL "SYSTEM" USING "stty raw -echo opost onlcr" RETURNING PF-SYS-RC
+    *> isig re-enables the signal chars raw cleared, so ^C delivers SIGINT;
+    *> quit undef disables ^\ (no core dump); susp undef disables ^Z (no
+    *> suspend onto a stranded alt screen); raw -echo opost onlcr keep
+    *> no-canonical no-echo input and the anti-staircase output post-proc.
+    CALL "SYSTEM" USING "stty raw -echo opost onlcr isig quit undef susp undef" RETURNING PF-SYS-RC
     END-CALL
     IF PF-SYS-RC NOT = 0
         MOVE -1 TO RETURN-CODE
