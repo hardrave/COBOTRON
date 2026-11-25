@@ -69,7 +69,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-m8-tui-checks test-m8 test-m8b-screenmodel \
         test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
         test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour \
-        test-m8b-router-scan test-m8b
+        test-m8b-router-scan test-m8b test-m8c-cursor-colour
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -767,6 +767,17 @@ test-m8b: ## Full M8b gate: six full-screen pty checks + router-invariant scan +
 	    exit 1; \
 	fi; \
 	echo "M8B TESTS: all passed"
+
+# test-m8c-cursor-colour (M8c task 6.4): the green-cursor pty check. RUNS THE
+# MODEL under a real pseudo-terminal (its own 180-second watchdog lives in the
+# ModelPty harness), so it is a checkpoint cost, not a per-task gate.
+# build/cobotron is a real prerequisite (a changed runtime source relinks the
+# binary before the check runs). A colour-on run asserts the OSC-12 set is
+# written while running and the OSC-112 reset on teardown (R10.5); a --no-color
+# run asserts neither OSC sequence and no ESC byte at all (R10.6). First proves
+# the set/reset assertions FAIL on a task-4.3-reverted capture (prove-it-bites).
+test-m8c-cursor-colour: build/cobotron ## Checkpoint: green cursor set while running, reset on teardown; none under --no-color (R10.5, R10.6)
+	@bash tests/integration/m8c-cursor-colour.sh
 
 build/test-toolchain: tests/cobol/test-toolchain.cob
 	@mkdir -p $(@D)
