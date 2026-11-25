@@ -37,6 +37,9 @@
 01  OR-BOTTOM      BINARY-LONG.
 01  OR-ROW         BINARY-LONG.
 01  OR-COL         BINARY-LONG.
+*> OR-CURSOR-COLOR's mode (M8c): 1 = set the green cursor colour (OSC 12),
+*> 0 = reset it to the terminal default (OSC 112).
+01  OR-CC-MODE     BINARY-LONG.
 
 *> ==== Streamer (STREAMER, ST-) arguments ====
 *> ST-FEED consumes one token's raw UTF-8 bytes: ST-IN(1:ST-IN-LEN). ST-IN

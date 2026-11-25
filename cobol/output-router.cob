@@ -54,6 +54,10 @@ WORKING-STORAGE SECTION.
 *> only here (the router invariant, R2.5).
 01  OR-ESC          PIC X VALUE X"1B".
 01  OR-NEWLINE      PIC X VALUE X"0A".
+*> The BEL byte (0x07) terminates an OSC (Operating System Command)
+*> sequence. OR-CURSOR-COLOR writes OSC sequences (ESC ] ... BEL), which
+*> set/reset the cursor colour; BEL lives only here with the escape byte.
+01  OR-BEL           PIC X VALUE X"07".
 
 *> Scratch for building the DECSTBM (OR-SCROLL-REGION) and CUP
 *> (OR-CURSOR-POS) numeric parameters, the M6 CB-SEC-ED / M8a TU-TPS-ED
@@ -104,6 +108,9 @@ LINKAGE SECTION.
 01  OR-BOTTOM      BINARY-LONG.
 01  OR-ROW         BINARY-LONG.
 01  OR-COL         BINARY-LONG.
+*> OR-CURSOR-COLOR's mode: 1 = set the green cursor colour, 0 = reset it
+*> to the terminal default. The caller mirrors this in ui-args.cpy.
+01  OR-CC-MODE     BINARY-LONG.
 
 PROCEDURE DIVISION.
 *> Primary entry: a CALL by the program-id just returns cleanly. Real
@@ -215,6 +222,15 @@ ENTRY "OR-CURSOR-RESTORE".
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
+*> ---- OR-CURSOR-COLOR: set or reset the cursor colour ---------------
+*> Mode 1 sets the green cursor (OSC 12), mode 0 resets it to the terminal
+*> default (OSC 112). Writes nothing when the Color_Switch is off (R7.2,
+*> R7.3).
+ENTRY "OR-CURSOR-COLOR" USING OR-CC-MODE.
+    PERFORM OR-EMIT-CURSOR-COLOR
+    MOVE 0 TO RETURN-CODE
+    GOBACK.
+
 *> ==== Helper paragraphs (after the last ENTRY) ======================
 *> OR-EMIT-OPEN / OR-EMIT-CLOSE are the only places an escape byte is
 *> written. They are PERFORMed, never fallen into, because every ENTRY
@@ -321,4 +337,19 @@ OR-EMIT-CURSOR-SAVE.
 OR-EMIT-CURSOR-RESTORE.
     IF UI-COLOR-SWITCH = "Y"
         DISPLAY OR-ESC "8" WITH NO ADVANCING
+    END-IF.
+
+*> Set or reset the cursor colour. This is an OSC (Operating System
+*> Command) sequence: ESC ] <code> ... terminated by the BEL byte (0x07),
+*> NOT a CSI ESC [ form. Mode 1 writes OSC 12 setting the cursor to the
+*> green #00ff00 (matching the theme's SGR 32 foreground); any other mode
+*> writes OSC 112 resetting the cursor colour to the terminal default.
+*> Nothing when the Color_Switch is off (R7.2, R7.3).
+OR-EMIT-CURSOR-COLOR.
+    IF UI-COLOR-SWITCH = "Y"
+        IF OR-CC-MODE = 1
+            DISPLAY OR-ESC "]12;#00ff00" OR-BEL WITH NO ADVANCING
+        ELSE
+            DISPLAY OR-ESC "]112" OR-BEL WITH NO ADVANCING
+        END-IF
     END-IF.

@@ -62,11 +62,13 @@ WORKING-STORAGE SECTION.
 01 TR-CASE-TEXT        PIC X(32).
 01 TR-CASE-NAME        PIC X(24).
 01 TR-CASE-SHAPE       BINARY-LONG.     *> cursor shape 0/1 (EMITC only)
+01 TR-CASE-MODE        BINARY-LONG.     *> cursor-colour mode 0/1 (EMITCC)
 
 *> digits for building the command line ("1".."3")
 01 TR-DIG-THEME        PIC 9.
 01 TR-DIG-INT          PIC 9.
 01 TR-DIG-SHAPE        PIC 9.
+01 TR-DIG-MODE         PIC 9.
 
 *> ---- M8b full-screen escape cases (task 1.1) ------------------------
 *> One shared record drives the seven new OR- entries: the EMIT-role verb,
@@ -98,6 +100,7 @@ WORKING-STORAGE SECTION.
 *> test fails if the router disagrees with these).
 01 TR-ESC              PIC X.
 01 TR-LF               PIC X.
+01 TR-BEL              PIC X.
 01 TR-EXP              PIC X(256).
 01 TR-EXP-PTR          BINARY-LONG.
 01 TR-EXP-LEN          BINARY-LONG.
@@ -148,6 +151,7 @@ MAIN.
 *> CHECK role: build the escape/newline bytes, run the cases, report.
     MOVE FUNCTION CHAR (28) TO TR-ESC
     MOVE FUNCTION CHAR (11) TO TR-LF
+    MOVE FUNCTION CHAR (8) TO TR-BEL
     MOVE 0 TO TR-FAILS
 
     PERFORM CASE-COLOR-OFF-OPEN
@@ -166,6 +170,10 @@ MAIN.
     PERFORM CASE-FS-CURSOR-POS
     PERFORM CASE-FS-CURSOR-SAVE
     PERFORM CASE-FS-CURSOR-RESTORE
+    PERFORM CASE-CC-ON-SET
+    PERFORM CASE-CC-ON-RESET
+    PERFORM CASE-CC-OFF-SET
+    PERFORM CASE-CC-OFF-RESET
     PERFORM CLEANUP
 
     IF TR-FAILS > 0
@@ -252,6 +260,13 @@ EMIT-ROLE.
             DISPLAY "." WITH NO ADVANCING
         WHEN "EMITCR"
             CALL "OR-CURSOR-RESTORE"
+            END-CALL
+            DISPLAY "." WITH NO ADVANCING
+    *> Cursor-colour case (M8c): TR-A3 is the mode (0/1). Same trailing "."
+    *> sentinel so a colour-off capture is never a zero-length file.
+        WHEN "EMITCC"
+            COMPUTE OR-CC-MODE = FUNCTION NUMVAL (TR-A3)
+            CALL "OR-CURSOR-COLOR" USING OR-CC-MODE
             END-CALL
             DISPLAY "." WITH NO ADVANCING
     END-EVALUATE.
@@ -715,6 +730,88 @@ BUILD-FS-EXPECTED.
         STRING TR-FS-SEQ (1:TR-FS-SEQ-LEN) DELIMITED BY SIZE
           INTO TR-EXP WITH POINTER TR-EXP-PTR
         END-STRING
+    END-IF
+    STRING "." DELIMITED BY SIZE
+      INTO TR-EXP WITH POINTER TR-EXP-PTR
+    END-STRING
+    COMPUTE TR-EXP-LEN = TR-EXP-PTR - 1.
+
+*> ==== Cursor-colour cases (M8c, task 4.1) ===========================
+*> OR-CURSOR-COLOR writes OSC sequences (ESC ] ... BEL), not CSI. With the
+*> Color_Switch on, mode 1 emits exactly ESC]12;#00ff00 then BEL and mode 0
+*> emits exactly ESC]112 then BEL; with it off neither writes an escape
+*> byte. Each capture ends in the "." sentinel so a colour-off capture is
+*> never a zero-length file PF-MAP-FILE would reject.
+
+*> Colour on, OR-CURSOR-COLOR mode 1: the green set ESC]12;#00ff00 BEL (R7.1).
+CASE-CC-ON-SET.
+    MOVE "cc-on-set" TO TR-CASE-NAME
+    MOVE "Y" TO TR-CASE-COLOR
+    MOVE 1 TO TR-CASE-MODE
+    PERFORM BUILD-CC-COMMAND
+    PERFORM BUILD-CC-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Colour on, OR-CURSOR-COLOR mode 0: the reset ESC]112 BEL (R7.1).
+CASE-CC-ON-RESET.
+    MOVE "cc-on-reset" TO TR-CASE-NAME
+    MOVE "Y" TO TR-CASE-COLOR
+    MOVE 0 TO TR-CASE-MODE
+    PERFORM BUILD-CC-COMMAND
+    PERFORM BUILD-CC-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Colour off, OR-CURSOR-COLOR mode 1: no escape byte, only the sentinel (R7.3).
+CASE-CC-OFF-SET.
+    MOVE "cc-off-set" TO TR-CASE-NAME
+    MOVE "N" TO TR-CASE-COLOR
+    MOVE 1 TO TR-CASE-MODE
+    PERFORM BUILD-CC-COMMAND
+    PERFORM BUILD-CC-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Colour off, OR-CURSOR-COLOR mode 0: no escape byte, only the sentinel (R7.3).
+CASE-CC-OFF-RESET.
+    MOVE "cc-off-reset" TO TR-CASE-NAME
+    MOVE "N" TO TR-CASE-COLOR
+    MOVE 0 TO TR-CASE-MODE
+    PERFORM BUILD-CC-COMMAND
+    PERFORM BUILD-CC-EXPECTED
+    PERFORM COMPARE-CAPTURE.
+
+*> Build "EMITCC <color> <mode> > build/to-out.bin" for a cursor-colour case.
+BUILD-CC-COMMAND.
+    MOVE TR-CASE-MODE TO TR-DIG-MODE
+    MOVE SPACES TO TR-CMD
+    MOVE 1 TO TR-CMD-PTR
+    STRING "build/test-output-router EMITCC " DELIMITED BY SIZE
+           TR-CASE-COLOR DELIMITED BY SIZE
+           " " DELIMITED BY SIZE
+           TR-DIG-MODE DELIMITED BY SIZE
+           " > build/to-out.bin" DELIMITED BY SIZE
+      INTO TR-CMD WITH POINTER TR-CMD-PTR
+    END-STRING.
+
+*> Expected cursor-colour bytes: when colour is on, the OSC set for mode 1
+*> (ESC]12;#00ff00 BEL) or the OSC reset for mode 0 (ESC]112 BEL); then the
+*> "." sentinel. Built independently of the router (its own oracle).
+BUILD-CC-EXPECTED.
+    MOVE SPACES TO TR-EXP
+    MOVE 1 TO TR-EXP-PTR
+    IF TR-CASE-COLOR = "Y"
+        IF TR-CASE-MODE = 1
+            STRING TR-ESC DELIMITED BY SIZE
+                   "]12;#00ff00" DELIMITED BY SIZE
+                   TR-BEL DELIMITED BY SIZE
+              INTO TR-EXP WITH POINTER TR-EXP-PTR
+            END-STRING
+        ELSE
+            STRING TR-ESC DELIMITED BY SIZE
+                   "]112" DELIMITED BY SIZE
+                   TR-BEL DELIMITED BY SIZE
+              INTO TR-EXP WITH POINTER TR-EXP-PTR
+            END-STRING
+        END-IF
     END-IF
     STRING "." DELIMITED BY SIZE
       INTO TR-EXP WITH POINTER TR-EXP-PTR
