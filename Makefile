@@ -69,7 +69,8 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-m8-tui-checks test-m8 test-m8b-screenmodel \
         test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
         test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour \
-        test-m8b-router-scan test-m8b test-m8c-cursor-colour test-m8c-ctrl-c
+        test-m8b-router-scan test-m8b test-m8c-cursor-colour test-m8c-ctrl-c \
+        test-m8c
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -794,6 +795,40 @@ test-m8c-cursor-colour: build/cobotron ## Checkpoint: green cursor set while run
 # isig-reverted (no-SIGINT) capture (prove-it-bites).
 test-m8c-ctrl-c: build/cobotron ## Checkpoint: Ctrl-C under the launcher quits with a clean terminal teardown (R10.3, R10.4, R6.2)
 	@bash tests/integration/m8c-ctrl-c.sh
+
+# test-m8c (M8c task 7): the M8c checkpoint / milestone gate (the M8c_Gate). It
+# builds build/cobotron once up front, one at a time (never a parallel COBOL
+# build), then runs every M8c check through SUBMAKE, collecting failures and
+# failing if any one fails: the six M8b full-screen pty checks (migrated to the
+# three-row header geometry), the two new M8c pty checks (green cursor, Ctrl-C),
+# the migrated M8a TUI pty check, the router-invariant scan (now covering the new
+# OSC bytes, R10.7), the FFI audit (proving the stty-string edit added no foreign
+# call and no PF- entry, R10.7), the layout and router property tests at the FULL
+# profile (COBOTRON_PBT=full -- Property 1 centering and Property 2 cursor-colour
+# gating), and the Plain_Mode byte-parity check (Property 3 / R10.8). The pty and
+# property checks run the model under a real pseudo-terminal at the full profile,
+# so this is a checkpoint/gate cost, never a per-task target. Prints
+# M8C TESTS: all passed only when every check passed.
+test-m8c: ## Full M8c gate: migrated M8b pty checks + green cursor + Ctrl-C + M8a TUI + router scan + FFI audit + full properties + byte parity
+	@"$(SUBMAKE)" -s --no-print-directory build/cobotron \
+	    || { echo "M8C TESTS: FAILED: build build/cobotron"; exit 1; }
+	@failed=""; \
+	for t in test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
+	         test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour \
+	         test-m8c-cursor-colour test-m8c-ctrl-c test-m8-tui; do \
+	    "$(SUBMAKE)" --no-print-directory $$t || failed="$$failed $$t"; \
+	done; \
+	"$(SUBMAKE)" -s --no-print-directory test-m8b-router-scan || failed="$$failed router-scan"; \
+	"$(SUBMAKE)" -s --no-print-directory test-ffi-audit || failed="$$failed ffi-audit"; \
+	for d in test_m8b_layout_props test_m8b_router_props; do \
+	    COBOTRON_PBT=full $(PY) tests/python/$$d.py || failed="$$failed $$d"; \
+	done; \
+	"$(SUBMAKE)" -s --no-print-directory test-m8-byte-parity || failed="$$failed test-m8-byte-parity"; \
+	if [ -n "$$failed" ]; then \
+	    echo "M8C TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	echo "M8C TESTS: all passed"
 
 build/test-toolchain: tests/cobol/test-toolchain.cob
 	@mkdir -p $(@D)

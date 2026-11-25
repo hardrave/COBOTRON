@@ -1,0 +1,278 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Grow `banner.cpy` to three wide rows and center by display column": [
+      {
+        "executionId": "0c63fcc7-f8be-4e3f-9cca-f612e3b70083",
+        "chatSessionId": "sess_97e50bc0-e853-4f93-a6e8-9cbd69ce15da",
+        "timestamp": 1795604863650
+      },
+      {
+        "executionId": "0c63fcc7-f8be-4e3f-9cca-f612e3b70083",
+        "chatSessionId": "sess_97e50bc0-e853-4f93-a6e8-9cbd69ce15da",
+        "timestamp": 1795605270211
+      }
+    ],
+    "1.2 Update the layout property harness to three rows and re-prove Property 1": [
+      {
+        "executionId": "0c63fcc7-f8be-4e3f-9cca-f612e3b70083",
+        "chatSessionId": "sess_97e50bc0-e853-4f93-a6e8-9cbd69ce15da",
+        "timestamp": 1795605273434
+      },
+      {
+        "executionId": "0c63fcc7-f8be-4e3f-9cca-f612e3b70083",
+        "chatSessionId": "sess_97e50bc0-e853-4f93-a6e8-9cbd69ce15da",
+        "timestamp": 1795605484732
+      }
+    ],
+    "1. New banner storage and display-column centering": [
+      {
+        "executionId": "0c63fcc7-f8be-4e3f-9cca-f612e3b70083",
+        "chatSessionId": "sess_97e50bc0-e853-4f93-a6e8-9cbd69ce15da",
+        "timestamp": 1795605484789
+      }
+    ],
+    "2.1 Restore the Title_Line and Model_Line and move the panel/separator rows": [
+      {
+        "executionId": "a78393ce-2347-4103-859b-98651ab7da5f",
+        "chatSessionId": "sess_e71ade4d-9a24-4d5a-b09c-0de6b67cbc04",
+        "timestamp": 1795606024351
+      },
+      {
+        "executionId": "a78393ce-2347-4103-859b-98651ab7da5f",
+        "chatSessionId": "sess_e71ade4d-9a24-4d5a-b09c-0de6b67cbc04",
+        "timestamp": 1795606236433
+      }
+    ],
+    "2.2 Recompute the main-program geometry and the scroll-region top": [
+      {
+        "executionId": "a78393ce-2347-4103-859b-98651ab7da5f",
+        "chatSessionId": "sess_e71ade4d-9a24-4d5a-b09c-0de6b67cbc04",
+        "timestamp": 1795606239306
+      },
+      {
+        "executionId": "a78393ce-2347-4103-859b-98651ab7da5f",
+        "chatSessionId": "sess_e71ade4d-9a24-4d5a-b09c-0de6b67cbc04",
+        "timestamp": 1795606310141
+      }
+    ],
+    "2. Header layout and geometry": [
+      {
+        "executionId": "a78393ce-2347-4103-859b-98651ab7da5f",
+        "chatSessionId": "sess_e71ade4d-9a24-4d5a-b09c-0de6b67cbc04",
+        "timestamp": 1795606310187
+      }
+    ],
+    "3.1 Put the `USER:` label on its own line": [
+      {
+        "executionId": "edc4ae62-6daf-4710-b8ec-632f8630f6aa",
+        "chatSessionId": "sess_306888c4-b2d9-4309-85b3-e37bb10cbe95",
+        "timestamp": 1795606640772
+      },
+      {
+        "executionId": "edc4ae62-6daf-4710-b8ec-632f8630f6aa",
+        "chatSessionId": "sess_306888c4-b2d9-4309-85b3-e37bb10cbe95",
+        "timestamp": 1795606801972
+      }
+    ],
+    "3.2 Strip the load/prefill/status/rule/diagnostic renders, keep `--trace-ids`": [
+      {
+        "executionId": "edc4ae62-6daf-4710-b8ec-632f8630f6aa",
+        "chatSessionId": "sess_306888c4-b2d9-4309-85b3-e37bb10cbe95",
+        "timestamp": 1795606804986
+      },
+      {
+        "executionId": "edc4ae62-6daf-4710-b8ec-632f8630f6aa",
+        "chatSessionId": "sess_306888c4-b2d9-4309-85b3-e37bb10cbe95",
+        "timestamp": 1795607042315
+      }
+    ],
+    "3. Labels and the clean screen": [
+      {
+        "executionId": "edc4ae62-6daf-4710-b8ec-632f8630f6aa",
+        "chatSessionId": "sess_306888c4-b2d9-4309-85b3-e37bb10cbe95",
+        "timestamp": 1795607042386
+      }
+    ],
+    "4.1 Add the `OR-CURSOR-COLOR` Output_Router entry": [
+      {
+        "executionId": "885c4c56-8ab4-40c1-b05f-ee61599637ee",
+        "chatSessionId": "sess_294be2f4-7381-4a45-9a74-f5ca831192a5",
+        "timestamp": 1795607093763
+      },
+      {
+        "executionId": "885c4c56-8ab4-40c1-b05f-ee61599637ee",
+        "chatSessionId": "sess_294be2f4-7381-4a45-9a74-f5ca831192a5",
+        "timestamp": 1795607247344
+      }
+    ],
+    "4.2 Router cursor-colour property (Property 2)": [
+      {
+        "executionId": "885c4c56-8ab4-40c1-b05f-ee61599637ee",
+        "chatSessionId": "sess_294be2f4-7381-4a45-9a74-f5ca831192a5",
+        "timestamp": 1795607250720
+      },
+      {
+        "executionId": "885c4c56-8ab4-40c1-b05f-ee61599637ee",
+        "chatSessionId": "sess_294be2f4-7381-4a45-9a74-f5ca831192a5",
+        "timestamp": 1795607429364
+      }
+    ],
+    "4.3 Wire the cursor-colour set and reset into the TUI and teardown": [
+      {
+        "executionId": "885c4c56-8ab4-40c1-b05f-ee61599637ee",
+        "chatSessionId": "sess_294be2f4-7381-4a45-9a74-f5ca831192a5",
+        "timestamp": 1795607432877
+      },
+      {
+        "executionId": "885c4c56-8ab4-40c1-b05f-ee61599637ee",
+        "chatSessionId": "sess_294be2f4-7381-4a45-9a74-f5ca831192a5",
+        "timestamp": 1795607543161
+      }
+    ],
+    "4. Green cursor colour": [
+      {
+        "executionId": "885c4c56-8ab4-40c1-b05f-ee61599637ee",
+        "chatSessionId": "sess_294be2f4-7381-4a45-9a74-f5ca831192a5",
+        "timestamp": 1795607543219
+      }
+    ],
+    "5.1 Make Ctrl-C quit via the `PF-RAW-MODE` `stty` string": [
+      {
+        "executionId": "fffcacdb-6900-4567-a714-82bd20c37e19",
+        "chatSessionId": "sess_dede208e-3dc2-43ce-8bf8-4a44aa40b75e",
+        "timestamp": 1795607590901
+      },
+      {
+        "executionId": "fffcacdb-6900-4567-a714-82bd20c37e19",
+        "chatSessionId": "sess_dede208e-3dc2-43ce-8bf8-4a44aa40b75e",
+        "timestamp": 1795607646035
+      }
+    ],
+    "5.2 Fix the launcher to pass the model paths and run from any directory": [
+      {
+        "executionId": "fffcacdb-6900-4567-a714-82bd20c37e19",
+        "chatSessionId": "sess_dede208e-3dc2-43ce-8bf8-4a44aa40b75e",
+        "timestamp": 1795607649445
+      },
+      {
+        "executionId": "fffcacdb-6900-4567-a714-82bd20c37e19",
+        "chatSessionId": "sess_dede208e-3dc2-43ce-8bf8-4a44aa40b75e",
+        "timestamp": 1795607811908
+      }
+    ],
+    "5. Ctrl-C and the launcher": [
+      {
+        "executionId": "fffcacdb-6900-4567-a714-82bd20c37e19",
+        "chatSessionId": "sess_dede208e-3dc2-43ce-8bf8-4a44aa40b75e",
+        "timestamp": 1795607811957
+      }
+    ],
+    "6.1 Extend the screen model to strip OSC and self-test it": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607858349
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607867682
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607983600
+      }
+    ],
+    "6.2 Migrate the M8b pinned/scroll/panel pty drivers to the new geometry": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607858411
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607986969
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795608368026
+      }
+    ],
+    "6.3 Finish the `/new` migration and strip the diagnostic asserts in `m8-tui.sh`": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607858462
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795608371109
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795608867619
+      }
+    ],
+    "6.4 New cursor-colour pty check": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607858597
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795608870567
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795609057233
+      }
+    ],
+    "6.5 New Ctrl-C pty check": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607858653
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795609060126
+      },
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795609503259
+      }
+    ],
+    "7. Checkpoint - the M8c aggregate gate at the full property profile": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607858708
+      }
+    ],
+    "8. Final gate - M8c milestone (earlier suites, docs, and the commit)": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795607858826
+      }
+    ],
+    "6. Screen model and pty checks (model + pty)": [
+      {
+        "executionId": "927d41df-ec7b-4b11-baa6-cdbf2e21631d",
+        "chatSessionId": "sess_a4f8a051-8754-499b-98b3-3ab80c1d122d",
+        "timestamp": 1795609503325
+      }
+    ]
+  }
+}

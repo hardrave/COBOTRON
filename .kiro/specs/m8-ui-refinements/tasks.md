@@ -63,9 +63,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. New banner storage and display-column centering
+- [x] 1. New banner storage and display-column centering
 
-  - [ ] 1.1 Grow `banner.cpy` to three wide rows and center by display column
+  - [x] 1.1 Grow `banner.cpy` to three wide rows and center by display column
     - In `cobol/copy/banner.cpy`: replace the six `PIC X(64)` `BN-LOGO` `FILLER`
       rows with **three** `PIC X(192)` `FILLER` rows holding the new
       block-character art (a mix of 3-byte UTF-8 block glyphs, lead byte `0xE2`,
@@ -103,7 +103,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
     - Commit: `feat(m8c): three-row block banner and display-column centering`
 
-  - [ ] 1.2 Update the layout property harness to three rows and re-prove Property 1
+  - [x] 1.2 Update the layout property harness to three rows and re-prove Property 1
     - Update `tests/cobol/tui-layout-harness.cob` (the harness driving
       `build/tui-layout-harness`) to parse the CUP columns of the **three** logo
       rows `TU-HEADER` now writes (was six), and update the Python reference's
@@ -128,9 +128,9 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_m8b_layout_props.py` -> last line `M8B-LAYOUT-PROPS TESTS: all passed`, exit 0
     - Commit: `test(m8c): layout property over the three-row display-width banner`
 
-- [ ] 2. Header layout and geometry
+- [x] 2. Header layout and geometry
 
-  - [ ] 2.1 Restore the Title_Line and Model_Line and move the panel/separator rows
+  - [x] 2.1 Restore the Title_Line and Model_Line and move the panel/separator rows
     - In `cobol/tui.cob` add `TU-TITLE-ROW VALUE 4` and `TU-MODEL-ROW VALUE 5`,
       change `TU-PANEL-ROW VALUE 7` to `VALUE 6` and `TU-SEP-ROW VALUE 8` to
       `VALUE 7`. In `TU-HEADER`, after the three centered logo rows and before the
@@ -150,7 +150,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
     - Commit: `feat(m8c): restore title and model lines under the banner`
 
-  - [ ] 2.2 Recompute the main-program geometry and the scroll-region top
+  - [x] 2.2 Recompute the main-program geometry and the scroll-region top
     - In `cobol/cobotron.cob` change the full-screen geometry constants to match
       the three-row logo plus the two restored lines: `CB-LOGO-LINES VALUE 6` ->
       `VALUE 3`, `CB-HEADER-HEIGHT VALUE 8` -> `VALUE 7`, `CB-PANEL-ROW VALUE 7`
@@ -170,9 +170,9 @@ Conventions for every task (from the project steering):
       checkpoint, the same deferral the M8a/M8b wiring tasks use).
     - Commit: `feat(m8c): header geometry for the three-row logo and restored lines`
 
-- [ ] 3. Labels and the clean screen
+- [x] 3. Labels and the clean screen
 
-  - [ ] 3.1 Put the `USER:` label on its own line
+  - [x] 3.1 Put the `USER:` label on its own line
     - In `cobol/tui.cob` change `TU-PROMPT` from `"USER: "` to `"USER:"` (drop the
       trailing space) and change `TU-QUERY-PROMPT` to open the Bright run,
       `DISPLAY` `USER:`, then `DISPLAY` a single `X"0A"` newline byte (content, not
@@ -192,7 +192,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
     - Commit: `feat(m8c): USER label on its own line with the echo below`
 
-  - [ ] 3.2 Strip the load/prefill/status/rule/diagnostic renders, keep `--trace-ids`
+  - [x] 3.2 Strip the load/prefill/status/rule/diagnostic renders, keep `--trace-ids`
     - In `cobol/cobotron.cob` delete the five clutter renders named in the design:
       the `CALL "TU-LOADING-STEP"` in `FINISH-LOAD-STEP` (and the now-inert
       `START-LOAD-STEP`/`FINISH-LOAD-STEP` `PF-CLOCK` reads, R1.1); the
@@ -214,9 +214,9 @@ Conventions for every task (from the project steering):
       a pty at the checkpoint via the migrated `m8-tui.sh`).
     - Commit: `feat(m8c): remove load/prefill/status/rule/diagnostic renders`
 
-- [ ] 4. Green cursor colour
+- [x] 4. Green cursor colour
 
-  - [ ] 4.1 Add the `OR-CURSOR-COLOR` Output_Router entry
+  - [x] 4.1 Add the `OR-CURSOR-COLOR` Output_Router entry
     - In `cobol/output-router.cob` add `01 OR-BEL PIC X VALUE X"07"` to
       WORKING-STORAGE (the OSC terminator), declare `OR-CC-MODE` in the
       `LINKAGE SECTION`, and add the entry `ENTRY "OR-CURSOR-COLOR" USING
@@ -239,7 +239,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-output-router` -> last line `OUTPUT-ROUTER TESTS: all passed`, exit 0
     - Commit: `feat(m8c): OR-CURSOR-COLOR OSC-12/OSC-112 router entry`
 
-  - [ ] 4.2 Router cursor-colour property (Property 2)
+  - [x] 4.2 Router cursor-colour property (Property 2)
     - Extend `tests/cobol/output-router-harness.cob` with the `OR-CURSOR-COLOR`
       verb (set the `EXTERNAL` UI-STATE Color_Switch, invoke with the given mode,
       emit the exact bytes), keeping its `build/output-router-harness` rule
@@ -254,7 +254,7 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_m8b_router_props.py` -> last line `M8B-ROUTER-PROPS TESTS: all passed`, exit 0
     - Commit: `test(m8c): cursor-colour Color_Switch-gating property`
 
-  - [ ] 4.3 Wire the cursor-colour set and reset into the TUI and teardown
+  - [x] 4.3 Wire the cursor-colour set and reset into the TUI and teardown
     - In `cobol/tui.cob` `TU-QUERY-PROMPT`, immediately after the existing
       Block_Cursor select, add `MOVE 1 TO OR-CC-MODE` /
       `CALL "OR-CURSOR-COLOR" USING OR-CC-MODE` (idempotent per prompt; writes
@@ -274,9 +274,9 @@ Conventions for every task (from the project steering):
       the checkpoint by the new cursor-colour check, task 6.4).
     - Commit: `feat(m8c): set the green cursor at the prompt, reset it on teardown`
 
-- [ ] 5. Ctrl-C and the launcher
+- [x] 5. Ctrl-C and the launcher
 
-  - [ ] 5.1 Make Ctrl-C quit via the `PF-RAW-MODE` `stty` string
+  - [x] 5.1 Make Ctrl-C quit via the `PF-RAW-MODE` `stty` string
     - In `cobol/platform.cob` change `PF-RAW-MODE`'s command from
       `CALL "SYSTEM" USING "stty raw -echo opost onlcr"` to
       `CALL "SYSTEM" USING "stty raw -echo opost onlcr isig quit undef susp undef"`.
@@ -296,7 +296,7 @@ Conventions for every task (from the project steering):
       checkpoint, task 6.5).
     - Commit: `feat(m8c): Ctrl-C quits — isig on, quit/susp undefined in raw mode`
 
-  - [ ] 5.2 Fix the launcher to pass the model paths and run from any directory
+  - [x] 5.2 Fix the launcher to pass the model paths and run from any directory
     - In `scripts/cobotron-tui.sh` replace the invocation
       `"$BIN" "$@" 2>"$COBOTRON_LOG"` (and drop the `COBOTRON_LOG` `/dev/null`
       default) with
@@ -322,9 +322,9 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8-launch-checks` -> last line `M8-LAUNCH-CHECKS TESTS: all passed`, exit 0
     - Commit: `fix(m8c): launcher passes model paths, forwards args, resets cursor`
 
-- [ ] 6. Screen model and pty checks (model + pty)
+- [x] 6. Screen model and pty checks (model + pty)
 
-  - [ ] 6.1 Extend the screen model to strip OSC and self-test it
+  - [x] 6.1 Extend the screen model to strip OSC and self-test it
     - In `tests/python/m8b_screen.py` extend `strip_escapes` to also remove an OSC
       sequence (`ESC ]` up to the terminating BEL `0x07` or `ST` `ESC \`) so the
       new cursor-colour bytes do not pollute content assertions, and make the grid
@@ -339,7 +339,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8b-screenmodel` -> last line `M8B-SCREENMODEL TESTS: all passed`, exit 0
     - Commit: `test(m8c): screen model strips OSC sequences`
 
-  - [ ] 6.2 Migrate the M8b pinned/scroll/panel pty drivers to the new geometry
+  - [x] 6.2 Migrate the M8b pinned/scroll/panel pty drivers to the new geometry
     - In `tests/python/m8b_check_pinned_header.py` and `tests/python/m8b_pty.py`:
       change `read_logo_rows` to return **three** rows (drop the six-row
       padding/slice), loop the pinned-header assertions over rows `1..3`, and
@@ -358,7 +358,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8b` -> last line `M8B TESTS: all passed`, exit 0
     - Commit: `test(m8c): M8b pty drivers for the three-row header geometry`
 
-  - [ ] 6.3 Finish the `/new` migration and strip the diagnostic asserts in `m8-tui.sh`
+  - [x] 6.3 Finish the `/new` migration and strip the diagnostic asserts in `m8-tui.sh`
     - In `tests/integration/m8-tui.sh` (the M8a pty checkpoint, embedded Python):
       keep the `COBOTRON: count == 1` assertion but **delete** the
       `R18.10 /new cleared the screen (>=2 clears)` and
@@ -379,7 +379,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8-tui` -> last line `M8-TUI TESTS: all passed`, exit 0
     - Commit: `test(m8c): finish /new migration and drop the diagnostic asserts`
 
-  - [ ] 6.4 New cursor-colour pty check
+  - [x] 6.4 New cursor-colour pty check
     - Write `tests/python/m8c_check_cursor_colour.py` (reusing `ModelPty`) and its
       wrapper `tests/integration/m8c-cursor-colour.sh`: a colour-on run asserts the
       OSC-12 set `ESC]12;#00ff00` appears while running and the OSC-112 reset
@@ -394,7 +394,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8c-cursor-colour` -> last line `M8C-CURSOR-COLOUR TESTS: all passed`, exit 0
     - Commit: `test(m8c): pty check for the green cursor set and reset`
 
-  - [ ] 6.5 New Ctrl-C pty check
+  - [x] 6.5 New Ctrl-C pty check
     - Write `tests/python/m8c_check_ctrl_c.py` (reusing `ModelPty` and the `Screen`
       model, run **under the launcher**) and its wrapper
       `tests/integration/m8c-ctrl-c.sh`: wait for raw mode and at least one
@@ -413,7 +413,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8c-ctrl-c` -> last line `M8C-CTRL-C TESTS: all passed`, exit 0
     - Commit: `test(m8c): pty check for the Ctrl-C clean launcher teardown`
 
-- [ ] 7. Checkpoint - the M8c aggregate gate at the full property profile
+- [x] 7. Checkpoint - the M8c aggregate gate at the full property profile
   - Add the aggregate `test-m8c` `.PHONY` (the M8c_Gate) that runs, collecting
     failures and failing if any one fails: the updated M8b pty checks
     (`test-m8b-pinned-header`, `-live-panel`, `-scroll-region`, `-teardown`,
@@ -431,7 +431,7 @@ Conventions for every task (from the project steering):
   - _Requirements: 10.7, 10.8 (Properties 1, 2, 3)_
   - Gate: `make test-m8c` -> last line `M8C TESTS: all passed`, exit 0
 
-- [ ] 8. Final gate - M8c milestone (earlier suites, docs, and the commit)
+- [x] 8. Final gate - M8c milestone (earlier suites, docs, and the commit)
   - Run the full M8c gate `make test-m8c` (full profile) and, because
     `cobol/cobotron.cob` (an M6 runtime file) and `cobol/platform.cob` (an M2
     wrapper) changed, also run `make test-m6` and `make test-platform`, and run

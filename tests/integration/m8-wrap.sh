@@ -19,6 +19,10 @@
 # assertion fails loudly if the deterministic answer ever changes to include a
 # longer word, rather than passing silently).
 #
+# Answer region: M8c (spec m8-ui-refinements) removed the post-answer tok/s
+# status line, so the rendered answer is the scroll-region text between the
+# COBOTRON: label and the next USER: prompt, reconstructed from the screen grid.
+#
 # A venv-python pty helper owns the pty and the capture; the shell wrapper does
 # the tok-cli detokenization (the same id-pack-then-decode path m8-byte-parity
 # uses) and the helper's "assert" mode does the geometry and word checks. This
@@ -190,8 +194,16 @@ def answer_lines(cap):
     # the real wrapped answer, with the panel's tok/s excluded because it sits
     # on a header row above the label. The Streamer emits an explicit line break
     # at each 39-column wrap point, so every wrapped line is its own grid row
-    # (not terminal auto-wrap), and the first "tok/s" row after the label is the
-    # TU-STATUS Generation_Throughput line that ends the answer.
+    # (not terminal auto-wrap).
+    #
+    # M8c (spec m8-ui-refinements, R1.2/R1.4) removed the TU-STATUS
+    # Generation_Throughput line that used to follow the answer, so "tok/s" no
+    # longer appears after the COBOTRON: label -- the only tok/s left is the
+    # pinned header panel, which sits above the label and is excluded. The
+    # answer region now ends at the next "USER:" prompt: the REPL draws a fresh
+    # USER: prompt after each answer (the run waits for two USER: occurrences
+    # before sending exit), so the first "USER:" row after the label bounds the
+    # answer. If no later prompt was captured, fall back to the end of the grid.
     scr = Screen(24, 40)
     scr.feed(cap)
     rows = scr.rows_text(rstrip=True)
@@ -199,11 +211,9 @@ def answer_lines(cap):
                  if ln.lstrip().startswith("COBOTRON:")), None)
     if cobo is None:
         return None
-    tps = next((i for i in range(cobo + 1, len(rows))
-                if "tok/s" in rows[i]), None)
-    if tps is None:
-        return None
-    body = [rows[i] for i in range(cobo + 1, tps) if rows[i].strip() != ""]
+    end = next((i for i in range(cobo + 1, len(rows))
+                if rows[i].lstrip().startswith("USER:")), len(rows))
+    body = [rows[i] for i in range(cobo + 1, end) if rows[i].strip() != ""]
     return [ln.encode("utf-8") for ln in body]
 
 
@@ -220,7 +230,7 @@ def assert_mode(capture_file, reference_file):
             problems.append(name)
 
     body = answer_lines(cap)
-    check("answer region located (COBOTRON: .. tok/s)", body is not None)
+    check("answer region located (COBOTRON: .. next USER:)", body is not None)
     if body is None:
         return 1
 
