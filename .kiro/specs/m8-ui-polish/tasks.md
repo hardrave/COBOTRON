@@ -57,9 +57,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. Logo write buffer and the eight-row header geometry
+- [x] 1. Logo write buffer and the eight-row header geometry
 
-  - [ ] 1.1 Widen `OR-TEXT` to `PIC X(320)` in both the caller mirror and the router LINKAGE
+  - [x] 1.1 Widen `OR-TEXT` to `PIC X(320)` in both the caller mirror and the router LINKAGE
     - The new logo's widest row is ~298 bytes, larger than today's
       `01 OR-TEXT PIC X(256)`. `OR-TEXT` exists in **two** declarations that COBOL
       binds together at call time: the caller mirror
@@ -87,7 +87,7 @@ Conventions for every task (from the project steering):
       and router-invariant scan are unaffected and run at the gate in task 3.1).
     - Commit: `refactor(m8d): widen OR-TEXT to PIC X(320) for the eight-row logo`
 
-  - [ ] 1.2 Land the eight-row logo, display-column centering, and the recomputed geometry
+  - [x] 1.2 Land the eight-row logo, display-column centering, and the recomputed geometry
     - This task is deliberately bigger: the logo, the geometry constants, and the
       pinned-header / layout / scroll-region checks are interdependent and must
       land **together**, because those pty checks assert the whole header; a
@@ -177,7 +177,7 @@ Conventions for every task (from the project steering):
 
 - [ ] 2. Echoed-prompt intensity and conversation spacing
 
-  - [ ] 2.1 Render the echoed prompt at the answer's Normal intensity
+  - [x] 2.1 Render the echoed prompt at the answer's Normal intensity
     - In `cobol/tui.cob` add `01 TU-ECHO-INTENSITY BINARY-LONG VALUE 2` with a
       comment that it is the Normal intensity the echoed-prompt run opens at and
       **must stay equal to `CB-ANSWER-INTENSITY` in `cobol/cobotron.cob`** so the
@@ -223,7 +223,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
     - Commit: `feat(m8d): echoed prompt at the answer's Normal intensity`
 
-  - [ ] 2.2 Add the two conversation gap lines
+  - [x] 2.2 Add the two conversation gap lines
     - In `cobol/cobotron.cob` add two `DISPLAY CB-NL WITH NO ADVANCING` sites, each
       guarded by `IF UI-MODE = "T"` (COBOL note: `CB-NL` is one `X"0A"`, content not
       an escape, so the router invariant is untouched):
@@ -253,9 +253,9 @@ Conventions for every task (from the project steering):
       Plain_Mode parity is proven unchanged by `test-m8-byte-parity` at the gate.
     - Commit: `feat(m8d): blank line after each prompt and each answer`
 
-- [ ] 3. Wire the M8d make targets and require the whole gate green
+- [x] 3. Wire the M8d make targets and require the whole gate green
 
-  - [ ] 3.1 Add the prompt-intensity wrapper target and the `test-m8d` aggregate gate
+  - [x] 3.1 Add the prompt-intensity wrapper target and the `test-m8d` aggregate gate
     - In the `Makefile`: add `test-m8d-prompt-intensity` as a `.PHONY` target with
       `build/cobotron` as a real prerequisite and a 180 s watchdog, wrapping
       `tests/integration/m8d-prompt-intensity.sh` (the driver/wrapper created in
