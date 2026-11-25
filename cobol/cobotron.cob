@@ -974,14 +974,10 @@ PRINT-VERSION.
 *> with code 1 from inside the Generator. (The paragraph is GENERATE-ANSWER,
 *> not GENERATE, because bare GENERATE is a COBOL reserved word.)
 VALID-PARSE.
-    *> M8 (task 7.1): bracket each load step with PF-CLOCK reads and report
-    *> it through TU-LOADING-STEP as it finishes (R10). START-LOAD-STEP reads
-    *> the start clock; the load paragraph runs (STOP RUNning with code 1 on
-    *> its own failure, so FINISH-LOAD-STEP is reached only on success);
-    *> FINISH-LOAD-STEP reads the end clock and, in TUI_Mode, names the step
-    *> and its elapsed seconds. In Plain_Mode the clock is still read but
-    *> nothing is written, so the M6 one-shot stdout stays byte-for-byte the
-    *> answer.
+    *> M8c (task 3.2): the per-step load lines are gone (R1.1), so the load
+    *> paragraphs run with no PF-CLOCK bracketing and no TU-LOADING-STEP
+    *> render; a failing load still STOP RUNs with code 1 from its own
+    *> paragraph.
     *> M8b (task 3.1): in TUI_Mode start the full-screen layout here, before
     *> the load steps, in this order (R1.1, R1.2, R1.3, R2.1, R4.1):
     *>   1. OR-ALT-ENTER switches to the alternate screen, and CB-FS-ACTIVE
@@ -1019,18 +1015,9 @@ VALID-PARSE.
         MOVE UI-ROWS TO CB-PREV-ROWS
         MOVE UI-COLS TO CB-PREV-COLS
     END-IF
-    MOVE "tokenizer" TO CB-STEP-NAME
-    PERFORM START-LOAD-STEP
     PERFORM LOAD-TOKENIZER
-    PERFORM FINISH-LOAD-STEP
-    MOVE "weights" TO CB-STEP-NAME
-    PERFORM START-LOAD-STEP
     PERFORM LOAD-WEIGHTS
-    PERFORM FINISH-LOAD-STEP
-    MOVE "rotary tables" TO CB-STEP-NAME
-    PERFORM START-LOAD-STEP
     PERFORM INIT-ROPE
-    PERFORM FINISH-LOAD-STEP
     *> M8: Plain_Mode keeps the M6 one-shot contract (a single --prompt,
     *> answered once, stdout exactly the decoded bytes). TUI_Mode runs the
     *> interactive read-eval loop (task 7.2); its banner was already rendered
@@ -1104,9 +1091,9 @@ RUN-REPL.
         PERFORM GENERATE-ANSWER
         *> After the answer, drop any type-ahead received during generation
         *> (R14.3) before the next prompt; the next pass's PF-COOKED-MODE
-        *> restores echo. Then a Dim rule separates the answers (R11.2).
+        *> restores echo. M8c (task 3.2): the between-turn rule is gone (R1.3),
+        *> so nothing is rendered between an answer and the next prompt.
         CALL "PF-DISCARD-INPUT" END-CALL
-        CALL "TU-RULE" END-CALL
     END-PERFORM
     *> Loop end (Exit_Command): always restore cooked mode before exit
     *> (R14.4), then FINISH-OUTPUT closes any styled run and flushes once
@@ -1226,24 +1213,6 @@ RESET-CONVERSATION.
 RESET-ANSWER-STATE.
     MOVE 0 TO CB-EMITTED
     MOVE "N" TO CB-STOP.
-
-*> ---- M8 (task 7.1): startup load-step timing helpers (R10) ---------
-*> START-LOAD-STEP takes the start reading just before a load paragraph;
-*> FINISH-LOAD-STEP takes the end reading just after it and, in TUI_Mode,
-*> hands the step name and the elapsed seconds to the TUI's TU-LOADING-STEP
-*> so a per-step figure is printed as the step finishes (R10.1, R10.2). The
-*> seconds come from PF-CLOCK (R10.3), read here in the main program; the
-*> TUI entry reads no clock of its own.
-START-LOAD-STEP.
-    CALL "PF-CLOCK" USING CB-LT0 END-CALL.
-
-FINISH-LOAD-STEP.
-    CALL "PF-CLOCK" USING CB-LT1 END-CALL
-    IF UI-MODE = "T"
-        COMPUTE CB-STEP-SECS = CB-LT1 - CB-LT0
-        CALL "TU-LOADING-STEP" USING CB-STEP-NAME CB-STEP-SECS
-        END-CALL
-    END-IF.
 
 *> ---- M8 (task 4.3 / 8.4): reset styling, cursor, and flush at exit --
 *> The normal-exit path for both the REPL end and the Plain_Mode one-shot.
@@ -1451,13 +1420,8 @@ GENERATE-ANSWER.
             MOVE UI-COLS TO CB-PREV-COLS
         END-IF
     END-IF
-    *> M8 (task 7.2): in TUI_Mode render the Prefill_Indicator reporting the
-    *> prompt token count before the prefill runs, so the wait never looks
-    *> frozen (R12.1). Plain_Mode draws nothing here, keeping the one-shot
-    *> stdout exactly the answer bytes.
-    IF UI-MODE = "T"
-        CALL "TU-PREFILL" USING CB-PROMPT-COUNT END-CALL
-    END-IF
+    *> M8c (task 3.2): the prefill indicator is gone (R1.5); prefill runs
+    *> with nothing rendered before it.
     *> Clock the Prefill_Phase: one reading before, one after (R12.2).
     CALL "PF-CLOCK" USING CB-T0 END-CALL
     PERFORM PREFILL
@@ -1511,35 +1475,19 @@ GENERATE-ANSWER.
     *> trailing complete characters it still holds are written and the
     *> output is flushed (R5.4). In Plain_Mode this calls no router entry.
     CALL "ST-END" END-CALL
-    *> M8 (task 7.3): in TUI_Mode close the answer's Normal styled run so no
-    *> colour bleeds into the Status_Line (R8.1), break to a fresh line (the
-    *> Streamer leaves the cursor mid-line with no trailing newline), then
-    *> render the Status_Line (R13.1). DISPLAY CB-NL WITH NO ADVANCING writes
-    *> exactly one 0x0A (a newline, not an escape), so the Output_Router
-    *> invariant holds. Plain_Mode skips all three, keeping stdout exactly the
-    *> decoded answer bytes.
+    *> M8c (task 3.2): in TUI_Mode close the answer's Normal styled run so no
+    *> colour bleeds past the answer (R8.1) and break to a fresh line so the
+    *> next prompt starts cleanly - the only chrome between an answer and the
+    *> next User_Label (R1.6). The after-answer status line is gone (R1.2) and
+    *> the stderr diagnostic block is gone (R1.4). DISPLAY CB-NL WITH NO
+    *> ADVANCING writes exactly one 0x0A (a newline, not an escape), so the
+    *> Output_Router invariant holds. Plain_Mode skips both, keeping stdout
+    *> exactly the decoded answer bytes. The only remaining stderr output is
+    *> EMIT-TOKEN's bare --trace-ids ids (R2.1-R2.3).
     IF UI-MODE = "T"
         CALL "OR-CLOSE" END-CALL
         DISPLAY CB-NL WITH NO ADVANCING
-        PERFORM SHOW-STATUS
-    END-IF
-    *> Normal finish: report the counts and the two phase durations (R12).
-    PERFORM REPORT-STATS.
-
-*> ---- M8 (task 7.3): the TUI Status_Line after an answer (R13) -------
-*> Computes the two phase durations from the M6 clock readings (no new
-*> timing, R13.2) and hands them with the counts and the Context_Limit to
-*> the TUI's TU-STATUS, which renders the prefill / generation throughput
-*> (with its own zero-duration guard) and Context_Used. TU-STATUS writes
-*> only through the Output_Router. CB-CONTEXT is the effective Context_Limit
-*> (default 2048 or the --context value). Reached only in TUI_Mode.
-SHOW-STATUS.
-    COMPUTE CB-STAT-PREFILL-SECS = CB-T1 - CB-T0
-    COMPUTE CB-STAT-DECODE-SECS = CB-T3 - CB-T2
-    CALL "TU-STATUS" USING CB-PROMPT-COUNT CB-EMITTED
-                           CB-STAT-PREFILL-SECS CB-STAT-DECODE-SECS
-                           CB-CONTEXT
-    END-CALL.
+    END-IF.
 
 *> ---- Prefill_Phase (R5): KV-RESET once, one FW-TOKEN per prompt id ---
 *> Positions 0..P-1 in order (R5.1, R5.2); no sampling during prefill
@@ -1687,33 +1635,4 @@ FAIL-FORWARD.
     MOVE 1 TO RETURN-CODE
     STOP RUN.
 
-*> ---- phase counts and timing to stderr (task 4.4; R12) -------------
-*> Run once after a normal finish (a refusal or operator failure STOP RUNs
-*> with code 1 before reaching here). Writes four stderr lines: the prompt
-*> id count and the emitted id count (R12.1), then the Prefill_Phase and
-*> Decode_Phase durations in seconds (R12.4). Each line carries
-*> distinguishing text ("prompt ids", "emitted ids", "prefill seconds",
-*> "decode seconds"), so it is never a bare base-ten line and stays
-*> unambiguous against the plain trace-id lines (R11.3). All four go to
-*> stderr only (R11.6); stdout carries the decoded answer bytes alone
-*> (R11.5). DISPLAY does not touch RETURN-CODE, and VALID-PARSE sets it to 0
-*> after this paragraph, so a normal run still exits 0 (R6.5).
-REPORT-STATS.
-    MOVE CB-PROMPT-COUNT TO CB-NUM-ED
-    MOVE CB-NUM-ED TO CB-NUM-TXT1
-    DISPLAY "cobotron: prompt ids: " FUNCTION TRIM (CB-NUM-TXT1)
-            UPON SYSERR
-    MOVE CB-EMITTED TO CB-NUM-ED
-    MOVE CB-NUM-ED TO CB-NUM-TXT1
-    DISPLAY "cobotron: emitted ids: " FUNCTION TRIM (CB-NUM-TXT1)
-            UPON SYSERR
-    COMPUTE CB-DUR = CB-T1 - CB-T0
-    MOVE CB-DUR TO CB-SEC-ED
-    MOVE CB-SEC-ED TO CB-SEC-TXT
-    DISPLAY "cobotron: prefill seconds: " FUNCTION TRIM (CB-SEC-TXT)
-            UPON SYSERR
-    COMPUTE CB-DUR = CB-T3 - CB-T2
-    MOVE CB-DUR TO CB-SEC-ED
-    MOVE CB-SEC-ED TO CB-SEC-TXT
-    DISPLAY "cobotron: decode seconds: " FUNCTION TRIM (CB-SEC-TXT)
-            UPON SYSERR.
+

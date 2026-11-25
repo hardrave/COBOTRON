@@ -56,21 +56,31 @@ escape, so standard output equals the all-at-once detokenization byte for byte.
 
 ## TUI (`cobol/tui.cob`, prefix `TU-`)
 
-Pure presentation: it draws the banner, the loading indicator, the query
-prompt, the prefill indicator, the answer label, and the status line. **Every
-byte it writes goes out through the Output_Router's `OR-WRITE`, so the TUI holds
-no escape byte of its own.** It passes text and an intensity code only (1 Dim,
-2 Normal, 3 Bright).
+Pure presentation: it draws the pinned header, the query prompt, the answer
+label, and the live stats panel. **Every byte it writes goes out through the
+Output_Router's `OR-WRITE`, so the TUI holds no escape byte of its own.** It
+passes text and an intensity code only (1 Dim, 2 Normal, 3 Bright).
+
+M8c (task 3.2) cleaned the screen so a session shows only the pinned header, the
+question, and the answer. The main program no longer calls the per-step load
+line (`TU-LOADING-STEP`), the prefill indicator (`TU-PREFILL`), the after-answer
+status line (`TU-STATUS`), or the between-turn rule (`TU-RULE`); those four
+entries are left defined in `tui.cob` but are now unused. Between an answer and
+the next `USER:` prompt the runtime renders only the line break needed to
+separate them. The `cobotron:` diagnostic block (prompt/emitted counts and phase
+seconds) was removed entirely, so on a normal run the runtime writes nothing to
+standard error. The only stderr output is the bare token ids under `--trace-ids`
+(one base-ten id per line, unchanged).
 
 | Entry | USING | Purpose |
 | --- | --- | --- |
-| `TU-BANNER` | (none) | Title_Bar, Logo, Facts_Line (`16 layers · 32 heads · context 2048 · N BLAS threads`), Ready_Line. |
-| `TU-RULE` | (none) | One Dim double-rule line. |
+| `TU-BANNER` | (none) | Title_Bar, Logo, Facts_Line (`16 layers · 32 heads · context 2048 · N BLAS threads`), Ready_Line. Defined but no longer called (the pinned `TU-HEADER` is the header renderer). |
+| `TU-RULE` | (none) | One Dim double-rule line. M8c: defined but no longer called (no between-turn rule, R1.3). |
 | `TU-QUERY-PROMPT` | (none) | The Bright query prompt. |
 | `TU-ANSWER-LABEL` | (none) | The Bright answer label. |
-| `TU-LOADING-STEP` | `TU-STEP-NAME TU-SECONDS` | Name one load step and report its elapsed seconds as it finishes (a per-step figure, not a live counter). |
-| `TU-PREFILL` | `TU-PROMPT-COUNT` | Report the prompt token count. |
-| `TU-STATUS` | `TU-PROMPT-COUNT TU-EMITTED-COUNT TU-PREFILL-SECS TU-DECODE-SECS TU-CONTEXT-LIMIT` | The per-answer status line (see below). |
+| `TU-LOADING-STEP` | `TU-STEP-NAME TU-SECONDS` | Name one load step and report its elapsed seconds. M8c: defined but no longer called (no per-step load line, R1.1). |
+| `TU-PREFILL` | `TU-PROMPT-COUNT` | Report the prompt token count. M8c: defined but no longer called (no prefill indicator, R1.5). |
+| `TU-STATUS` | `TU-PROMPT-COUNT TU-EMITTED-COUNT TU-PREFILL-SECS TU-DECODE-SECS TU-CONTEXT-LIMIT` | The per-answer status line (see below). M8c: defined but no longer called (no after-answer status line, R1.2). |
 | `TU-HEADER` | (none) | M8b/M8c: render the pinned full-screen header — the centered three-row Logo (rows 1–3), the left-aligned Title_Line (row 4) and Model_Line (row 5), the initial zeroed Live_Stats_Panel (row 6), and a Dim separator rule (row 7). |
 | `TU-STATS-PANEL` | `TU-PREFILL-TPS TU-DECODE-TPS` | M8b: rewrite the Live_Stats_Panel in place with the two throughput figures. |
 
@@ -104,6 +114,10 @@ TUI still holds no escape byte; with the Color_Switch off those router calls
 write nothing.
 
 ### The status line
+
+M8c no longer renders the status line (R1.2): the main program dropped the
+`TU-STATUS` call, so the description below documents the entry as it remains
+defined, not output shown on screen.
 
 `TU-STATUS` renders three lines from the existing M6 phase counters only — it
 adds **no new timing code** (R13.2). The main program passes its M6 values
@@ -182,11 +196,10 @@ and discard the trap, leaving the terminal in raw mode when the binary is
 killed. Run it without the Launcher and a kill mid-answer can leave your
 terminal in raw mode with a block cursor.
 
-The Launcher also keeps the binary's Diagnostic_Stats off the green screen by
-directing the binary's standard error to the file named by the `COBOTRON_LOG`
-environment variable when that variable is set, and discarding it to
-`/dev/null` otherwise. Set `COBOTRON_LOG=run.log` to capture the prompt/emitted
-counts and phase timings while running the TUI.
+As of M8c the `cobotron:` diagnostic block (prompt/emitted counts and phase
+timings) is removed entirely, so a normal run writes nothing to standard error
+and there is no diagnostic output to keep off the green screen. The only stderr
+output is the bare token ids under `--trace-ids`.
 
 ### Stopping generation
 
