@@ -38,6 +38,12 @@ We use the unsloth mirror; its `config.json` has `eos_token_id` 128009 only, whi
 
 Model files live under `models/` (git-ignored): the downloaded checkpoint and the converted files COBOL reads. The layout of those files is decided in M1 and documented under `docs/`.
 
+## Terminal UI (M8)
+
+The green-screen TUI is drawn purely with ANSI escapes, no ncurses and no new foreign call. `cobol/output-router.cob` (prefix `OR-`) is the only runtime program that writes an escape byte; everything else (`tui.cob`, `streamer.cob`, `cobotron.cob`) asks for its bytes through an `OR-` entry. The one permitted exception is the launcher trap in `scripts/cobotron-tui.sh`, which holds the alt-screen-leave and scroll-reset sequences so it can recover the terminal when the binary is killed; the router-invariant scan (`tests/python/test_m8b_router_scan.py`) excludes the launcher.
+
+M8b makes it a full-screen application. The Output_Router gained seven full-screen entries, each gated by the Color_Switch so `--no-color`/Plain_Mode writes zero escape bytes: `OR-ALT-ENTER`/`OR-ALT-LEAVE` (enter/leave the alternate screen, `ESC[?1049h`/`ESC[?1049l`), `OR-SCROLL-REGION`/`OR-SCROLL-RESET` (set/reset the DECSTBM scroll band, `ESC[{top};{bottom}r`/`ESC[r`), `OR-CURSOR-POS` (absolute cursor placement, `ESC[{row};{col}H`), and `OR-CURSOR-SAVE`/`OR-CURSOR-RESTORE` (the two-byte DECSC/DECRC `ESC7`/`ESC8`, which save/restore the cursor position and the current SGR together). Behaviour: the COBOTRON logo is a pinned header centered at the top (rows 1..6, left pad = clamped floor of `(cols - trimmed-logo-width) / 2`) that never scrolls; a live prefill/decode tok/s panel sits under it and is rewritten in place once per emitted token, computed only from the generator's existing counters and `PF-CLOCK` (no new timing primitive); the conversation streams in a scroll region below. Full-screen teardown is a run-once ordered sequence on every exit path (normal, error, kill backstop): reset the region, leave the alt screen, restore the default cursor, reset SGR, then flush.
+
 ## Build and run
 
 `make` is the entry point. Targets appear as the roadmap progresses; `make help` lists them. Tests are shell scripts and small COBOL/Python programs under `tests/`, run by `make test`. Threads for OpenBLAS come from `OPENBLAS_NUM_THREADS`.

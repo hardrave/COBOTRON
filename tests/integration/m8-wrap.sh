@@ -37,6 +37,11 @@ PY="$ROOT/.venv/bin/python"
 
 export OPENBLAS_NUM_THREADS=8
 
+# The assert-mode helper reconstructs the answer with the scroll-region-aware
+# screen model (tests/python/m8b_screen.py); put tests/python on the import path
+# so the heredoc helper (written under $WORK) can import it.
+export PYTHONPATH="$ROOT/tests/python${PYTHONPATH:+:$PYTHONPATH}"
+
 # A prompt whose greedy answer is one long sentence (far more than 39 columns)
 # with no word longer than 39 columns, so it wraps onto several lines and every
 # word must stay whole.
@@ -88,9 +93,15 @@ fi
 
 HELPER="$WORK/wrap_pty.py"
 cat > "$HELPER" <<'PYEOF'
-import os, sys, re, select, time, struct, fcntl, termios, subprocess
+import os, sys, select, time, struct, fcntl, termios, subprocess
 
-CSI = re.compile(rb'\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]')
+# The scroll-region-aware screen model (M8b task 5.1). Its feed() interprets the
+# full M8b escape set -- CUP, DECSTBM, the alternate-screen ESC[?1049h/l, and the
+# two-byte ESC7/ESC8 cursor save/restore that the M8a CSI-only regex could not
+# match -- and places every printed byte on the row/column it actually lands on.
+# tests/python is on PYTHONPATH (set by the wrapper).
+from m8b_screen import Screen
+
 WRAP = 39  # cols (40) - 1
 
 
@@ -164,18 +175,36 @@ def run(bin_, weights, tokenizer, capture_out, err_out, prompt):
 
 
 def answer_lines(cap):
-    stripped = CSI.sub(b"", cap).replace(b"\r", b"")
-    lines = stripped.split(b"\n")
-    cobo = next((i for i, ln in enumerate(lines)
-                 if ln.startswith(b"COBOTRON:")), None)
+    # M8b full-screen reconstruction. The M8a version stripped CSI escapes and
+    # split the linear byte stream on newlines, taking the text between the
+    # COBOTRON: label and the first "tok/s" line as the answer. That breaks
+    # under the full-screen layout: the live Live_Stats_Panel is rewritten once
+    # per token (at the pinned header row, wrapped in ESC7 ... absolute-CUP ...
+    # "prefill: N tok/s   decode: N tok/s" ... ESC8), so its "tok/s" text is
+    # injected into the linear stream right after the label and a naive
+    # strip-and-split finds an empty body.
+    #
+    # Instead, drive the screen model: the panel lands on the pinned header row
+    # (outside the scroll region), while the COBOTRON: label and the wrapped
+    # answer land in the scroll region. Reading the grid rows therefore gives
+    # the real wrapped answer, with the panel's tok/s excluded because it sits
+    # on a header row above the label. The Streamer emits an explicit line break
+    # at each 39-column wrap point, so every wrapped line is its own grid row
+    # (not terminal auto-wrap), and the first "tok/s" row after the label is the
+    # TU-STATUS Generation_Throughput line that ends the answer.
+    scr = Screen(24, 40)
+    scr.feed(cap)
+    rows = scr.rows_text(rstrip=True)
+    cobo = next((i for i, ln in enumerate(rows)
+                 if ln.lstrip().startswith("COBOTRON:")), None)
     if cobo is None:
         return None
-    tps = next((i for i in range(cobo + 1, len(lines))
-                if b"tok/s" in lines[i]), None)
+    tps = next((i for i in range(cobo + 1, len(rows))
+                if "tok/s" in rows[i]), None)
     if tps is None:
         return None
-    body = [ln for ln in lines[cobo + 1:tps] if ln != b""]
-    return body
+    body = [rows[i] for i in range(cobo + 1, tps) if rows[i].strip() != ""]
+    return [ln.encode("utf-8") for ln in body]
 
 
 def assert_mode(capture_file, reference_file):

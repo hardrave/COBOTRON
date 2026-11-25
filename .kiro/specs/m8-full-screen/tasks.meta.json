@@ -1,0 +1,160 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Implement the seven new full-screen `OR-` entries and extend the unit driver": [
+      {
+        "executionId": "add3ec46-311d-41f0-9a7f-f6b1150e7e45",
+        "chatSessionId": "sess_fc486799-e892-41da-86d0-c0c62ed94811",
+        "timestamp": 1795548761480
+      },
+      {
+        "executionId": "add3ec46-311d-41f0-9a7f-f6b1150e7e45",
+        "chatSessionId": "sess_fc486799-e892-41da-86d0-c0c62ed94811",
+        "timestamp": 1795549047934
+      }
+    ],
+    "1.2 Router full-screen property harness and property test (Properties 4, 5)": [
+      {
+        "executionId": "add3ec46-311d-41f0-9a7f-f6b1150e7e45",
+        "chatSessionId": "sess_fc486799-e892-41da-86d0-c0c62ed94811",
+        "timestamp": 1795549051369
+      },
+      {
+        "executionId": "add3ec46-311d-41f0-9a7f-f6b1150e7e45",
+        "chatSessionId": "sess_fc486799-e892-41da-86d0-c0c62ed94811",
+        "timestamp": 1795549281371
+      }
+    ],
+    "1. Output_Router full-screen escapes": [
+      {
+        "executionId": "add3ec46-311d-41f0-9a7f-f6b1150e7e45",
+        "chatSessionId": "sess_fc486799-e892-41da-86d0-c0c62ed94811",
+        "timestamp": 1795549281427
+      }
+    ],
+    "2.1 Implement `TU-HEADER` and `TU-STATS-PANEL` and extend the unit driver": [
+      {
+        "executionId": "2e54f140-a83b-49da-83bc-4b3d8ac231c1",
+        "chatSessionId": "sess_e70fed72-e8e0-43aa-b857-557a92a49309",
+        "timestamp": 1795549601482
+      },
+      {
+        "executionId": "2e54f140-a83b-49da-83bc-4b3d8ac231c1",
+        "chatSessionId": "sess_e70fed72-e8e0-43aa-b857-557a92a49309",
+        "timestamp": 1795550161706
+      }
+    ],
+    "2.2 Layout/throughput property harness and property test (Properties 1, 2, 3)": [
+      {
+        "executionId": "2e54f140-a83b-49da-83bc-4b3d8ac231c1",
+        "chatSessionId": "sess_e70fed72-e8e0-43aa-b857-557a92a49309",
+        "timestamp": 1795550165389
+      },
+      {
+        "executionId": "2e54f140-a83b-49da-83bc-4b3d8ac231c1",
+        "chatSessionId": "sess_e70fed72-e8e0-43aa-b857-557a92a49309",
+        "timestamp": 1795550649586
+      }
+    ],
+    "2. TUI pinned header and live panel": [
+      {
+        "executionId": "2e54f140-a83b-49da-83bc-4b3d8ac231c1",
+        "chatSessionId": "sess_e70fed72-e8e0-43aa-b857-557a92a49309",
+        "timestamp": 1795550649635
+      }
+    ],
+    "3.1 Startup full-screen layout in `VALID-PARSE` (TUI_Mode)": [
+      {
+        "executionId": "bf52b032-080f-4935-a3b6-0c473dc1c8f9",
+        "chatSessionId": "sess_f95bb1c2-0171-4fe6-8fe9-545acf087651",
+        "timestamp": 1795550697209
+      },
+      {
+        "executionId": "bf52b032-080f-4935-a3b6-0c473dc1c8f9",
+        "chatSessionId": "sess_f95bb1c2-0171-4fe6-8fe9-545acf087651",
+        "timestamp": 1795550894278
+      }
+    ],
+    "3.2 Per-token live-panel rewrite in `DECODE-STEP` (TUI_Mode)": [
+      {
+        "executionId": "bf52b032-080f-4935-a3b6-0c473dc1c8f9",
+        "chatSessionId": "sess_f95bb1c2-0171-4fe6-8fe9-545acf087651",
+        "timestamp": 1795550897661
+      },
+      {
+        "executionId": "bf52b032-080f-4935-a3b6-0c473dc1c8f9",
+        "chatSessionId": "sess_f95bb1c2-0171-4fe6-8fe9-545acf087651",
+        "timestamp": 1795550988599
+      }
+    ],
+    "3.3 Teardown, pinned `/new`, and resize redraw in `cobol/cobotron.cob`": [
+      {
+        "executionId": "bf52b032-080f-4935-a3b6-0c473dc1c8f9",
+        "chatSessionId": "sess_f95bb1c2-0171-4fe6-8fe9-545acf087651",
+        "timestamp": 1795550991876
+      },
+      {
+        "executionId": "bf52b032-080f-4935-a3b6-0c473dc1c8f9",
+        "chatSessionId": "sess_f95bb1c2-0171-4fe6-8fe9-545acf087651",
+        "timestamp": 1795551297967
+      }
+    ],
+    "3. Main-program full-screen wiring": [
+      {
+        "executionId": "bf52b032-080f-4935-a3b6-0c473dc1c8f9",
+        "chatSessionId": "sess_f95bb1c2-0171-4fe6-8fe9-545acf087651",
+        "timestamp": 1795551298019
+      }
+    ],
+    "4. Launcher trap leaves the alternate screen and resets the scroll region": [
+      {
+        "executionId": "a2c1e5a5-5e0c-4b2a-af4c-e087efcc6cc5",
+        "chatSessionId": "sess_2dc46ef9-c429-4a82-ae5a-2ab45d4a7a75",
+        "timestamp": 1795551580161
+      },
+      {
+        "executionId": "a2c1e5a5-5e0c-4b2a-af4c-e087efcc6cc5",
+        "chatSessionId": "sess_2dc46ef9-c429-4a82-ae5a-2ab45d4a7a75",
+        "timestamp": 1795551648370
+      }
+    ],
+    "5.1 Scroll-region-aware terminal screen model with its own self-test": [
+      {
+        "executionId": "afb3ae1d-d077-4948-8c7d-a531c84210bf",
+        "chatSessionId": "sess_16384144-5ec3-4180-8272-6ff3f10a60e0",
+        "timestamp": 1795551692189
+      },
+      {
+        "executionId": "afb3ae1d-d077-4948-8c7d-a531c84210bf",
+        "chatSessionId": "sess_16384144-5ec3-4180-8272-6ff3f10a60e0",
+        "timestamp": 1795552111921
+      }
+    ],
+    "5.2 The six pty checks, the router-invariant scan, and the `test-m8b` aggregate": [
+      {
+        "executionId": "afb3ae1d-d077-4948-8c7d-a531c84210bf",
+        "chatSessionId": "sess_16384144-5ec3-4180-8272-6ff3f10a60e0",
+        "timestamp": 1795552115185
+      },
+      {
+        "executionId": "afb3ae1d-d077-4948-8c7d-a531c84210bf",
+        "chatSessionId": "sess_16384144-5ec3-4180-8272-6ff3f10a60e0",
+        "timestamp": 1795582664710
+      }
+    ],
+    "5. Pty checkpoint (model + pty)": [
+      {
+        "executionId": "afb3ae1d-d077-4948-8c7d-a531c84210bf",
+        "chatSessionId": "sess_16384144-5ec3-4180-8272-6ff3f10a60e0",
+        "timestamp": 1795582664775
+      }
+    ],
+    "6. Final gate and deferred steering (the milestone gate)": [
+      {
+        "executionId": "ebe86c03-d2f8-4e59-b50b-ca63cb0df4da",
+        "chatSessionId": "sess_2077e1eb-8143-4a91-b2af-31b30422e5cc",
+        "timestamp": 1795582761077
+      }
+    ]
+  }
+}

@@ -66,7 +66,10 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-output-router test-streamer test-tui test-m8-args \
         test-m8-plain test-m8-stream test-m8-byte-parity test-m8-no-color \
         test-m8-launch-checks test-m8-wrap test-m8-tui test-m8-launch-kill \
-        test-m8-tui-checks test-m8
+        test-m8-tui-checks test-m8 test-m8b-screenmodel \
+        test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
+        test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour \
+        test-m8b-router-scan test-m8b
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -698,6 +701,72 @@ test-m8: ## Full M8 gate: drivers, full properties, FFI audit, plain + TUI pty c
 	    exit 1; \
 	fi; \
 	echo "M8 TESTS: all passed"
+
+# test-m8b-screenmodel (M8b task 5.1): the scroll-region-aware terminal screen
+# model and its self-test. tests/python/m8b_screen.py is the reusable model the
+# six M8b pty checks (task 5.2) read their grid off; this driver feeds it a
+# hand-written full-screen transcript (alt-screen, pinned header with CUP,
+# DECSTBM region, scrolling conversation) and asserts the reconstructed grid.
+# Pure Python, no model and no COBOL build, so it is a sub-second per-task gate.
+test-m8b-screenmodel: ## Per-task gate: M8b terminal screen model self-test (fast, no model)
+	@$(PY) tests/python/test_m8b_screenmodel.py
+
+# The six M8b full-screen pty checks (task 5.2). Each RUNS THE MODEL under a real
+# pseudo-terminal with its own 180-second watchdog, so they are a checkpoint
+# cost, not a per-task gate. build/cobotron is a real prerequisite of each (a
+# changed runtime source relinks the binary before the check runs);
+# test-m8b-launcher-kill also drives scripts/cobotron-tui.sh. Each shell wrapper
+# owns its own `<NAME> TESTS: all passed` line; the aggregate test-m8b below runs
+# all six via SUBMAKE, collecting failures. Each check first proves its
+# assertions FAIL on a pre-feature transcript (the m8a task 8.6 prove-it-bites
+# rule) before requiring the real capture to pass.
+test-m8b-pinned-header: build/cobotron ## Checkpoint: logo pinned + centered across two answers (R12.1, R12.2)
+	@bash tests/integration/m8b-pinned-header.sh
+
+test-m8b-live-panel: build/cobotron ## Checkpoint: live stats panel rewritten >= 2 distinct times during one answer (R12.3)
+	@bash tests/integration/m8b-live-panel.sh
+
+test-m8b-scroll-region: build/cobotron ## Checkpoint: DECSTBM set before first answer, conversation inside the region (R12.4)
+	@bash tests/integration/m8b-scroll-region.sh
+
+test-m8b-teardown: build/cobotron ## Checkpoint: normal exit leaves alt screen, resets region, restores cursor (R12.5)
+	@bash tests/integration/m8b-teardown.sh
+
+test-m8b-launcher-kill: build/cobotron ## Checkpoint: launcher restores the full-screen state after a kill (R12.6)
+	@bash tests/integration/m8b-launcher-kill.sh
+
+test-m8b-no-colour: build/cobotron ## Checkpoint: --no-color pty run writes no ESC byte (R12.7, R10.2, R6.3)
+	@bash tests/integration/m8b-no-colour.sh
+
+# test-m8b-router-scan (task 5.2): the router-invariant source scan. Pure Python,
+# no model and no build, so it is a sub-second check: it reads every cobol/*.cob
+# except the Output_Router and fails if any holds an escape byte or an M8b escape
+# literal (R6.1, R6.2, R6.5, R6.7). It does not scan the launcher.
+test-m8b-router-scan: ## Check: no escape byte / M8b escape literal outside the Output_Router (R6.7)
+	@$(PY) tests/python/test_m8b_router_scan.py
+
+# test-m8b (task 5.2): the M8b_Gate. Builds build/cobotron once, then runs all
+# six model/pty checks, the router-invariant scan, and the FFI audit (proving
+# M8b added no new foreign call, R5.2/R5.3), one at a time through SUBMAKE (never
+# a parallel COBOL build), collecting every failure and failing if any one fails
+# (R12.9). The pty checks run the model under a real pseudo-terminal, so this is
+# a checkpoint/gate cost, not a per-task target. Prints M8B TESTS: all passed
+# only when every check passed.
+test-m8b: ## Full M8b gate: six full-screen pty checks + router-invariant scan + FFI audit
+	@"$(SUBMAKE)" -s --no-print-directory build/cobotron \
+	    || { echo "M8B TESTS: FAILED: build build/cobotron"; exit 1; }
+	@failed=""; \
+	for t in test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
+	         test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour; do \
+	    "$(SUBMAKE)" --no-print-directory $$t || failed="$$failed $$t"; \
+	done; \
+	"$(SUBMAKE)" -s --no-print-directory test-m8b-router-scan || failed="$$failed router-scan"; \
+	"$(SUBMAKE)" -s --no-print-directory test-ffi-audit || failed="$$failed ffi-audit"; \
+	if [ -n "$$failed" ]; then \
+	    echo "M8B TESTS: FAILED:$$failed"; \
+	    exit 1; \
+	fi; \
+	echo "M8B TESTS: all passed"
 
 build/test-toolchain: tests/cobol/test-toolchain.cob
 	@mkdir -p $(@D)

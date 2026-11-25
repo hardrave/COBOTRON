@@ -59,9 +59,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. Output_Router full-screen escapes
+- [x] 1. Output_Router full-screen escapes
 
-  - [ ] 1.1 Implement the seven new full-screen `OR-` entries and extend the unit driver
+  - [x] 1.1 Implement the seven new full-screen `OR-` entries and extend the unit driver
     - In `cobol/output-router.cob` add seven new entries, each ending with
       `GOBACK` and each gated by `IF UI-COLOR-SWITCH = "Y"` so colour off writes
       no byte, with its helper paragraph placed **after** the last `ENTRY`
@@ -94,7 +94,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-output-router` -> last line `OUTPUT-ROUTER TESTS: all passed`, exit 0
     - Commit: `feat(m8b): add full-screen escape entries to the output router`
 
-  - [ ] 1.2 Router full-screen property harness and property test (Properties 4, 5)
+  - [x] 1.2 Router full-screen property harness and property test (Properties 4, 5)
     - Extend `tests/cobol/output-router-harness.cob` with the seven new verbs: the
       harness sets the `EXTERNAL` UI-STATE Color_Switch, invokes one verb with the
       given arguments (top/bottom or row/col when present), and emits the exact
@@ -113,9 +113,9 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_m8b_router_props.py` -> last line `M8B-ROUTER-PROPS TESTS: all passed`, exit 0
     - Commit: `test(m8b): router full-screen escape properties`
 
-- [ ] 2. TUI pinned header and live panel
+- [x] 2. TUI pinned header and live panel
 
-  - [ ] 2.1 Implement `TU-HEADER` and `TU-STATS-PANEL` and extend the unit driver
+  - [x] 2.1 Implement `TU-HEADER` and `TU-STATS-PANEL` and extend the unit driver
     - In `cobol/tui.cob` add `TU-HEADER`: compute the Logo width as the maximum
       over the six `BN-LOGO-ROWS` of `FUNCTION LENGTH (FUNCTION TRIM (... TRAILING))`
       (the longest trimmed row, ~51 columns, **not** the 64-character field
@@ -149,7 +149,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-tui` -> last line `TUI TESTS: all passed`, exit 0
     - Commit: `feat(m8b): pinned header and live stats panel in the TUI`
 
-  - [ ] 2.2 Layout/throughput property harness and property test (Properties 1, 2, 3)
+  - [x] 2.2 Layout/throughput property harness and property test (Properties 1, 2, 3)
     - Write `tests/cobol/tui-layout-harness.cob` (or extend the router harness): a
       driver that reads a case on stdin and performs the **same** computation the
       runtime uses — the clamped floor-division left pad for a given `cols`/logo
@@ -189,9 +189,9 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_m8b_layout_props.py` -> last line `M8B-LAYOUT-PROPS TESTS: all passed`, exit 0
     - Commit: `test(m8b): logo-centering, scroll-bound and throughput properties`
 
-- [ ] 3. Main-program full-screen wiring
+- [x] 3. Main-program full-screen wiring
 
-  - [ ] 3.1 Startup full-screen layout in `VALID-PARSE` (TUI_Mode)
+  - [x] 3.1 Startup full-screen layout in `VALID-PARSE` (TUI_Mode)
     - In `cobol/cobotron.cob`, TUI_Mode branch of `VALID-PARSE`, replace today's
       `OR-CLEAR` + `TU-BANNER` with the ordered sequence: `CALL "OR-ALT-ENTER"`
       then **immediately** `MOVE "Y" TO CB-FS-ACTIVE` (bake this in explicitly so
@@ -220,7 +220,7 @@ Conventions for every task (from the project steering):
       5.2, the same deferral m8a task 8.4 uses).
     - Commit: `feat(m8b): enter alternate screen, pin header, set scroll region`
 
-  - [ ] 3.2 Per-token live-panel rewrite in `DECODE-STEP` (TUI_Mode)
+  - [x] 3.2 Per-token live-panel rewrite in `DECODE-STEP` (TUI_Mode)
     - In `cobol/cobotron.cob`, in `DECODE-STEP`, TUI_Mode only, **after**
       `PERFORM EMIT-TOKEN` and `ADD 1 TO CB-EMITTED` (so it reflects the token
       just streamed): `CALL "PF-CLOCK" USING CB-LIVE-NOW` (reuse the existing
@@ -250,7 +250,7 @@ Conventions for every task (from the project steering):
       (fast arg surface, no model; the live rewrite is proven under a pty at 5.2).
     - Commit: `feat(m8b): live tokens-per-second panel rewrite during decode`
 
-  - [ ] 3.3 Teardown, pinned `/new`, and resize redraw in `cobol/cobotron.cob`
+  - [x] 3.3 Teardown, pinned `/new`, and resize redraw in `cobol/cobotron.cob`
     - Add a paragraph `TEARDOWN-FULLSCREEN`, guarded by `CB-FS-ACTIVE = "Y"` and
       `CB-FS-TORNDOWN = "N"`, performing in order: `CALL "OR-SCROLL-RESET"`
       (`ESC[r`, **before** leaving the alternate screen), `CALL "OR-ALT-LEAVE"`
@@ -286,7 +286,7 @@ Conventions for every task (from the project steering):
       at 5.2).
     - Commit: `feat(m8b): full-screen teardown, pinned /new, resize redraw`
 
-- [ ] 4. Launcher trap leaves the alternate screen and resets the scroll region
+- [x] 4. Launcher trap leaves the alternate screen and resets the scroll region
   - In `scripts/cobotron-tui.sh` change the single trap line from
     `trap 'stty sane; printf "\033[0 q"' EXIT INT TERM HUP` to
     `trap 'stty sane; printf "\033[r\033[?1049l\033[0 q"' EXIT INT TERM HUP`
@@ -306,9 +306,9 @@ Conventions for every task (from the project steering):
   - Gate: `make test-m8-launch-checks` -> last line `M8-LAUNCH-CHECKS TESTS: all passed`, exit 0
   - Commit: `feat(m8b): launcher trap leaves alt screen and resets scroll region`
 
-- [ ] 5. Pty checkpoint (model + pty)
+- [x] 5. Pty checkpoint (model + pty)
 
-  - [ ] 5.1 Scroll-region-aware terminal screen model with its own self-test
+  - [x] 5.1 Scroll-region-aware terminal screen model with its own self-test
     - Build the terminal screen model as its own explicit step — do **not** assume
       the M8a helper's escape-stripping is enough; the pinned-header and
       scroll-containment checks need a real scroll-region/cursor-aware model.
@@ -330,7 +330,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8b-screenmodel` -> last line `M8B-SCREENMODEL TESTS: all passed`, exit 0
     - Commit: `test(m8b): scroll-region-aware terminal screen model for pty checks`
 
-  - [ ] 5.2 The six pty checks, the router-invariant scan, and the `test-m8b` aggregate
+  - [x] 5.2 The six pty checks, the router-invariant scan, and the `test-m8b` aggregate
     - Write six pty checks, each its own `test-m8b-<name>` make target that builds
       to `build/test-<name>`-style, runs the model once under a 180-second
       watchdog (terminating the launched process and reporting a non-zero exit
@@ -368,7 +368,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8b` -> last line `M8B TESTS: all passed`, exit 0
     - Commit: `test(m8b): full-screen pty checks (pinned header, live panel, teardown)`
 
-- [ ] 6. Final gate and deferred steering (the milestone gate)
+- [-] 6. Final gate and deferred steering (the milestone gate)
   - Update `.kiro/steering/structure.md` and `.kiro/steering/tech.md` to match the
     full-screen app (the steering deferred until the files and behaviour exist):
     note the new full-screen `OR-` entries (`OR-ALT-ENTER`/`-LEAVE`,

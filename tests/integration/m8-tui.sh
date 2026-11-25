@@ -194,8 +194,21 @@ def main():
     stripped = CSI.sub(b"", cap).replace(b"\r", b"")
     lines = stripped.split(b"\n")
 
-    # R18.1 -- banner, answer, status line present; capture ends with ESC[0m.
-    check("R18.1 banner present", b"COBOL inference core" in cap)
+    # R18.1 -- Pinned_Header, answer, status line present; capture ends ESC[0m.
+    # M8b superseded the M8a Title_Bar/Facts/Ready banner: the full-screen
+    # Pinned_Header is now the centered Logo, the live prefill/decode tok/s
+    # panel, and the separator rule, all drawn by TU-HEADER (the descriptive
+    # title/facts/ready text is no longer rendered). Assert those three pinned
+    # components are present, replacing the old "COBOL inference core" title
+    # check with the pinned-header expectation.
+    header_ok = (b"____   ___   ____" in cap          # a Logo row (R9.3)
+                 and b"prefill:" in cap and b"decode:" in cap  # live panel (R4)
+                 and (b"=" * 64) in cap)              # the separator rule (R2)
+    check("R18.1 pinned header present (logo + live panel + rule)", header_ok,
+          "logo=%s panel=%s rule=%s"
+          % (b"____   ___   ____" in cap,
+             (b"prefill:" in cap and b"decode:" in cap),
+             (b"=" * 64) in cap))
     check("R18.1 answer present", b"Warsaw" in cap)
     check("R18.1 status line present", b"tok/s" in cap)
     tail = cap.rstrip(b"\r\n \t")
