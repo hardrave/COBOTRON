@@ -69,7 +69,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-m8-tui-checks test-m8 test-m8b-screenmodel \
         test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
         test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour \
-        test-m8b-router-scan test-m8b test-m8c-cursor-colour
+        test-m8b-router-scan test-m8b test-m8c-cursor-colour test-m8c-ctrl-c
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -778,6 +778,22 @@ test-m8b: ## Full M8b gate: six full-screen pty checks + router-invariant scan +
 # the set/reset assertions FAIL on a task-4.3-reverted capture (prove-it-bites).
 test-m8c-cursor-colour: build/cobotron ## Checkpoint: green cursor set while running, reset on teardown; none under --no-color (R10.5, R10.6)
 	@bash tests/integration/m8c-cursor-colour.sh
+
+# test-m8c-ctrl-c (M8c task 6.5): the Ctrl-C clean-teardown pty check. RUNS THE
+# MODEL under a real pseudo-terminal, driving scripts/cobotron-tui.sh with the
+# pty slave as the child's controlling terminal so a written INTR byte (0x03)
+# becomes a real keyboard Ctrl-C (its own 180-second watchdog lives in the
+# ModelPty harness), so it is a checkpoint cost, not a per-task gate.
+# build/cobotron is a real prerequisite (a changed runtime source relinks the
+# binary before the check runs). After Ctrl-C the check asserts the launcher
+# trap left the terminal clean -- main screen (ESC[?1049l), scroll reset
+# (ESC[r), Default_Cursor (ESC[0 q), cursor-colour reset (ESC]112), cooked+echo
+# -- and that neither the capture nor the binary's stderr holds a GnuCOBOL abort
+# message, proving the clean launcher-trap exit rather than a runtime abort
+# (R10.3, R10.4, R6.2). First proves the clean-teardown assertions FAIL on an
+# isig-reverted (no-SIGINT) capture (prove-it-bites).
+test-m8c-ctrl-c: build/cobotron ## Checkpoint: Ctrl-C under the launcher quits with a clean terminal teardown (R10.3, R10.4, R6.2)
+	@bash tests/integration/m8c-ctrl-c.sh
 
 build/test-toolchain: tests/cobol/test-toolchain.cob
 	@mkdir -p $(@D)

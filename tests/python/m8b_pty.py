@@ -127,6 +127,7 @@ class ModelPty:
         cols: int = 80,
         env: dict[str, str] | None = None,
         errpath: str | None = None,
+        ctty: bool = False,
     ) -> None:
         self.rows = rows
         self.cols = cols
@@ -137,6 +138,21 @@ class ModelPty:
             child_env.update(env)
         self.errpath = errpath or os.devnull
         self.errf = open(self.errpath, "wb")
+        # When ctty is set, the child becomes a session leader whose controlling
+        # terminal is the pty slave (setsid + TIOCSCTTY in the preexec), so a
+        # keyboard INTR byte (0x03) written to the master is turned by the tty
+        # line discipline into a SIGINT delivered to the child's foreground
+        # process group -- i.e. the real Ctrl-C path. Default off: the other pty
+        # checks drive the child or kill it by pid, and must keep their current
+        # (shared-session) behaviour.
+        preexec = None
+        if ctty:
+            slave_fd = self.slave
+
+            def preexec() -> None:  # runs in the child between fork and exec
+                os.setsid()
+                fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
+
         self.proc = subprocess.Popen(
             argv,
             stdin=self.slave,
@@ -144,6 +160,7 @@ class ModelPty:
             stderr=self.errf,
             close_fds=True,
             env=child_env,
+            preexec_fn=preexec,
         )
         self.buf = bytearray()
         self.start = time.monotonic()
