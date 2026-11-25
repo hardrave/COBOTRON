@@ -196,9 +196,10 @@ Running the runtime binary (`build/cobotron`) directly in a terminal is
 **unsupported**: terminal restoration depends on the Launcher. During
 generation the binary puts the terminal into raw, no-echo mode and selects a
 Block_Cursor; the Launcher installs
-`trap 'stty sane; printf "\033[0 q"' EXIT INT TERM HUP` **before** starting the
-binary, and that trap is the only thing that restores a cooked terminal **and**
-the Default_Cursor when the process dies abnormally. The signal spike
+`trap 'stty sane; printf "\033[r\033[?1049l\033[0 q\033]112\007"' EXIT INT TERM HUP`
+**before** starting the binary, and that trap is the only thing that restores a
+cooked terminal, the full screen, the Default_Cursor, **and** the default cursor
+colour when the process dies abnormally. The signal spike
 (`spikes/NOTES.md`, 2026-11-23) showed libcob catches `SIGTERM`/`SIGHUP`, runs
 its own cleanup, and exits on the signal without restoring the termios we set,
 so the binary cannot provide this backstop itself. The Launcher therefore runs
@@ -214,23 +215,27 @@ output is the bare token ids under `--trace-ids`.
 
 ### Stopping generation
 
-There are two supported ways to stop:
+There are three supported ways to stop:
 
+- **Ctrl-C (M8c)**: press `Ctrl-C` at any time, including mid-answer, to quit the
+  application. M8c leaves the signal-generating characters (ISIG) on in the
+  generation raw mode, so `Ctrl-C` delivers SIGINT to the process; run through
+  the Launcher, its `INT` trap fires and leaves the terminal cooked (ECHO and
+  ICANON on), the main screen, the full-screen scroll margins reset, the
+  Default_Cursor, and the default cursor colour restored. This quits the whole
+  application — it does not cancel one answer and return to the prompt (that
+  would need a new foreign call). Running the bare binary without the Launcher
+  and pressing `Ctrl-C` can leave alternate-screen residue: a clean teardown on
+  `Ctrl-C` depends on the Launcher's trap (accepted limitation, R6.6).
 - **Between answers**: type an Exit_Command (`exit` or `/exit`) at the query
   prompt. The REPL ends the loop and exits 0, cooked mode restored. A blank line
   is **not** an Exit_Command (it is ignored and the prompt is shown again).
 - **Killing the process through the Launcher**: send the launched process a
   signal (for example close the window or kill it from another terminal). The
-  Launcher's `trap 'stty sane; printf "\033[0 q"'` fires on the way out and
-  leaves the terminal cooked (ECHO and ICANON on) with the Default_Cursor
-  restored.
-
-There is **no mid-answer keyboard interrupt** in M8. While an answer is
-streaming the terminal is in raw mode, which clears the signal-generating
-characters (ISIG), so `Ctrl-C` does not interrupt generation — it is read as
-ordinary input and discarded. Wait for the answer to finish, then use an
-Exit_Command, or kill the process through the Launcher if you need to stop
-immediately.
+  Launcher's
+  `trap 'stty sane; printf "\033[r\033[?1049l\033[0 q\033]112\007"'` fires on the
+  way out and leaves the terminal cooked (ECHO and ICANON on) with the full
+  screen, the Default_Cursor, and the default cursor colour restored.
 
 ## Recording a demo (dev-only)
 

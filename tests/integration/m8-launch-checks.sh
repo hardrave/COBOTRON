@@ -143,6 +143,53 @@ else
         *'\033[0 q'*) ;;
         *) fail "trap does not restore the Default_Cursor (missing \\033[0 q) (trap: $TRAP_LINE)" ;;
     esac
+    # R7.5 -- the trap resets the cursor colour to the terminal default with the
+    # OSC-112 reset (\033]112, an OSC sequence ESC] not a CSI ESC[), so a kill
+    # mid-answer never leaves the green cursor colour behind.
+    case "$TRAP_LINE" in
+        *'\033]112'*) ;;
+        *) fail "trap does not reset the cursor colour (missing \\033]112) (trap: $TRAP_LINE)" ;;
+    esac
+fi
+
+# ============================= R8.1/R8.2/R8.5 launcher passes the model paths
+# The launcher must start the binary with the absolute --weights and
+# --tokenizer paths it resolves from ROOT, plus --theme green, so the binary
+# loads its model from any working directory.
+new_case "launcher passes --weights, --tokenizer, and --theme green"
+INVOKE_LINE="$(grep -nE '"\$BIN"' "$LAUNCHER" | grep -vE '^[[:space:]]*#' | grep -vE 'if \[' | head -n 1)"
+if [ -z "$INVOKE_LINE" ]; then
+    fail "no \$BIN invocation found in the launcher"
+else
+    case "$INVOKE_LINE" in
+        *'--weights "$WEIGHTS"'*) ;;
+        *) fail "launcher does not pass --weights \"\$WEIGHTS\" (line: $INVOKE_LINE)" ;;
+    esac
+    case "$INVOKE_LINE" in
+        *'--tokenizer "$TOKENIZER"'*) ;;
+        *) fail "launcher does not pass --tokenizer \"\$TOKENIZER\" (line: $INVOKE_LINE)" ;;
+    esac
+    case "$INVOKE_LINE" in
+        *'--theme green'*) ;;
+        *) fail "launcher does not pass --theme green (line: $INVOKE_LINE)" ;;
+    esac
+    # R8.3 -- the user's "$@" is forwarded after the injected flags so a repeated
+    # flag overrides the injected one.
+    case "$INVOKE_LINE" in
+        *'"$@"'*) ;;
+        *) fail "launcher does not forward \"\$@\" (line: $INVOKE_LINE)" ;;
+    esac
+fi
+
+# ===================================== R8.4 the /dev/null redirect is gone
+# The launcher must not send the binary's standard error to /dev/null (nor keep
+# the COBOTRON_LOG /dev/null default), so a startup failure surfaces.
+new_case "launcher no longer redirects stderr to /dev/null"
+if grep -vE '^[[:space:]]*#' "$LAUNCHER" | grep -qF '2>'; then
+    fail "launcher still redirects the binary's stderr (2> ...); a startup failure would be hidden"
+fi
+if grep -vE '^[[:space:]]*#' "$LAUNCHER" | grep -qE 'COBOTRON_LOG'; then
+    fail "launcher still references COBOTRON_LOG (the /dev/null default must be gone)"
 fi
 
 # ============================== R15.7 the launcher runs the binary as a child

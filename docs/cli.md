@@ -97,18 +97,22 @@ never confused with a model failure (`1`), and never pays the load cost.
 | Variable | Read by | Purpose |
 | --- | --- | --- |
 | `OPENBLAS_NUM_THREADS` | OpenBLAS | Number of BLAS threads. The Launcher sets it from `nproc`. |
-| `COBOTRON_LOG` | Launcher | Where the Launcher sends the binary's standard error (the Diagnostic_Stats). When set, the Launcher redirects standard error to this file; when unset, it is discarded to `/dev/null` so the stats stay off the green screen. Set it (for example `COBOTRON_LOG=run.log scripts/cobotron-tui.sh`) to capture the prompt/emitted counts and phase timings while running the TUI. |
 
-The Launcher (`scripts/cobotron-tui.sh`) runs the binary as a waited-on child
-and keeps its standard error off the terminal by directing it to `COBOTRON_LOG`
-(or `/dev/null`). Running the binary directly instead leaves its standard-error
-diagnostics going wherever the invoking shell's standard error points.
+The Launcher (`scripts/cobotron-tui.sh`) runs the binary as a waited-on child.
+It starts the binary with the absolute `--weights` and `--tokenizer` paths it
+resolves from the repository root (so it works from any working directory) and
+`--theme green`, then forwards every argument it was given (a repeated flag
+takes its last occurrence, so a user `--theme amber` overrides the injected
+`--theme green`). As of M8c it no longer redirects the binary's standard error
+to `/dev/null`: a startup failure surfaces to the user, and on a normal run the
+binary writes nothing to standard error anyway (the `cobotron:` diagnostic block
+was removed; the only stderr output is the bare ids under `--trace-ids`).
 
 ## Stopping the TUI
 
-There is no mid-answer keyboard interrupt. While an answer streams the terminal
-is in raw mode, which clears the signal-generating characters (ISIG), so
-`Ctrl-C` is read as ordinary input and discarded rather than interrupting
-generation. The supported ways to stop are to type an Exit_Command (`exit` or
-`/exit`) at the query prompt between answers, or to kill the process through the
-Launcher, whose exit trap restores the terminal. See `docs/tui.md`.
+As of M8c `Ctrl-C` quits the application at any time, including mid-answer: the
+generation raw mode keeps the signal-generating characters (ISIG) on, so
+`Ctrl-C` delivers SIGINT and the Launcher's exit trap restores the terminal on
+the way out. It quits the whole application rather than cancelling one answer.
+You can also type an Exit_Command (`exit` or `/exit`) at the query prompt
+between answers, or kill the process through the Launcher. See `docs/tui.md`.
