@@ -55,3 +55,28 @@ Streamer / TUI. Terminal always restored on exit or a kill.
 
 M8b is its own spec (m8-full-screen), written when I get there. The installer
 stays M9.
+
+
+## M8c: UI refinements after living with it (decided 2026-11-25)
+
+M8a and M8b are done and the full-screen app works (specs m8-streaming-tui and
+m8-full-screen). After running it for a while I have a pile of small UI things I
+want different, so one more round. This is not a split of the old M8 scope, just
+follow-up polish I only saw once it was in front of me.
+
+The gist: cut the clutter (drop the per-step load lines; after an answer show
+nothing but the answer, no status line / rule / diagnostic dump), a new
+block-character logo with the title and model name back under it, USER: and
+COBOTRON: both with the label on its own line and the text below, ctrl+c stops
+generation and quits, a green block cursor to match the theme, and fix the
+launcher (it never passes the model paths, so it only works from the repo root).
+The diagnostic stats go for good; only --trace-ids stays, the tests need it.
+
+Still no new foreign calls: ctrl+c is an stty change (the launcher trap already
+restores the terminal), the cursor colour is one more ANSI escape through the
+Output_Router. The one thing it reverses on purpose is the M8a/M8b "no mid-answer
+interrupt" line - now ctrl+c is that interrupt (quit only; back-to-prompt would
+need a new libc call I am not adding).
+
+M8c is its own spec (m8-ui-refinements), written when I get there. The installer
+stays M9.
