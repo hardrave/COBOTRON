@@ -86,6 +86,17 @@ WORKING-STORAGE SECTION.
 01 TT-OFFSET           BINARY-LONG.
 01 TT-PROMPT-COL       BINARY-LONG.
 01 TT-LABEL-COL        BINARY-LONG.
+*> ---- M8d prompt-intensity SGR check (colour-on query prompt) --------
+*> TT-SGR-PARAMS holds one SGR parameter string ("1;32" Bright, "22;32"
+*> Normal for the green theme, "0" the reset) that BUILD-SGR-NEEDLE wraps
+*> as ESC[<params>m; the four offsets are the 1-based byte positions of the
+*> Bright-open, the "USER:" label, the reset (Bright close), and the
+*> Normal-open in the colour-on prompt capture, used to assert their order.
+01 TT-SGR-PARAMS       PIC X(12).
+01 TT-OFF-BRIGHT       BINARY-LONG.
+01 TT-OFF-USER         BINARY-LONG.
+01 TT-OFF-CLOSE        BINARY-LONG.
+01 TT-OFF-NORMAL       BINARY-LONG.
 
 *> ---- substring search ----------------------------------------------
 01 TT-NEEDLE           PIC X(96).
@@ -174,6 +185,7 @@ MAIN.
     PERFORM CASE-BANNER
     PERFORM CASE-RULE
     PERFORM CASE-PROMPT
+    PERFORM CASE-PROMPT-SGR
     PERFORM CASE-LABEL
     PERFORM CASE-LABEL-ALIGN
     PERFORM CASE-STATUS-D0
@@ -213,6 +225,14 @@ EMIT-ROLE.
             CALL "TU-RULE"
             END-CALL
         WHEN "PROMPT"
+            CALL "TU-QUERY-PROMPT"
+            END-CALL
+        WHEN "PSGRON"
+*>          The query prompt with the Color_Switch ON: the Bright "USER:"
+*>          label run, its reset (close), and the open Normal echo run all
+*>          appear as SGR escapes, so CASE-PROMPT-SGR can verify the M8d
+*>          split (only the label is Bright; the echo opens at Normal).
+            MOVE "Y" TO UI-COLOR-SWITCH
             CALL "TU-QUERY-PROMPT"
             END-CALL
         WHEN "LABEL "
@@ -328,6 +348,54 @@ CASE-PROMPT.
         ADD 1 TO TT-FAILS
         DISPLAY "MISMATCH " FUNCTION TRIM (TT-CASE-NAME)
                 ": entry produced no output"
+    END-IF.
+
+*> The query prompt with the Color_Switch ON (M8d R3): the "USER:" label is
+*> wrapped in the Bright SGR (green theme "1;32") and that run is CLOSED
+*> (reset "0") before a Normal SGR ("22;32") is opened and LEFT OPEN for the
+*> echoed query -- so only the label is Bright and the echo matches the
+*> answer's Normal intensity. The CHECK role finds the 1-based byte offset
+*> of each of the four markers and asserts the order Bright-open < "USER:" <
+*> close < Normal-open. The green theme is the one the EMIT role sets.
+CASE-PROMPT-SGR.
+    MOVE "prompt-sgr" TO TT-CASE-NAME
+    MOVE "PSGRON" TO TT-CASE-ENTRY
+    PERFORM CAPTURE-CASE
+    IF TT-CAP-LEN > 0
+        MOVE "1;32" TO TT-SGR-PARAMS
+        PERFORM BUILD-SGR-NEEDLE
+        PERFORM FIND-OFFSET
+        MOVE TT-OFFSET TO TT-OFF-BRIGHT
+        MOVE "USER:" TO TT-NEEDLE
+        MOVE 5 TO TT-NEEDLE-LEN
+        PERFORM FIND-OFFSET
+        MOVE TT-OFFSET TO TT-OFF-USER
+        MOVE "0" TO TT-SGR-PARAMS
+        PERFORM BUILD-SGR-NEEDLE
+        PERFORM FIND-OFFSET
+        MOVE TT-OFFSET TO TT-OFF-CLOSE
+        MOVE "22;32" TO TT-SGR-PARAMS
+        PERFORM BUILD-SGR-NEEDLE
+        PERFORM FIND-OFFSET
+        MOVE TT-OFFSET TO TT-OFF-NORMAL
+        IF TT-OFF-BRIGHT = 0 OR TT-OFF-USER = 0
+                              OR TT-OFF-CLOSE = 0 OR TT-OFF-NORMAL = 0
+            ADD 1 TO TT-FAILS
+            DISPLAY "MISMATCH prompt-sgr: a Bright-open/USER:/close/"
+                    "Normal-open sequence is missing"
+        ELSE
+            IF NOT (TT-OFF-BRIGHT < TT-OFF-USER
+                AND TT-OFF-USER < TT-OFF-CLOSE
+                AND TT-OFF-CLOSE < TT-OFF-NORMAL)
+                ADD 1 TO TT-FAILS
+                DISPLAY "MISMATCH prompt-sgr: the label is not a closed "
+                        "Bright run followed by an open Normal echo run"
+            END-IF
+        END-IF
+        PERFORM UNMAP-CASE
+    ELSE
+        ADD 1 TO TT-FAILS
+        DISPLAY "MISMATCH prompt-sgr: entry produced no output"
     END-IF.
 
 *> Both speaker labels begin at the same start column (R3.1, R3.3). With
@@ -730,6 +798,21 @@ BUILD-CUP-NEEDLE.
            ";" DELIMITED BY SIZE
            FUNCTION TRIM (TT-COL-ED) DELIMITED BY SIZE
            "H" DELIMITED BY SIZE
+      INTO TT-NEEDLE WITH POINTER TT-NPTR
+    END-STRING
+    COMPUTE TT-NEEDLE-LEN = TT-NPTR - 1.
+
+*> Build the SGR needle ESC[<TT-SGR-PARAMS>m into TT-NEEDLE(1:TT-NEEDLE-LEN).
+*> TT-ESC is the escape byte (named via FUNCTION CHAR, so the test holds no
+*> X"1B" literal); the parameter string ("1;32", "22;32", or "0") is the
+*> same payload the Output_Router's SGR table emits for the green theme.
+BUILD-SGR-NEEDLE.
+    MOVE SPACES TO TT-NEEDLE
+    MOVE 1 TO TT-NPTR
+    STRING TT-ESC DELIMITED BY SIZE
+           "[" DELIMITED BY SIZE
+           FUNCTION TRIM (TT-SGR-PARAMS) DELIMITED BY SIZE
+           "m" DELIMITED BY SIZE
       INTO TT-NEEDLE WITH POINTER TT-NPTR
     END-STRING
     COMPUTE TT-NEEDLE-LEN = TT-NPTR - 1.

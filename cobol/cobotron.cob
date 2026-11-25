@@ -1117,9 +1117,12 @@ RUN-REPL.
 *> SPACES so an end-of-input read (closed stdin) leaves it empty, which the
 *> blank-line branch below treats as "ignore and show the prompt again".
 *>
-*> M8 (task 8.4): the Bright run TU-QUERY-PROMPT opened is left OPEN across
-*> the ACCEPT so the user's echoed input is shown in the active Theme colour
-*> (R19.3); READ-QUERY closes it with OR-CLOSE after the read. The trimmed
+*> M8 (task 8.4): the run TU-QUERY-PROMPT leaves open across the ACCEPT so
+*> the user's echoed input is shown in the active Theme colour (R19.3). As
+*> of M8d that open run is the Normal echo run (Intensity 2, matching the
+*> answer), not the Bright label run -- TU-QUERY-PROMPT closes the Bright
+*> USER: label itself and reopens at Normal, so only the labels are Bright;
+*> READ-QUERY closes this Normal run with OR-CLOSE after the read. The trimmed
 *> line is then classified three ways (R11.3, R11.4, R11.6):
 *>   - "exit" or "/exit"  -> Exit_Command, set CB-REPL-DONE (R11.3). The word
 *>     "quit" and the empty line are no longer Exit_Commands.
@@ -1149,9 +1152,10 @@ READ-QUERY.
         PERFORM TRIM-LEN
         MOVE CB-LEN TO CB-PROMPT-LEN
     END-IF
-    *> Close the Bright run TU-QUERY-PROMPT opened, now that the line has
-    *> been read and echoed in the Theme colour (R19.3). The Block_Cursor
-    *> stays selected for the session; OR-CLOSE only ends the SGR run.
+    *> Close the Normal echo run TU-QUERY-PROMPT left open (M8d R3.1), now
+    *> that the line has been read and echoed in the Theme colour (R19.3).
+    *> The Block_Cursor stays selected for the session; OR-CLOSE only ends
+    *> the SGR run.
     CALL "OR-CLOSE" END-CALL
     *> Classify the trimmed line three ways (R11.3, R11.4, R11.6).
     MOVE CB-PROMPT TO CB-VSTR

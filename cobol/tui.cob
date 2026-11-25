@@ -82,6 +82,14 @@ WORKING-STORAGE SECTION.
 *> moves the terminal to column 0 of the next row so the cooked-mode echo
 *> of the typed line appears below "USER:" at the same start column.
 01  TU-LF           PIC X     VALUE X"0A".
+*> The Intensity the echoed-prompt run opens at (M8d R3): 2 = Normal (the
+*> OR- second subscript; Dim 1, Normal 2, Bright 3), so the user's echoed
+*> query renders at the SAME intensity as the streamed answer and only the
+*> labels are Bright. This MUST stay equal to CB-ANSWER-INTENSITY in
+*> cobol/cobotron.cob (the answer's OR-OPEN run): the two programs have
+*> separate WORKING-STORAGE, so the value is duplicated here and the two are
+*> documented to move together -- if one changes, change the other.
+01  TU-ECHO-INTENSITY  BINARY-LONG VALUE 2.
 01  TU-READY        PIC X(80) VALUE
     "Core online. Type a question; /new starts fresh; exit or /exit leaves.".
 
@@ -237,25 +245,31 @@ ENTRY "TU-RULE".
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
-*> ---- TU-QUERY-PROMPT: the Bright "USER:" label on its own line -----
-*> Opens a Bright styled run through the router (OR-OPEN), writes the
-*> label text "USER:" inside that open run, then writes a single 0x0A
-*> newline byte so the cursor drops to column 0 of the next row, and
-*> selects the steady Block_Cursor (OR-CURSOR shape 1). The run is left
-*> OPEN on purpose: the caller does the ACCEPT and then OR-CLOSE, so the
-*> user's echoed input appears on the line below the label, at the same
-*> start column (column 0), in the Theme colour (R3.1, R11.1, R19.3) --
-*> the same open-run-closed-by-caller shape the streamed answer uses, and
-*> matching COBOTRON:, which already sits on its own line. COBOL note: the
-*> label text and the newline are written with a bare DISPLAY (not
-*> OR-WRITE, which would close the run); that is allowed because neither
-*> holds an escape byte, so every escape byte still originates inside the
-*> router (the router invariant R2.5) -- 0x0A is content, not an escape.
+*> ---- TU-QUERY-PROMPT: the Bright "USER:" label, then an open Normal run
+*> Opens a Bright styled run through the router (OR-OPEN), writes the label
+*> text "USER:" inside it, then CLOSES that Bright run (OR-CLOSE) so the
+*> label alone is Bright (M8d R3.2). It then writes a single 0x0A newline
+*> byte so the cursor drops to column 0 of the next row, selects the steady
+*> Block_Cursor (OR-CURSOR shape 1), tints the cursor green (OSC 12), and
+*> opens a SECOND run at TU-ECHO-INTENSITY = Normal (2), left OPEN on
+*> purpose: the caller does the ACCEPT and then OR-CLOSE, so the user's
+*> echoed input appears on the line below the label, at the same start
+*> column (column 0), at the SAME Normal intensity as the streamed answer
+*> (M8d R3.1) -- only the two labels (USER:, COBOTRON:) stay Bright. This is
+*> the same open-run-closed-by-caller shape the answer uses. COBOL note: the
+*> label text and the newline are written with a bare DISPLAY (not OR-WRITE,
+*> which would close the run); that is allowed because neither holds an
+*> escape byte, so every escape byte still originates inside the router (the
+*> router invariant R2.5) -- 0x0A is content, not an escape. With the
+*> Color_Switch off the OR-OPEN/OR-CLOSE pair writes nothing, so the echo
+*> carries no escape and the split is invisible in Plain_Mode (R3.5).
 ENTRY "TU-QUERY-PROMPT".
     MOVE 3 TO OR-INTENSITY
     CALL "OR-OPEN" USING OR-INTENSITY
     END-CALL
     DISPLAY TU-PROMPT WITH NO ADVANCING
+    CALL "OR-CLOSE"
+    END-CALL
     DISPLAY TU-LF WITH NO ADVANCING
     MOVE 1 TO OR-CURSOR-SHAPE
     CALL "OR-CURSOR" USING OR-CURSOR-SHAPE
@@ -265,6 +279,12 @@ ENTRY "TU-QUERY-PROMPT".
 *> with the Color_Switch off OR-CURSOR-COLOR writes nothing (R7.3).
     MOVE 1 TO OR-CC-MODE
     CALL "OR-CURSOR-COLOR" USING OR-CC-MODE
+    END-CALL
+*> Open the Normal echo run (Intensity 2 = CB-ANSWER-INTENSITY's value) and
+*> leave it open; the caller's ACCEPT echoes the typed line inside it, and
+*> READ-QUERY closes it with OR-CLOSE after the read (M8d R3.1, R3.4).
+    MOVE TU-ECHO-INTENSITY TO OR-INTENSITY
+    CALL "OR-OPEN" USING OR-INTENSITY
     END-CALL
     MOVE 0 TO RETURN-CODE
     GOBACK.

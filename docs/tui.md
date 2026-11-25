@@ -76,7 +76,7 @@ standard error. The only stderr output is the bare token ids under `--trace-ids`
 | --- | --- | --- |
 | `TU-BANNER` | (none) | Title_Bar, Logo, Facts_Line (`16 layers · 32 heads · context 2048 · N BLAS threads`), Ready_Line. Defined but no longer called (the pinned `TU-HEADER` is the header renderer). |
 | `TU-RULE` | (none) | One Dim double-rule line. M8c: defined but no longer called (no between-turn rule, R1.3). |
-| `TU-QUERY-PROMPT` | (none) | The Bright query prompt. |
+| `TU-QUERY-PROMPT` | (none) | The Bright `USER:` label on its own line, then an open Normal run the caller's query echo lands in (M8d). |
 | `TU-ANSWER-LABEL` | (none) | The Bright answer label. |
 | `TU-LOADING-STEP` | `TU-STEP-NAME TU-SECONDS` | Name one load step and report its elapsed seconds. M8c: defined but no longer called (no per-step load line, R1.1). |
 | `TU-PREFILL` | `TU-PROMPT-COUNT` | Report the prompt token count. M8c: defined but no longer called (no prefill indicator, R1.5). |
@@ -112,6 +112,21 @@ rows 9 and 14 — so they add no escape byte and never scroll.
 The eight-row logo is about 109 display columns wide, wider than an 80-column
 terminal; on a narrower terminal the rows wrap. That is an accepted limitation
 (it needs roughly a 110-column window), not a bug.
+
+### Label and echo intensity (M8d)
+
+Only the two speaker labels are Bright. `TU-QUERY-PROMPT` opens a Bright run,
+writes `USER:`, then closes that run, so the label alone is Bright; it then
+reopens a **Normal** run (Intensity 2, the same `TU-ECHO-INTENSITY` value the
+answer run uses) and leaves it open, so the user's echoed query renders at the
+same Normal intensity as the streamed answer. `READ-QUERY` closes that Normal
+run after the read. `TU-ANSWER-LABEL` renders `COBOTRON:` at Bright, and the
+answer streams at Normal. The result: the `USER:` and `COBOTRON:` labels stand
+out as Bright (SGR 1), the typed prompt and the answer share one Normal
+intensity (SGR 22). `TU-ECHO-INTENSITY` in `tui.cob` must stay equal to
+`CB-ANSWER-INTENSITY` in `cobotron.cob` (separate programs, duplicated value).
+With colour off, `OR-OPEN`/`OR-CLOSE` write nothing, so the split adds no escape
+byte and is invisible in Plain_Mode.
 
 `TU-STATS-PANEL` writes both throughputs on the panel row in a **fixed-width**
 layout — `prefill: NNNNN.NN tok/s   decode: NNNNN.NN tok/s`, each figure an
