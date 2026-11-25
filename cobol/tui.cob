@@ -73,8 +73,15 @@ PROGRAM-ID. TUI.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 *> ---- fixed presentation text ---------------------------------------
-01  TU-PROMPT       PIC X(6)  VALUE "USER: ".
+*> TU-PROMPT is now exactly "USER:" with no trailing space (R3.1): the
+*> label sits on its own line and the echoed input lands on the next line.
+01  TU-PROMPT       PIC X(5)  VALUE "USER:".
 01  TU-LABEL        PIC X(16) VALUE "COBOTRON:".
+*> A single line-feed byte (0x0A). This is content, not an ANSI escape,
+*> so writing it here does not breach the router invariant (R2.5): it
+*> moves the terminal to column 0 of the next row so the cooked-mode echo
+*> of the typed line appears below "USER:" at the same start column.
+01  TU-LF           PIC X     VALUE X"0A".
 01  TU-READY        PIC X(80) VALUE
     "Core online. Type a question; /new starts fresh; exit or /exit leaves.".
 
@@ -227,21 +234,26 @@ ENTRY "TU-RULE".
     MOVE 0 TO RETURN-CODE
     GOBACK.
 
-*> ---- TU-QUERY-PROMPT: the Bright "USER: " label, run left open -----
+*> ---- TU-QUERY-PROMPT: the Bright "USER:" label on its own line -----
 *> Opens a Bright styled run through the router (OR-OPEN), writes the
-*> label text inside that open run, and selects the steady Block_Cursor
-*> (OR-CURSOR shape 1). The run is left OPEN on purpose: the caller does
-*> the ACCEPT and then OR-CLOSE, so the user's echoed input stays in the
-*> Theme colour (R11.1, R19.3) -- the same open-run-closed-by-caller
-*> shape the streamed answer uses. COBOL note: the label text is written
-*> with a bare DISPLAY (not OR-WRITE, which would close the run); that is
-*> allowed because the label holds no escape byte, so every escape byte
-*> still originates inside the router (the router invariant R2.5).
+*> label text "USER:" inside that open run, then writes a single 0x0A
+*> newline byte so the cursor drops to column 0 of the next row, and
+*> selects the steady Block_Cursor (OR-CURSOR shape 1). The run is left
+*> OPEN on purpose: the caller does the ACCEPT and then OR-CLOSE, so the
+*> user's echoed input appears on the line below the label, at the same
+*> start column (column 0), in the Theme colour (R3.1, R11.1, R19.3) --
+*> the same open-run-closed-by-caller shape the streamed answer uses, and
+*> matching COBOTRON:, which already sits on its own line. COBOL note: the
+*> label text and the newline are written with a bare DISPLAY (not
+*> OR-WRITE, which would close the run); that is allowed because neither
+*> holds an escape byte, so every escape byte still originates inside the
+*> router (the router invariant R2.5) -- 0x0A is content, not an escape.
 ENTRY "TU-QUERY-PROMPT".
     MOVE 3 TO OR-INTENSITY
     CALL "OR-OPEN" USING OR-INTENSITY
     END-CALL
     DISPLAY TU-PROMPT WITH NO ADVANCING
+    DISPLAY TU-LF WITH NO ADVANCING
     MOVE 1 TO OR-CURSOR-SHAPE
     CALL "OR-CURSOR" USING OR-CURSOR-SHAPE
     END-CALL

@@ -77,6 +77,15 @@ WORKING-STORAGE SECTION.
 01 TT-POS              BINARY-LONG.
 01 TT-BYTE-VAL         BINARY-LONG.
 01 TT-ESC              PIC X.
+*> TT-LF is the line-feed byte (value 10), named via FUNCTION CHAR (11)
+*> so the test holds no raw X"0A" literal; used to assert the "USER:"
+*> label is immediately followed by a newline (it sits on its own line).
+01 TT-LF               PIC X.
+*> The 1-based byte offset at which each label begins in its capture;
+*> both labels start at column 0 (offset 1), so the two must be equal.
+01 TT-OFFSET           BINARY-LONG.
+01 TT-PROMPT-COL       BINARY-LONG.
+01 TT-LABEL-COL        BINARY-LONG.
 
 *> ---- substring search ----------------------------------------------
 01 TT-NEEDLE           PIC X(96).
@@ -159,12 +168,14 @@ MAIN.
 
 *> CHECK role.
     MOVE FUNCTION CHAR (28) TO TT-ESC
+    MOVE FUNCTION CHAR (11) TO TT-LF
     MOVE 0 TO TT-FAILS
 
     PERFORM CASE-BANNER
     PERFORM CASE-RULE
     PERFORM CASE-PROMPT
     PERFORM CASE-LABEL
+    PERFORM CASE-LABEL-ALIGN
     PERFORM CASE-STATUS-D0
     PERFORM CASE-STATUS-OK
     PERFORM CASE-HEADER
@@ -288,7 +299,9 @@ CASE-RULE.
     MOVE "RULE" TO TT-CASE-ENTRY
     PERFORM CAPTURE-ASSERT-PLAIN.
 
-*> The query prompt: must carry the "USER:" label and no escape byte.
+*> The query prompt: must carry the "USER:" label on its own line (the
+*> label immediately followed by a 0x0A newline byte, R3.1) and no escape
+*> byte with the Color_Switch off.
 CASE-PROMPT.
     MOVE "prompt" TO TT-CASE-NAME
     MOVE "PROMPT" TO TT-CASE-ENTRY
@@ -297,12 +310,62 @@ CASE-PROMPT.
         MOVE "USER:" TO TT-NEEDLE
         MOVE 5 TO TT-NEEDLE-LEN
         PERFORM ASSERT-CONTAINS
+*>      "USER:" is immediately followed by a line-feed byte, so the label
+*>      sits on its own line and the echoed input lands on the next line.
+        MOVE SPACES TO TT-NEEDLE
+        MOVE 1 TO TT-NPTR
+        STRING "USER:" DELIMITED BY SIZE
+               TT-LF DELIMITED BY SIZE
+          INTO TT-NEEDLE WITH POINTER TT-NPTR
+        END-STRING
+        COMPUTE TT-NEEDLE-LEN = TT-NPTR - 1
+        PERFORM ASSERT-CONTAINS
         PERFORM ASSERT-NO-ESC
         PERFORM UNMAP-CASE
     ELSE
         ADD 1 TO TT-FAILS
         DISPLAY "MISMATCH " FUNCTION TRIM (TT-CASE-NAME)
                 ": entry produced no output"
+    END-IF.
+
+*> Both speaker labels begin at the same start column (R3.1, R3.3). With
+*> the Color_Switch off neither entry emits a positioning escape, so each
+*> label text begins at byte offset 1 of its capture -- column 0. Capture
+*> the prompt and the answer label separately and assert the byte offset
+*> of "USER:" equals the byte offset of "COBOTRON:" (both 1).
+CASE-LABEL-ALIGN.
+    MOVE "label-align" TO TT-CASE-NAME
+    MOVE 0 TO TT-PROMPT-COL
+    MOVE 0 TO TT-LABEL-COL
+    MOVE "PROMPT" TO TT-CASE-ENTRY
+    PERFORM CAPTURE-CASE
+    IF TT-CAP-LEN > 0
+        MOVE "USER:" TO TT-NEEDLE
+        MOVE 5 TO TT-NEEDLE-LEN
+        PERFORM FIND-OFFSET
+        MOVE TT-OFFSET TO TT-PROMPT-COL
+        PERFORM UNMAP-CASE
+    ELSE
+        ADD 1 TO TT-FAILS
+        DISPLAY "MISMATCH label-align: PROMPT produced no output"
+    END-IF
+    MOVE "LABEL" TO TT-CASE-ENTRY
+    PERFORM CAPTURE-CASE
+    IF TT-CAP-LEN > 0
+        MOVE "COBOTRON:" TO TT-NEEDLE
+        MOVE 9 TO TT-NEEDLE-LEN
+        PERFORM FIND-OFFSET
+        MOVE TT-OFFSET TO TT-LABEL-COL
+        PERFORM UNMAP-CASE
+    ELSE
+        ADD 1 TO TT-FAILS
+        DISPLAY "MISMATCH label-align: LABEL produced no output"
+    END-IF
+    IF TT-PROMPT-COL = 0 OR TT-LABEL-COL = 0
+                         OR TT-PROMPT-COL NOT = TT-LABEL-COL
+        ADD 1 TO TT-FAILS
+        DISPLAY "MISMATCH label-align: USER: and COBOTRON: "
+                "do not begin at the same start column"
     END-IF.
 
 *> The answer label: must carry the "COBOTRON:" label and no escape byte.
@@ -558,6 +621,18 @@ ASSERT-CONTAINS.
         DISPLAY "MISMATCH " FUNCTION TRIM (TT-CASE-NAME)
                 ": missing """ TT-NEEDLE (1:TT-NEEDLE-LEN) """"
     END-IF.
+
+*> Set TT-OFFSET to the 1-based byte position of TT-NEEDLE(1:TT-NEEDLE-LEN)
+*> in the capture, or 0 if the needle is not present.
+FIND-OFFSET.
+    MOVE 0 TO TT-OFFSET
+    PERFORM VARYING TT-POS FROM 1 BY 1
+            UNTIL TT-POS > TT-CAP-LEN - TT-NEEDLE-LEN + 1
+        IF TT-MAPPED (TT-POS:TT-NEEDLE-LEN) = TT-NEEDLE (1:TT-NEEDLE-LEN)
+            MOVE TT-POS TO TT-OFFSET
+            EXIT PERFORM
+        END-IF
+    END-PERFORM.
 
 *> Assert the captured bytes do NOT contain TT-NEEDLE(1:TT-NEEDLE-LEN).
 ASSERT-NOT-CONTAINS.
