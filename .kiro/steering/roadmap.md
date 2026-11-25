@@ -80,3 +80,19 @@ need a new libc call I am not adding).
 
 M8c is its own spec (m8-ui-refinements), written when I get there. The installer
 stays M9.
+
+## M8d: more UI tweaks after M8c (decided 2026-11-25)
+
+M8c shipped and I kept tweaking - a few more small things, same deal as before,
+follow-up polish and not a split of old scope.
+
+The gist: a new, bigger block logo (the tall ASCII one, 8 rows), one blank line
+between the logo and the title, one blank line after the prefill/decode panel and
+the rule, and one blank line after each prompt and each answer so it breathes.
+And the user's typed prompt goes dim like the answer - only the USER: and
+COBOTRON: labels stay bright.
+
+The new logo is wide, about 109 columns, so it needs a wide terminal or it wraps;
+it does not fit an 80-column screen and I am fine with that. Still no new foreign
+calls, nothing reversed except the M8c "only the needed line breaks" line. M8d is
+its own spec (m8-ui-polish). Installer stays M9.
