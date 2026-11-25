@@ -9,11 +9,14 @@
 *>   Property 1 (centering): it drives the REAL TUI entry TU-HEADER with a
 *>   given terminal width (UI-COLS) and the Color_Switch ON, so TU-HEADER's
 *>   own TU-COMPUTE-LEFTPAD computes the Logo block width from the trimmed
-*>   longest Logo row (banner.cpy) and positions each Logo row with the real
-*>   OR-CURSOR-POS CUP escape. The Python test parses the CUP column of the
-*>   six Logo rows; the left pad is column - 1. Because the width is computed
-*>   inside TU-HEADER, a defect that used the 64-char PIC field width instead
-*>   of the trimmed width (or that dropped the clamp) shows up here.
+*>   longest Logo row (banner.cpy) in DISPLAY COLUMNS (the count of bytes
+*>   that start a terminal cell, i.e. non-continuation UTF-8 bytes) and
+*>   positions each Logo row with the real OR-CURSOR-POS CUP escape. The
+*>   Python test parses the CUP column of the three Logo rows; the left pad
+*>   is column - 1. Because the width is computed inside TU-HEADER, a defect
+*>   that measured the width in BYTES (each 3-byte block glyph counting as
+*>   three, over-padding the centering) instead of display columns, that used
+*>   the 192-char PIC field width, or that dropped the clamp, shows up here.
 *>
 *>   Property 2 (scroll region): it reproduces the main program's scroll
 *>   decision -- set the DECSTBM region to rows (h+1 .. r) through the real

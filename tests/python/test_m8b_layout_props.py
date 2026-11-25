@@ -7,10 +7,12 @@ the runtime uses and emits the REAL router bytes (or the raw computed value):
 Property 1 (logo centering): the harness drives the real TUI entry TU-HEADER at
 a given terminal width with the Color_Switch ON, so TU-HEADER's own
 TU-COMPUTE-LEFTPAD computes the Logo block width from the longest *trimmed* Logo
-row (banner.cpy) and positions each Logo row with a real OR-CURSOR-POS (CUP)
-escape. This test parses the CUP column of the six Logo rows; the left pad is
-column - 1, which must equal max(0, (cols - w) // 2) under COBOL integer
-truncation, with w the longest trimmed Logo row.
+row (banner.cpy) in DISPLAY COLUMNS -- the count of non-continuation UTF-8 bytes,
+so each 3-byte block glyph counts as one cell -- and positions each Logo row with
+a real OR-CURSOR-POS (CUP) escape. This test parses the CUP column of the three
+Logo rows; the left pad is column - 1, which must equal max(0, (cols - w) // 2)
+under COBOL integer truncation, with w the display-column width of the longest
+trimmed Logo row.
 
 Property 2 (scroll-region bounds): the harness reproduces the main program's
 scroll decision -- a DECSTBM ESC[{h+1};{r}r through the real OR-SCROLL-REGION
@@ -24,8 +26,9 @@ The Python references below encode the DESIGN formulae straight from the
 requirements -- the clamped centering max(0, (cols - w) // 2), the r >= h+1
 scroll-region decision, and the guarded n / d -- computed independently in
 Python. The logo width w is derived independently from the committed logo art
-in cobol/copy/banner.cpy (the longest row after trimming trailing spaces), not
-from the COBOL runtime. The COBOL harness emits the REAL runtime bytes/values;
+in cobol/copy/banner.cpy (the longest row after trimming trailing spaces,
+measured in display columns = code points, not bytes), not from the COBOL
+runtime. The COBOL harness emits the REAL runtime bytes/values;
 when they disagree the bug is in the COBOL runtime and the COBOL is fixed, never
 the Python reference. The Python is the authority for correctness; the COBOL is
 the thing under test.
@@ -62,11 +65,13 @@ CUP_RE = re.compile(rb"\x1b\[(\d+);(\d+)H")
 
 
 def logo_width() -> int:
-    """The DESIGN logo width: the longest banner.cpy Logo row after trimming.
+    """The DESIGN logo width: the longest banner.cpy Logo row in DISPLAY COLUMNS.
 
-    Parsed independently from the committed art (the five quoted literals of the
-    01 BN-LOGO block; the sixth row is VALUE SPACES, width 0), so this reference
-    does not depend on the COBOL runtime under test.
+    Parsed independently from the committed art (the three quoted literals of the
+    01 BN-LOGO block), so this reference does not depend on the COBOL runtime
+    under test. `read_text` decodes UTF-8, so `len(s)` counts Unicode code points
+    -- one per rendered terminal cell, both the 3-byte block glyphs and the 1-byte
+    ASCII spaces -- which is the display-column width, NOT the byte length.
     """
     text = BANNER_CPY.read_text(encoding="utf-8")
     start = text.index("01  BN-LOGO.")
@@ -112,9 +117,10 @@ def property_1_centering(run: Run) -> bool:
     """Logo centering is the clamped floor-division left pad, for any width."""
     title = "Property 1: Logo centering is a clamped floor-division left pad"
 
-    # Feature: m8-full-screen, Property 1: Logo centering is a clamped
-    # floor-division max(0, (cols - w) / 2) applied to every Logo row.
-    # **Validates: Requirements 2.2, 2.3, 11.3**
+    # Feature: m8-ui-refinements, Property 1: Logo centering is a clamped
+    # floor-division max(0, (cols - w) / 2) applied to every Logo row, where w
+    # is the display-column (non-continuation-byte) width of the longest row.
+    # **Validates: Requirements 4.3, 4.4, 4.5**
     @PBT
     @given(st.integers(min_value=0, max_value=1000))
     @example(cols=0)
@@ -125,9 +131,9 @@ def property_1_centering(run: Run) -> bool:
     def prop(cols: int) -> None:
         out = run_harness(b"C", cols, 0, 0.0)
         cups = CUP_RE.findall(out)
-        # Logo rows 1..6 are each positioned with a CUP; the left pad is col-1.
-        pads = {int(row): int(col) - 1 for row, col in cups if 1 <= int(row) <= 6}
-        assert len(pads) == 6, f"expected 6 Logo-row CUPs, got {sorted(pads)} (out={out!r})"
+        # Logo rows 1..3 are each positioned with a CUP; the left pad is col-1.
+        pads = {int(row): int(col) - 1 for row, col in cups if 1 <= int(row) <= 3}
+        assert len(pads) == 3, f"expected 3 Logo-row CUPs, got {sorted(pads)} (out={out!r})"
         want = expected_pad(cols, LOGO_WIDTH)
         for row, pad in sorted(pads.items()):
             assert pad == want, (
