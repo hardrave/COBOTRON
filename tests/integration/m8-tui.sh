@@ -11,17 +11,21 @@
 # A venv-python pty helper (the shell-wrapper-drives-a-python-helper pattern the
 # other M8 integration checks use) owns the pty, feeds the input reactively, and
 # makes every assertion against the pty capture and the separate stderr file:
-#   R18.1  the capture has the Banner, the answer (Warsaw), and the Status_Line,
-#          and ends with an SGR style-reset (ESC[0m);
+#   R18.1  the capture has the Pinned_Header (the Title_Line "COBOL inference
+#          engine", the live prefill/decode panel, the separator rule) and the
+#          answer (Warsaw), and ends with an SGR style-reset (ESC[0m);
 #   R18.6  every \n in the capture is preceded by \r -- no raw-mode staircase;
 #   R18.7  the USER: prompt and the COBOTRON: answer label start at the same
 #          column (both at column 0);
-#   R18.8  the Status_Line shows tok/s and carries no id count / no "cobotron:"
-#          text, while the separate stderr file holds the Diagnostic_Stats;
+#   R3.1   the USER: label is on its own line with the echoed query on the
+#          following line, both at column 0 (M8c dropped the M8a inline echo);
+#   R18.8  no "cobotron:" diagnostic text appears on the green screen (M8c
+#          removed the status line, the rule, and the Diagnostic_Stats block);
 #   R18.9  the blank line did NOT end the loop (the prompt came back) and the
 #          Exit_Command did (the process exited with code 0);
-#   R18.10 /new cleared the screen and reprinted the Logo with no answer for
-#          that line (one answer label for the one real query);
+#   R18.10 /new clears the conversation region while the Pinned_Header stays
+#          pinned (M8b), leaving exactly one answer label for the one real
+#          query (the old scrolling-clear / reprinted-logo heuristics are gone);
 #   R18.11 the Default_Cursor reset (ESC[0 q) appears before the final reset.
 #
 # This runs the model (one greedy acceptance decode), so it is a checkpoint
@@ -95,6 +99,12 @@ PROMPT = b"What is the capital of Poland?"
 # <final 0x40-0x7e>. This matches every sequence the Output_Router emits:
 # ESC[1;32m, ESC[0m, ESC[2 q, ESC[0 q, ESC[2J, ESC[H.
 CSI = re.compile(rb'\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]')
+# An OSC escape sequence: ESC ] <text> terminated by BEL (0x07) or ST (ESC \).
+# M8c's green-cursor colour is OSC 12 (ESC]12;#00ff00 BEL) and its reset is
+# OSC 112 (ESC]112 BEL); the OSC is emitted right after the "USER:" newline,
+# so it must be stripped out of the content lines or it pollutes the echoed
+# query line that the new-line USER: assertion inspects.
+OSC = re.compile(rb'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)')
 
 buf = bytearray()
 problems = []
@@ -186,31 +196,33 @@ def main():
         os.close(master)
         errf.close()
 
+    # The child's stderr is still captured to its own file (so the
+    # Diagnostic_Stats / --trace-ids ids never land on the green screen), but
+    # M8c removed the "stderr holds the Diagnostic_Stats" assertion, so the
+    # file content is no longer read back here.
     with open(CAPTURE_OUT, "wb") as f:
         f.write(buf)
-    err = open(ERR_OUT, "rb").read()
 
     cap = bytes(buf)
-    stripped = CSI.sub(b"", cap).replace(b"\r", b"")
+    stripped = OSC.sub(b"", CSI.sub(b"", cap)).replace(b"\r", b"")
     lines = stripped.split(b"\n")
 
-    # R18.1 -- Pinned_Header, answer, status line present; capture ends ESC[0m.
-    # M8b superseded the M8a Title_Bar/Facts/Ready banner: the full-screen
-    # Pinned_Header is now the centered Logo, the live prefill/decode tok/s
-    # panel, and the separator rule, all drawn by TU-HEADER (the descriptive
-    # title/facts/ready text is no longer rendered). Assert those three pinned
-    # components are present, replacing the old "COBOL inference core" title
-    # check with the pinned-header expectation.
-    header_ok = (b"____   ___   ____" in cap          # a Logo row (R9.3)
+    # R18.1 -- Pinned_Header and answer present; capture ends ESC[0m.
+    # M8c restored the Title_Line and Model_Line under the centered Logo, so the
+    # header is now the centered Logo, the Title_Line "COBOTRON  -  COBOL
+    # inference engine", the Model_Line, the live prefill/decode tok/s panel, and
+    # the separator rule, all drawn by TU-HEADER. The old hard-coded ASCII-logo
+    # row needle is gone (the M8c logo is UTF-8 block art); assert the header via
+    # the Title_Line text and the live panel labels instead, plus the rule.
+    header_ok = (b"COBOL inference engine" in cap      # the Title_Line (R5.1, R5.2)
                  and b"prefill:" in cap and b"decode:" in cap  # live panel (R4)
                  and (b"=" * 64) in cap)              # the separator rule (R2)
-    check("R18.1 pinned header present (logo + live panel + rule)", header_ok,
-          "logo=%s panel=%s rule=%s"
-          % (b"____   ___   ____" in cap,
+    check("R18.1 pinned header present (title + live panel + rule)", header_ok,
+          "title=%s panel=%s rule=%s"
+          % (b"COBOL inference engine" in cap,
              (b"prefill:" in cap and b"decode:" in cap),
              (b"=" * 64) in cap))
     check("R18.1 answer present", b"Warsaw" in cap)
-    check("R18.1 status line present", b"tok/s" in cap)
     tail = cap.rstrip(b"\r\n \t")
     check("R18.1 ends with SGR reset ESC[0m", tail.endswith(b"\x1b[0m"),
           "tail=%r" % tail[-16:])
@@ -236,22 +248,38 @@ def main():
           user_col is not None and user_col == cobo_col,
           "user_col=%r cobotron_col=%r" % (user_col, cobo_col))
 
-    # R18.8 -- the Status_Line shows tok/s and carries no id count / no
-    # "cobotron:" text; the separate stderr file holds the Diagnostic_Stats.
-    # The diagnostic prefix is the lowercase "cobotron:" (as in
-    # "cobotron: prompt ids:"); it is distinct from the uppercase "COBOTRON:"
-    # answer label, so these checks are case-sensitive on purpose.
-    status_lines = [ln for ln in lines if b"tok/s" in ln]
-    status_clean = bool(status_lines) and all(
-        (b"cobotron:" not in ln) and (b"ids" not in ln) and
-        (b"seconds" not in ln) for ln in status_lines)
-    check("R18.8 status line is compact tok/s only", status_clean,
-          "status lines=%r" % status_lines)
+    # R3.1 / R10.1 -- the USER: label is on its OWN line and the echoed query
+    # appears on the FOLLOWING line, both at column 0 (M8c put the label on its
+    # own line, superseding the M8a inline echo beside USER:). In cooked mode
+    # the terminal echoes the typed query, so the label is immediately followed
+    # by a line-feed (TU-LF, 0x0A) and then the echo. The Pinned_Header is drawn
+    # with absolute cursor positioning and no line-feeds, so once the CSI/OSC
+    # escapes are stripped the whole header collapses onto one stream line that
+    # ENDS with the "USER:" label; the line-feed after the label then puts the
+    # echoed query alone on the next stream line at column 0. So assert there is
+    # a line that is exactly the acceptance prompt (the echo on its own line,
+    # column 0, nothing before or after it) whose PRECEDING line ends with the
+    # "USER:" label. An inline-echo build would put the prompt on the SAME line
+    # as the label ("...USER: What is ..."), leaving no standalone prompt line,
+    # so this pair test rejects it. The label's column-0 start is proven
+    # separately by the R18.7 same-column check above.
+    echo_idx = next((k for k in range(1, len(lines)) if lines[k] == PROMPT), None)
+    newline_user = (echo_idx is not None
+                    and lines[echo_idx - 1].rstrip(b" ").endswith(b"USER:"))
+    check("R3.1/R10.1 USER: label on its own line, echoed query on the next (col 0)",
+          newline_user,
+          "echo_idx=%r prev_tail=%r"
+          % (echo_idx, lines[echo_idx - 1][-12:] if echo_idx else None))
+
+    # R18.8/R19.4 -- no "cobotron:" diagnostic text on the screen. M8c removed
+    # the status line (tok/s), the between-turn rule, and the diagnostic block
+    # entirely (R1.2-R1.4), so there is no longer a status line to inspect and no
+    # Diagnostic_Stats on stderr; only the absence of the lowercase diagnostic
+    # prefix is still asserted. The diagnostic prefix is the lowercase
+    # "cobotron:" (as in "cobotron: prompt ids:"); it is distinct from the
+    # uppercase "COBOTRON:" answer label, so this check is case-sensitive.
     check("R18.8/R19.4 no 'cobotron:' diagnostic text on the screen",
           b"cobotron:" not in cap)
-    check("R18.8 stderr holds the Diagnostic_Stats",
-          b"prompt ids" in err and b"emitted ids" in err,
-          "stderr head=%r" % err[:120])
 
     # R18.9 -- blank line did not exit (prompt came back); exit did (code 0).
     check("R18.9 blank line did not end the loop (prompt returned)", p3,
@@ -259,17 +287,14 @@ def main():
     check("R18.9 Exit_Command ended the loop with code 0", exit_code == 0,
           "exit_code=%r" % exit_code)
 
-    # R18.10 -- /new cleared the screen and reprinted the Logo, with no answer
-    # for that line: the Screen_Clear (ESC[2J) and the Logo appear at least
-    # twice (startup + /new), and there is exactly one COBOTRON: answer label
-    # (the one real query).
-    clears = cap.count(b"\x1b[2J")
-    logo = cap.count(b"____   ___   ____")  # first Logo row (R9.3)
+    # R18.10 -- /new clears the conversation region while the Pinned_Header
+    # stays pinned in its fixed position (R9.1): M8b keeps the logo pinned on
+    # /new rather than reprinting it, so this test no longer counts screen
+    # clears or logo reprints (R9.2 -- the old scrolling heuristics are dropped;
+    # logo pinning on /new is covered by the M8b pinned-header check). What
+    # survives is that exactly one COBOTRON: answer label appears for the one
+    # real query (none for the blank line or for /new, R9.1, R9.3).
     answers = cap.count(b"COBOTRON:")
-    check("R18.10 /new cleared the screen (>=2 clears)", clears >= 2,
-          "ESC[2J count=%d" % clears)
-    check("R18.10 /new reprinted the Logo (>=2 logos)", logo >= 2,
-          "logo count=%d" % logo)
     check("R18.10 exactly one answer label (no answer for /new or blank)",
           answers == 1, "COBOTRON: count=%d" % answers)
 
