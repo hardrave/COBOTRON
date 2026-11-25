@@ -257,6 +257,12 @@ ENTRY "TU-QUERY-PROMPT".
     MOVE 1 TO OR-CURSOR-SHAPE
     CALL "OR-CURSOR" USING OR-CURSOR-SHAPE
     END-CALL
+*> Tint the Block_Cursor the theme green (OSC 12) so it matches the
+*> phosphor palette while the user types (R7.2). Idempotent per prompt;
+*> with the Color_Switch off OR-CURSOR-COLOR writes nothing (R7.3).
+    MOVE 1 TO OR-CC-MODE
+    CALL "OR-CURSOR-COLOR" USING OR-CC-MODE
+    END-CALL
     MOVE 0 TO RETURN-CODE
     GOBACK.
 

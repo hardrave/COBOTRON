@@ -113,6 +113,17 @@ yet). Both entries route every byte through `OR-WRITE`/`OR-CURSOR-POS`, so the
 TUI still holds no escape byte; with the Color_Switch off those router calls
 write nothing.
 
+### The green cursor colour
+
+While the user types, `TU-QUERY-PROMPT` tints the Block_Cursor the theme green
+through `OR-CURSOR-COLOR` (OSC 12, `ESC]12;#00ff00`), and the full-screen
+teardown resets it to the terminal default (OSC 112, `ESC]112`) alongside the
+scroll-region, alternate-screen, and Default_Cursor restoration. Both bytes come
+only from the Output_Router and are gated by the Color_Switch, so a `--no-color`
+or piped run emits neither. Accepted limitation: OSC 12 is widely but not
+universally supported, so a terminal that ignores it keeps its default cursor
+colour and the runtime continues without error (R7.6).
+
 ### The status line
 
 M8c no longer renders the status line (R1.2): the main program dropped the

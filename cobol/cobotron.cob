@@ -1262,6 +1262,11 @@ TEARDOWN-FULLSCREEN.
         CALL "OR-SCROLL-RESET" END-CALL
         CALL "OR-ALT-LEAVE" END-CALL
         CALL "OR-CURSOR" USING CB-CURSOR-DEFAULT END-CALL
+*>      Reset the cursor colour to the terminal default (OSC 112) so the
+*>      green tint set at the prompt does not outlive the session (R7.4).
+*>      With the Color_Switch off OR-CURSOR-COLOR writes nothing.
+        MOVE 0 TO OR-CC-MODE
+        CALL "OR-CURSOR-COLOR" USING OR-CC-MODE END-CALL
         CALL "OR-CLOSE" END-CALL
         CALL "PF-FLUSH" END-CALL
         MOVE "Y" TO CB-FS-TORNDOWN
