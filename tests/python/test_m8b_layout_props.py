@@ -9,10 +9,10 @@ a given terminal width with the Color_Switch ON, so TU-HEADER's own
 TU-COMPUTE-LEFTPAD computes the Logo block width from the longest *trimmed* Logo
 row (banner.cpy) in DISPLAY COLUMNS -- the count of non-continuation UTF-8 bytes,
 so each 3-byte block glyph counts as one cell -- and positions each Logo row with
-a real OR-CURSOR-POS (CUP) escape. This test parses the CUP column of the three
-Logo rows; the left pad is column - 1, which must equal max(0, (cols - w) // 2)
+a real OR-CURSOR-POS (CUP) escape. This test parses the CUP column of the eight
+Logo rows (M8d); the left pad is column - 1, which must equal max(0, (cols - w) // 2)
 under COBOL integer truncation, with w the display-column width of the longest
-trimmed Logo row.
+trimmed Logo row. A byte-width (x3) measurement would over-pad and fail here.
 
 Property 2 (scroll-region bounds): the harness reproduces the main program's
 scroll decision -- a DECSTBM ESC[{h+1};{r}r through the real OR-SCROLL-REGION
@@ -117,10 +117,10 @@ def property_1_centering(run: Run) -> bool:
     """Logo centering is the clamped floor-division left pad, for any width."""
     title = "Property 1: Logo centering is a clamped floor-division left pad"
 
-    # Feature: m8-ui-refinements, Property 1: Logo centering is a clamped
+    # Feature: m8-ui-polish, Property 1: Logo centering is a clamped
     # floor-division max(0, (cols - w) / 2) applied to every Logo row, where w
     # is the display-column (non-continuation-byte) width of the longest row.
-    # **Validates: Requirements 4.3, 4.4, 4.5**
+    # **Validates: Requirements 1.5, 1.6, 1.7**
     @PBT
     @given(st.integers(min_value=0, max_value=1000))
     @example(cols=0)
@@ -131,9 +131,9 @@ def property_1_centering(run: Run) -> bool:
     def prop(cols: int) -> None:
         out = run_harness(b"C", cols, 0, 0.0)
         cups = CUP_RE.findall(out)
-        # Logo rows 1..3 are each positioned with a CUP; the left pad is col-1.
-        pads = {int(row): int(col) - 1 for row, col in cups if 1 <= int(row) <= 3}
-        assert len(pads) == 3, f"expected 3 Logo-row CUPs, got {sorted(pads)} (out={out!r})"
+        # Logo rows 1..8 are each positioned with a CUP; the left pad is col-1.
+        pads = {int(row): int(col) - 1 for row, col in cups if 1 <= int(row) <= 8}
+        assert len(pads) == 8, f"expected 8 Logo-row CUPs, got {sorted(pads)} (out={out!r})"
         want = expected_pad(cols, LOGO_WIDTH)
         for row, pad in sorted(pads.items()):
             assert pad == want, (
@@ -160,9 +160,11 @@ def property_2_scroll_bounds(run: Run) -> bool:
     """Scroll-region DECSTBM is emitted exactly when r >= h+1."""
     title = "Property 2: Scroll-region bounds are piecewise in (Header_Height, rows)"
 
-    # Feature: m8-full-screen, Property 2: the runtime emits ESC[{h+1};{r}r
-    # exactly when r >= h+1, and no scroll-region sequence when r <= h.
-    # **Validates: Requirements 1.3, 1.4, 11.6**
+    # Feature: m8-ui-polish, Property 2: the runtime emits ESC[{h+1};{r}r
+    # exactly when r >= h+1, and no scroll-region sequence when r <= h. The
+    # M8d Header_Height is 14; the property is parameterised over h, so it
+    # covers 14 along with every other height.
+    # **Validates: Requirements 6.2, 6.6**
     @PBT
     @given(
         st.integers(min_value=0, max_value=60),
@@ -171,6 +173,9 @@ def property_2_scroll_bounds(run: Run) -> bool:
     @example(h=10, r=5)  # r < h
     @example(h=10, r=10)  # r == h (no region)
     @example(h=10, r=11)  # r == h+1 (first row that fits)
+    @example(h=14, r=14)  # M8d Header_Height, r == h (no region)
+    @example(h=14, r=15)  # M8d Header_Height, r == h+1 (scroll top = 15)
+    @example(h=14, r=24)  # M8d header in a 24-row terminal (ESC[15;24r)
     @example(h=0, r=0)  # degenerate
     def prop(h: int, r: int) -> None:
         out = run_harness(b"S", h, r, 0.0)

@@ -69,7 +69,7 @@ def is_cooked(echo: bool, icanon: bool) -> bool:
 
 
 def read_logo_rows() -> list[str]:
-    """The three Logo rows exactly as banner.cpy stores them (the M8c block art).
+    """The eight Logo rows exactly as banner.cpy stores them (the M8d block art).
 
     The pinned-header check centers against the REAL logo, not a copy baked into
     the test, so a future logo edit updates the expected centering automatically.
@@ -86,8 +86,8 @@ def read_logo_rows() -> list[str]:
     block = text[m0.end() : m0.end() + m1.start()]
     lits = re.findall(r'"([^"]*)"', block)
     rows = list(lits)
-    if len(rows) != 3:
-        raise RuntimeError(f"expected three BN-LOGO rows in banner.cpy, found {len(rows)}")
+    if len(rows) != 8:
+        raise RuntimeError(f"expected eight BN-LOGO rows in banner.cpy, found {len(rows)}")
     return rows
 
 

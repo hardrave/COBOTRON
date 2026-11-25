@@ -368,15 +368,19 @@ WORKING-STORAGE SECTION.
 *> fails. CB-FS-TORNDOWN makes the teardown run exactly once (R8.5).
 01  CB-FS-ACTIVE          PIC X VALUE "N".
 01  CB-FS-TORNDOWN        PIC X VALUE "N".
-*> Fixed layout rows, independent of terminal size: the Logo is the fixed
-*> three-row block in banner.cpy (BN-LOGO-ROWS OCCURS 3), so the header is
-*> 3 logo + 1 title + 1 model + 1 panel + 1 separator = 7 rows; the panel
-*> sits on row 6 (logo rows + title + model) and the scroll region starts
-*> on row 8 (Header_Height + 1).
-01  CB-LOGO-LINES         BINARY-LONG VALUE 3.
-01  CB-HEADER-HEIGHT      BINARY-LONG VALUE 7.
-01  CB-PANEL-ROW          BINARY-LONG VALUE 6.
-01  CB-SCROLL-TOP         BINARY-LONG VALUE 8.
+*> Fixed layout rows, independent of terminal size (M8d geometry): the Logo
+*> is the fixed EIGHT-row block in banner.cpy (BN-LOGO-ROWS OCCURS 8), and
+*> M8d adds two pinned blank rows -- the Logo_Gap_Line (row 9, between the
+*> logo and the title) and the Panel_Gap_Line (row 14, after the separator)
+*> -- so the header is 8 logo + 1 logo-gap + 1 title + 1 model + 1 panel
+*> + 1 separator + 1 panel-gap = 14 rows; the panel sits on row 12 (8 logo
+*> + logo-gap + title + model) and the scroll region starts on row 15
+*> (Header_Height + 1). The two gap rows are blank purely by row numbering:
+*> TU-HEADER draws nothing on rows 9 and 14 on the once-cleared screen.
+01  CB-LOGO-LINES         BINARY-LONG VALUE 8.
+01  CB-HEADER-HEIGHT      BINARY-LONG VALUE 14.
+01  CB-PANEL-ROW          BINARY-LONG VALUE 12.
+01  CB-SCROLL-TOP         BINARY-LONG VALUE 15.
 
 *> M8b (task 3.3): resize tracking across answers. Seeded at startup from
 *> the first terminal size, then compared at the top of GENERATE-ANSWER:
@@ -984,9 +988,10 @@ VALID-PARSE.
     *>      is set "Y" immediately so an early LOAD-* failure after this point
     *>      still runs TEARDOWN-FULLSCREEN (R8.4; teardown wired in task 3.3).
     *>   2. OR-CLEAR clears the fresh alternate screen.
-    *>   3. TU-HEADER draws the centered pinned logo (rows 1..3), the title
-    *>      (row 4) and model (row 5) lines, the initial zeroed stats panel
-    *>      (row 6), and the separator rule (row 7).
+    *>   3. TU-HEADER draws the centered pinned logo (rows 1..8), the title
+    *>      (row 10) and model (row 11) lines, the initial zeroed stats panel
+    *>      (row 12), and the separator rule (row 13); rows 9 and 14 are the
+    *>      blank Logo_Gap_Line and Panel_Gap_Line (never written).
     *>   4. If UI-ROWS leaves at least one row below the header
     *>      (UI-ROWS > CB-HEADER-HEIGHT), set the DECSTBM scroll region to
     *>      rows CB-HEADER-HEIGHT+1 .. UI-ROWS; otherwise skip it and leave

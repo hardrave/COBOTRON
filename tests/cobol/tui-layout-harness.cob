@@ -12,11 +12,11 @@
 *>   longest Logo row (banner.cpy) in DISPLAY COLUMNS (the count of bytes
 *>   that start a terminal cell, i.e. non-continuation UTF-8 bytes) and
 *>   positions each Logo row with the real OR-CURSOR-POS CUP escape. The
-*>   Python test parses the CUP column of the three Logo rows; the left pad
-*>   is column - 1. Because the width is computed inside TU-HEADER, a defect
-*>   that measured the width in BYTES (each 3-byte block glyph counting as
-*>   three, over-padding the centering) instead of display columns, that used
-*>   the 192-char PIC field width, or that dropped the clamp, shows up here.
+*>   Python test parses the CUP column of the eight Logo rows (M8d); the left
+*>   pad is column - 1. Because the width is computed inside TU-HEADER, a
+*>   defect that measured the width in BYTES (each 3-byte block glyph counting
+*>   as three, over-padding the centering) instead of display columns, that
+*>   used the PIC field width, or that dropped the clamp, shows up here.
 *>
 *>   Property 2 (scroll region): it reproduces the main program's scroll
 *>   decision -- set the DECSTBM region to rows (h+1 .. r) through the real

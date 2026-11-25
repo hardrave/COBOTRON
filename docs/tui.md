@@ -81,27 +81,37 @@ standard error. The only stderr output is the bare token ids under `--trace-ids`
 | `TU-LOADING-STEP` | `TU-STEP-NAME TU-SECONDS` | Name one load step and report its elapsed seconds. M8c: defined but no longer called (no per-step load line, R1.1). |
 | `TU-PREFILL` | `TU-PROMPT-COUNT` | Report the prompt token count. M8c: defined but no longer called (no prefill indicator, R1.5). |
 | `TU-STATUS` | `TU-PROMPT-COUNT TU-EMITTED-COUNT TU-PREFILL-SECS TU-DECODE-SECS TU-CONTEXT-LIMIT` | The per-answer status line (see below). M8c: defined but no longer called (no after-answer status line, R1.2). |
-| `TU-HEADER` | (none) | M8b/M8c: render the pinned full-screen header — the centered three-row Logo (rows 1–3), the left-aligned Title_Line (row 4) and Model_Line (row 5), the initial zeroed Live_Stats_Panel (row 6), and a Dim separator rule (row 7). |
+| `TU-HEADER` | (none) | M8b/M8c/M8d: render the pinned full-screen header — the centered eight-row Logo (rows 1–8), a blank Logo_Gap_Line (row 9), the left-aligned Title_Line (row 10) and Model_Line (row 11), the initial zeroed Live_Stats_Panel (row 12), a Dim separator rule (row 13), and a blank Panel_Gap_Line (row 14). |
 | `TU-STATS-PANEL` | `TU-PREFILL-TPS TU-DECODE-TPS` | M8b: rewrite the Live_Stats_Panel in place with the two throughput figures. |
 
-### The M8b pinned header
+### The M8d pinned header
 
 `TU-HEADER` draws the full-screen header the M8b layout pins above the scroll
-region, with the M8c three-row block banner and the restored title and model
+region, with the M8d eight-row block banner and the restored title and model
 lines. It centers the Logo as a block: the Logo width is the **display-column**
 width of the longest Logo row after trimming trailing spaces — the count of
 bytes that are not a UTF-8 continuation byte, so each 3-byte block glyph and
 each 1-byte space counts as one cell (there is no divide by 3), **not** the
-`PIC X(192)` field width — and every row gets the same left pad
+`PIC X(320)` field width — and every row gets the same left pad
 `max(0, (UI-COLS − logo_width) / 2)` under COBOL integer truncation (the floor
 for non-negative operands), clamped to 0 when the Logo is at least as wide as
-the terminal. Each of the three Logo rows is placed with an absolute cursor
+the terminal. Each of the eight Logo rows is placed with an absolute cursor
 move (`OR-CURSOR-POS`) and written at Bright. Below the Logo, the Title_Line
 (`COBOTRON  -  COBOL inference engine`, Bright) and the Model_Line
-(`Llama 3.2 1B Instruct`, Normal) are each placed at column 1 of rows 4 and 5.
-The fixed layout is Logo rows 1–3, Title_Line row 4, Model_Line row 5, the
-panel on row 6, the separator rule on row 7 (Header_Height 7 = 3 logo + title +
-model + 1 panel + 1 separator).
+(`Llama 3.2 1B Instruct`, Normal) are each placed at column 1 of rows 10 and 11.
+
+The M8d header, top to bottom, is: the eight-row Logo (rows 1–8), a blank line
+(the Logo_Gap_Line, row 9), the Title_Line (row 10), the Model_Line (row 11),
+the live prefill/decode stats panel (row 12), the Dim separator rule (row 13),
+and a blank line (the Panel_Gap_Line, row 14), above a scroll region that starts
+at row 15 (Header_Height 14 = 8 logo + 1 logo-gap + title + model + 1 panel + 1
+separator + 1 panel-gap). The two gap lines are blank purely by the row
+numbering — `TU-HEADER` positions by absolute cursor move and writes nothing on
+rows 9 and 14 — so they add no escape byte and never scroll.
+
+The eight-row logo is about 109 display columns wide, wider than an 80-column
+terminal; on a narrower terminal the rows wrap. That is an accepted limitation
+(it needs roughly a 110-column window), not a bug.
 
 `TU-STATS-PANEL` writes both throughputs on the panel row in a **fixed-width**
 layout — `prefill: NNNNN.NN tok/s   decode: NNNNN.NN tok/s`, each figure an

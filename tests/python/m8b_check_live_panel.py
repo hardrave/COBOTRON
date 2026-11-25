@@ -6,7 +6,9 @@ times during the one answer -- proving the panel refreshes mid-generation rather
 than only after the answer completes.
 
 The panel is a fixed-width line `prefill: NNNNN.NN tok/s   decode: NNNNN.NN tok/s`
-written in place once per emitted token; the decode figure changes as tokens
+written in place once per emitted token (M8d moved it to pinned-header row 12 as
+the header grew; this check matches the panel text in the raw byte stream, so it
+is row-independent); the decode figure changes as tokens
 stream, so a correct run produces several distinct panel strings during the
 answer. The count is taken over the capture region BETWEEN sending the prompt
 and the next USER: prompt, so the initial zeroed panel drawn at startup does not

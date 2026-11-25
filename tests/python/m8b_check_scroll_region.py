@@ -1,12 +1,17 @@
 """M8b scroll-region pty check (task 5.2, requirement 12.4).
 
-Runs build/cobotron under a 24x80 pty and asserts:
+Runs build/cobotron under a 24x120 pty and asserts:
 
-  * a DECSTBM scroll-region set `ESC[8;24r` (top = Header_Height + 1 = 8,
+  * a DECSTBM scroll-region set `ESC[15;24r` (top = Header_Height + 1 = 15,
     bottom = rows = 24) appears in the capture BEFORE the first answer; and
   * via the screen model, all conversation text (the USER: prompt and the
-    COBOTRON: answer label) lands on rows inside the region (rows 8..24) and
-    never on a Pinned_Header row (rows 1..7).
+    COBOTRON: answer label) lands on rows inside the region (rows 15..24) and
+    never on a Pinned_Header row (rows 1..14).
+
+M8d note: the pinned header is now 14 rows (eight-row logo + Logo_Gap_Line +
+title + model + panel + separator + Panel_Gap_Line), so the scroll region starts
+on row 15. The ~109-column logo needs a wide terminal, so this check uses 120
+columns; the DECSTBM bottom is the row count (24), unchanged by the width.
 
 Prove-it-bites: the same assertions are first run on a pre-feature transcript
 with NO DECSTBM and the conversation written onto a header row, and MUST fail.
@@ -21,9 +26,11 @@ from m8b_pty import ModelPty, report_and_exit
 from m8b_screen import Screen
 
 BIN, WEIGHTS, TOKENIZER = sys.argv[1:4]
-ROWS, COLS = 24, 80
-HEADER_HEIGHT = 7  # CB-HEADER-HEIGHT: three-row logo + title + model + panel + separator
-SCROLL_TOP = HEADER_HEIGHT + 1  # 8
+ROWS, COLS = 24, 120
+# CB-HEADER-HEIGHT (M8d): eight-row logo + Logo_Gap_Line + title + model
+# + panel + separator + Panel_Gap_Line.
+HEADER_HEIGHT = 14
+SCROLL_TOP = HEADER_HEIGHT + 1  # 15
 PROMPT = b"Count from one to five."
 
 DECSTBM_RE = re.compile(rb"\x1b\[(\d+);(\d+)r")
@@ -50,8 +57,8 @@ def check_scroll_region(cap: bytes) -> list[str]:
             f"answer at byte {answer_idx}"
         )
 
-    # 2. conversation stays inside the region: header rows 1..7 hold no USER:/
-    #    COBOTRON:, and both appear somewhere on region rows 8..24.
+    # 2. conversation stays inside the region: header rows 1..14 hold no USER:/
+    #    COBOTRON:, and both appear somewhere on region rows 15..24.
     scr = Screen(ROWS, COLS)
     scr.feed(cap)
     for r in range(1, SCROLL_TOP):
@@ -60,9 +67,11 @@ def check_scroll_region(cap: bytes) -> list[str]:
             failures.append(f"conversation text landed on Pinned_Header row {r}: {text.rstrip()!r}")
     region_text = "\n".join(scr.row_text(r) for r in range(SCROLL_TOP, ROWS + 1))
     if "USER:" not in region_text:
-        failures.append("no USER: prompt found on any scroll-region row (8..24)")
+        failures.append(f"no USER: prompt found on any scroll-region row ({SCROLL_TOP}..{ROWS})")
     if "COBOTRON:" not in region_text:
-        failures.append("no COBOTRON: answer label found on any scroll-region row (8..24)")
+        failures.append(
+            f"no COBOTRON: answer label found on any scroll-region row ({SCROLL_TOP}..{ROWS})"
+        )
     return failures
 
 

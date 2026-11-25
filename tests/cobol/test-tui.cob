@@ -19,12 +19,12 @@
 *> It also covers the M8b full-screen header entries (task 2.1):
 *>   - TU-HEADER with the Color_Switch off renders the Logo art, the panel
 *>     labels/units, and the zeroed figures, and writes no escape byte;
-*>   - TU-HEADER with the Color_Switch ON positions every one of the three
+*>   - TU-HEADER with the Color_Switch ON positions every one of the EIGHT
 *>     Logo rows at column (left pad + 1) via a CUP escape, with the left
-*>     pad recomputed here as int((80 - display_width) / 2) for the known
-*>     80-column terminal, display_width being the non-continuation-byte
-*>     count of the longest trimmed Logo row (R4.3-R4.5), and writes no
-*>     fourth logo row;
+*>     pad recomputed here as int((120 - display_width) / 2) for the known
+*>     120-column terminal, display_width being the non-continuation-byte
+*>     count of the longest trimmed Logo row (R4.3-R4.5, M8d R1.5/R1.6), and
+*>     writes no ninth logo row (the logo is exactly eight rows);
 *>   - TU-STATS-PANEL with both figures zero emits exactly the 48-byte
 *>     fixed-width layout "prefill: ... tok/s   decode: ... tok/s" and no
 *>     escape byte (R4.1, R4.4, R4.5, R4.7).
@@ -121,11 +121,11 @@ WORKING-STORAGE SECTION.
 01 TT-PANEL-TXT        PIC X(8).
 01 TT-EXP-PANEL        PIC X(48).
 
-*> ---- M8b logo-centering CHECK work items ---------------------------
+*> ---- M8b/M8d logo-centering CHECK work items -----------------------
 *> The CHECK role recomputes the longest trimmed Logo row and the clamped
-*> floor-division left pad for the known 80-column terminal, independently
+*> floor-division left pad for the known 120-column terminal, independently
 *> of the TUI, then builds the CUP needle ESC[{row};{col}H it must find in
-*> the colour-ON header capture for each of the six Logo rows (col = pad+1).
+*> the colour-ON header capture for each of the eight Logo rows (col = pad+1).
 01 TT-LOGO-WIDTH       BINARY-LONG.
 01 TT-ROW-WIDTH        BINARY-LONG.
 01 TT-LEFTPAD          BINARY-LONG.
@@ -137,7 +137,7 @@ WORKING-STORAGE SECTION.
 *> count): TT-TRIM holds the trimmed row, TT-TRIM-LEN its byte length,
 *> TT-BIDX the scan cursor, and TT-BYTE-VAL the value (FUNCTION ORD - 1)
 *> of the byte at it.
-01 TT-TRIM             PIC X(192).
+01 TT-TRIM             PIC X(320).
 01 TT-TRIM-LEN         BINARY-LONG.
 01 TT-BIDX             BINARY-LONG.
 
@@ -198,11 +198,13 @@ EMIT-ROLE.
     MOVE "N" TO UI-COLOR-SWITCH
     MOVE 1 TO UI-THEME
     MOVE "T" TO UI-MODE
-*>  A known 80-column, 24-row terminal so the CHECK role can predict the
-*>  centering left pad; the existing cases ignore the size.
-    MOVE 80 TO UI-COLS
+*>  A known 120-column, 24-row terminal so the CHECK role can predict the
+*>  centering left pad; the ~109-column eight-row logo fits inside 120
+*>  columns, so the centering pad is non-zero and a byte-width (x3) bug
+*>  would place the rows at the wrong column. The other cases ignore size.
+    MOVE 120 TO UI-COLS
     MOVE 24 TO UI-ROWS
-    MOVE 79 TO UI-WRAP-WIDTH
+    MOVE 119 TO UI-WRAP-WIDTH
     EVALUATE TT-ARGS (1:6)
         WHEN "BANNER"
             CALL "TU-BANNER"
@@ -442,7 +444,7 @@ CASE-HEADER.
     MOVE "HEADER" TO TT-CASE-ENTRY
     PERFORM CAPTURE-CASE
     IF TT-CAP-LEN > 0
-*>      A block glyph from the new three-row art (U+2588 █ = 3 UTF-8 bytes
+*>      A block glyph from the new eight-row art (U+2588 █ = 3 UTF-8 bytes
 *>      E2 96 88): the logo bytes are written even with colour off, so the
 *>      glyph appears in the capture.
         MOVE "█" TO TT-NEEDLE
@@ -483,13 +485,15 @@ CASE-HEADER.
     END-IF.
 
 *> TU-HEADER, Color_Switch ON: the per-row left pad equals
-*> int((80 - display_width) / 2) with display_width the DISPLAY-COLUMN
+*> int((120 - display_width) / 2) with display_width the DISPLAY-COLUMN
 *> width (the non-continuation-byte count) of the longest trimmed Logo row
-*> (R4.3-R4.5). The CHECK role recomputes that pad from banner.cpy and
-*> asserts the capture contains the CUP sequence ESC[{row};{pad+1}H for
-*> every one of the three Logo rows -- and, to prove TU-HEADER writes
-*> EXACTLY three logo rows, that no CUP for a fourth logo row at that same
-*> column is present.
+*> (R4.3-R4.5, M8d R1.5/R1.6). The CHECK role recomputes that pad from
+*> banner.cpy and asserts the capture contains the CUP sequence
+*> ESC[{row};{pad+1}H for every one of the EIGHT Logo rows -- and, to prove
+*> TU-HEADER writes EXACTLY eight logo rows, that no CUP for a ninth logo
+*> row at that same column is present. Because the logo fits in 120 columns
+*> the pad is non-zero, so a byte-width (x3) measurement would compute a
+*> different column and this assertion would fail (the M8d prove-it-bites).
 CASE-HEADER-POS.
     MOVE "header-pos" TO TT-CASE-NAME
     MOVE "HDRPOS" TO TT-CASE-ENTRY
@@ -497,22 +501,22 @@ CASE-HEADER-POS.
     IF TT-CAP-LEN > 0
         PERFORM COMPUTE-EXPECTED-LEFTPAD
         COMPUTE TT-COL = TT-LEFTPAD + 1
-        PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 3
+        PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 8
             PERFORM BUILD-CUP-NEEDLE
             PERFORM ASSERT-CONTAINS
         END-PERFORM
-        MOVE 4 TO TT-IDX
+        MOVE 9 TO TT-IDX
         PERFORM BUILD-CUP-NEEDLE
         PERFORM ASSERT-NOT-CONTAINS
-*>      The restored Title_Line (row 4) and Model_Line (row 5) are
+*>      The restored Title_Line (row 10) and Model_Line (row 11) are
 *>      left-aligned at column 1 (R5.1, R5.3): assert the CUP escapes
-*>      ESC[4;1H and ESC[5;1H, which sit on the rows between the Logo
-*>      (rows 1..3) and the panel (row 6).
+*>      ESC[10;1H and ESC[11;1H, which sit below the Logo (rows 1..8) and
+*>      the blank Logo_Gap_Line (row 9), above the panel (row 12).
         MOVE 1 TO TT-COL
-        MOVE 4 TO TT-IDX
+        MOVE 10 TO TT-IDX
         PERFORM BUILD-CUP-NEEDLE
         PERFORM ASSERT-CONTAINS
-        MOVE 5 TO TT-IDX
+        MOVE 11 TO TT-IDX
         PERFORM BUILD-CUP-NEEDLE
         PERFORM ASSERT-CONTAINS
         PERFORM UNMAP-CASE
@@ -682,7 +686,7 @@ BUILD-FACTS.
     END-STRING.
 
 *> Recompute the Logo DISPLAY width (longest trimmed row in terminal cells)
-*> and the clamped, floor-division left pad for the known 80-column
+*> and the clamped, floor-division left pad for the known 120-column
 *> terminal, exactly as the TUI does, so the position assertions compare
 *> against an independent figure rather than against the code under test.
 *> The display width is the count of bytes that are NOT a UTF-8
@@ -690,7 +694,7 @@ BUILD-FACTS.
 *> space counts as one cell, so there is NO divide by 3.
 COMPUTE-EXPECTED-LEFTPAD.
     MOVE 0 TO TT-LOGO-WIDTH
-    PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 3
+    PERFORM VARYING TT-IDX FROM 1 BY 1 UNTIL TT-IDX > 8
         MOVE FUNCTION TRIM (BN-LOGO-ROWS (TT-IDX) TRAILING) TO TT-TRIM
         COMPUTE TT-TRIM-LEN =
             FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TT-IDX) TRAILING))
@@ -705,10 +709,10 @@ COMPUTE-EXPECTED-LEFTPAD.
             MOVE TT-ROW-WIDTH TO TT-LOGO-WIDTH
         END-IF
     END-PERFORM
-    IF TT-LOGO-WIDTH >= 80
+    IF TT-LOGO-WIDTH >= 120
         MOVE 0 TO TT-LEFTPAD
     ELSE
-        COMPUTE TT-LEFTPAD = (80 - TT-LOGO-WIDTH) / 2
+        COMPUTE TT-LEFTPAD = (120 - TT-LOGO-WIDTH) / 2
     END-IF.
 
 *> Build the CUP needle ESC[{TT-IDX};{TT-COL}H for the current Logo row

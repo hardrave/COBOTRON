@@ -1,13 +1,20 @@
 """M8b pinned-header pty check (task 5.2, requirements 12.1, 12.2).
 
-Runs build/cobotron under an 80-column pty, feeds the acceptance prompt, a
+Runs build/cobotron under a 120-column pty, feeds the acceptance prompt, a
 second query, then `exit`. Via the scroll-region-aware screen model it asserts:
 
-  * the Logo occupies the same top rows (1..3) and is byte-identical after the
+  * the Logo occupies the same top rows (1..8) and is byte-identical after the
     second answer as after the first (it stays PINNED and does not scroll); and
-  * under the known 80-column pty each Logo row's left pad equals
-    int((80 - logo_width) / 2), with logo_width the longest trimmed row -- so the
-    Logo is centered, read against the real banner.cpy art (not a copy).
+  * the blank Logo_Gap_Line (row 9) and Panel_Gap_Line (row 14) stay blank and
+    byte-identical across the two answers (M8d R2, R4); and
+  * under the known 120-column pty each Logo row's left pad equals
+    int((120 - logo_width) / 2), with logo_width the longest trimmed row -- so
+    the Logo is centered, read against the real banner.cpy art (not a copy).
+
+M8d note: the eight-row block logo is about 109 display columns wide, wider than
+an 80-column terminal, so this check uses a 120-column pty (requirement 1.7: the
+logo needs roughly a 110-column window). The DECSTBM scroll-region bottom is the
+row count, so widening the columns does not change the 15..rows geometry.
 
 Prove-it-bites (same rule as m8a task 8.6): the same assertion function is first
 run on a captured pre-feature transcript (an M8a-style flush-left logo that
@@ -30,7 +37,11 @@ from m8b_pty import (
 from m8b_screen import Screen
 
 BIN, WEIGHTS, TOKENIZER = sys.argv[1:4]
-ROWS, COLS = 24, 80
+ROWS, COLS = 24, 120
+# The two blank pinned gap rows M8d adds (R2, R4): Logo_Gap_Line below the
+# eight-row logo and Panel_Gap_Line below the separator rule.
+LOGO_GAP_ROW = 9
+PANEL_GAP_ROW = 14
 ACCEPTANCE = b"What is the capital of Poland?"
 SECOND = b"Name a colour."
 
@@ -47,14 +58,27 @@ def check_pinned(cap: bytes, mark1: int, mark2: int) -> list[str]:
     scr2 = Screen(ROWS, COLS)
     scr2.feed(cap[:mark2])
 
-    # 1. the Logo is byte-identical on rows 1..3 after both answers (pinned).
-    for i in range(1, 4):
+    # 1. the Logo is byte-identical on rows 1..8 after both answers (pinned).
+    for i in range(1, 9):
         r1 = scr1.row_text(i)
         r2 = scr2.row_text(i)
         if r1 != r2:
             failures.append(
                 f"logo row {i} changed between the two answers (not pinned): "
                 f"{r1.rstrip()!r} vs {r2.rstrip()!r}"
+            )
+
+    # 1b. the two blank pinned gap rows (M8d R2, R4) stay blank and are
+    #     byte-identical across the two answers (they never scroll).
+    for gap, name in ((LOGO_GAP_ROW, "Logo_Gap_Line"), (PANEL_GAP_ROW, "Panel_Gap_Line")):
+        g1 = scr1.row_text(gap)
+        g2 = scr2.row_text(gap)
+        if g2.strip() != "":
+            failures.append(f"{name} (row {gap}) is not blank: {g2.rstrip()!r}")
+        if g1 != g2:
+            failures.append(
+                f"{name} (row {gap}) changed between the two answers (not pinned): "
+                f"{g1.rstrip()!r} vs {g2.rstrip()!r}"
             )
 
     # 2. centering: each row is `pad` blanks + the trimmed art, and the per-row
@@ -69,7 +93,8 @@ def check_pinned(cap: bytes, mark1: int, mark2: int) -> list[str]:
             cup_pad = scr2.left_pad(i) - art_lead
             if cup_pad != pad:
                 failures.append(
-                    f"logo row {i} left pad is {cup_pad}, expected int((80 - {width}) / 2) = {pad}"
+                    f"logo row {i} left pad is {cup_pad}, expected "
+                    f"int(({COLS} - {width}) / 2) = {pad}"
                 )
     return failures
 

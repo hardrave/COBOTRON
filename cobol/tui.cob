@@ -108,34 +108,37 @@ WORKING-STORAGE SECTION.
 01  TU-TPS-TXT      PIC X(16).
 01  TU-LIM-TXT      PIC X(16).
 
-*> ---- M8b full-screen header / live-panel work items ----------------
-*> TU-HEADER centers the three-row Logo as a block: TU-LOGO-WIDTH is the
-*> DISPLAY-COLUMN width of the LONGEST Logo row after trimming trailing
-*> spaces (its meaning is columns, not bytes; the name is kept). A column
-*> is one rendered terminal cell: the art mixes 3-byte UTF-8 glyphs and
-*> 1-byte ASCII spaces, and each counts as exactly one cell, so the width
-*> is the count of bytes that are NOT a UTF-8 continuation byte (a byte
-*> whose value lies in 128..191, i.e. (byte AND 0xC0) = 0x80) -- there is
-*> NO divide by 3. TU-ROW-WIDTH holds one row's column count during the max
-*> scan; TU-TRIM/TU-TRIM-LEN hold the trimmed row and its byte length for
-*> the per-byte scan; TU-BYTE-IDX/TU-BYTE-VAL are the scan cursor and the
-*> value (FUNCTION ORD - 1) of the byte at it. TU-LEFTPAD is the clamped
-*> floor-division left pad (UI-COLS - TU-LOGO-WIDTH) / 2 applied to every
-*> row (COBOL integer divide truncates toward zero = floor here), 0 when
-*> the Logo is at least as wide as the terminal. Fixed layout rows mirror
-*> banner.cpy's three-row Logo plus the two restored lines: Logo rows 1..3,
-*> Title_Line row 4, Model_Line row 5, panel row 6, separator row 7.
+*> ---- M8b/M8d full-screen header / live-panel work items ------------
+*> TU-HEADER centers the eight-row Logo as a block (M8d, R1): TU-LOGO-WIDTH
+*> is the DISPLAY-COLUMN width of the LONGEST Logo row after trimming
+*> trailing spaces (its meaning is columns, not bytes; the name is kept). A
+*> column is one rendered terminal cell: the art mixes 3-byte UTF-8 glyphs
+*> and 1-byte ASCII spaces, and each counts as exactly one cell, so the
+*> width is the count of bytes that are NOT a UTF-8 continuation byte (a
+*> byte whose value lies in 128..191, i.e. (byte AND 0xC0) = 0x80) -- there
+*> is NO divide by 3. TU-ROW-WIDTH holds one row's column count during the
+*> max scan; TU-TRIM/TU-TRIM-LEN (PIC X(320), wide enough for the widest
+*> ~298-byte row) hold the trimmed row and its byte length for the per-byte
+*> scan; TU-BYTE-IDX/TU-BYTE-VAL are the scan cursor and the value (FUNCTION
+*> ORD - 1) of the byte at it. TU-LEFTPAD is the clamped floor-division left
+*> pad (UI-COLS - TU-LOGO-WIDTH) / 2 applied to every row (COBOL integer
+*> divide truncates toward zero = floor here), 0 when the Logo is at least
+*> as wide as the terminal. Fixed layout rows mirror banner.cpy's eight-row
+*> Logo plus the two restored lines and the two M8d blank gap rows: Logo
+*> rows 1..8, Logo_Gap_Line row 9 (blank, never written), Title_Line row
+*> 10, Model_Line row 11, panel row 12, separator row 13, Panel_Gap_Line
+*> row 14 (blank, never written). The scroll region starts on row 15.
 01  TU-LEFTPAD      BINARY-LONG.
 01  TU-LOGO-WIDTH   BINARY-LONG.
 01  TU-ROW-WIDTH    BINARY-LONG.
-01  TU-TRIM         PIC X(192).
+01  TU-TRIM         PIC X(320).
 01  TU-TRIM-LEN     BINARY-LONG.
 01  TU-BYTE-IDX     BINARY-LONG.
 01  TU-BYTE-VAL     BINARY-LONG.
-01  TU-TITLE-ROW    BINARY-LONG VALUE 4.
-01  TU-MODEL-ROW    BINARY-LONG VALUE 5.
-01  TU-PANEL-ROW    BINARY-LONG VALUE 6.
-01  TU-SEP-ROW      BINARY-LONG VALUE 7.
+01  TU-TITLE-ROW    BINARY-LONG VALUE 10.
+01  TU-MODEL-ROW    BINARY-LONG VALUE 11.
+01  TU-PANEL-ROW    BINARY-LONG VALUE 12.
+01  TU-SEP-ROW      BINARY-LONG VALUE 13.
 
 *> The Live_Stats_Panel figures to render (set from TU-STATS-PANEL's
 *> LINKAGE parameters, or to 0 for TU-HEADER's initial panel) and their
@@ -208,7 +211,7 @@ ENTRY "TU-BANNER".
     MOVE "Y" TO OR-NL
     PERFORM TU-WRITE
     PERFORM TU-EMIT-RULE
-    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 3
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 8
         MOVE BN-LOGO-ROWS (TU-IDX) TO OR-TEXT
         COMPUTE OR-LEN =
             FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING))
@@ -335,26 +338,30 @@ ENTRY "TU-STATUS" USING TU-PROMPT-COUNT TU-EMITTED-COUNT
     GOBACK.
 
 *> ---- TU-HEADER: the pinned, centered Logo + initial panel + rule ---
-*> Renders the whole M8b Pinned_Header (R2, R4.1). It computes the Logo
-*> block DISPLAY width (the longest trimmed row in terminal cells), derives
-*> the clamped centering left pad once, and for each of the three Logo rows
-*> positions the cursor absolutely with OR-CURSOR-POS (row i, left pad + 1)
-*> and writes the trimmed row at Bright. The R4 trap: the column argument
-*> uses TU-LEFTPAD (a display-COLUMN count), but OR-LEN is the trimmed
-*> row's BYTE length (FUNCTION LENGTH of the trim, generally larger than
-*> the display width because each 3-byte glyph spans three bytes), because
-*> OR-WRITE emits OR-TEXT (1:OR-LEN) raw bytes. It then draws the restored
-*> Title_Line (BN-TITLE at Bright) on row 4 and Model_Line (BN-MODEL at
-*> Normal) on row 5, both left-aligned at column 1 (R5.1, R5.3), then the
-*> initial Live_Stats_Panel (both figures 0, since no counter data exists
-*> yet, R4.7) on the panel row and a Dim separator rule on the separator
-*> row.
+*> Renders the whole M8b/M8d Pinned_Header (R2, R4.1, R1, R6). It computes
+*> the Logo block DISPLAY width (the longest trimmed row in terminal cells),
+*> derives the clamped centering left pad once, and for each of the EIGHT
+*> Logo rows positions the cursor absolutely with OR-CURSOR-POS (row i, left
+*> pad + 1) and writes the trimmed row at Bright. The R4 trap: the column
+*> argument uses TU-LEFTPAD (a display-COLUMN count), but OR-LEN is the
+*> trimmed row's BYTE length (FUNCTION LENGTH of the trim, generally larger
+*> than the display width because each 3-byte glyph spans three bytes),
+*> because OR-WRITE emits OR-TEXT (1:OR-LEN) raw bytes. It then draws the
+*> restored Title_Line (BN-TITLE at Bright) on row 10 and Model_Line
+*> (BN-MODEL at Normal) on row 11, both left-aligned at column 1 (R5.1,
+*> R5.3), then the initial Live_Stats_Panel (both figures 0, since no
+*> counter data exists yet, R4.7) on the panel row 12 and a Dim separator
+*> rule on the separator row 13. Rows 9 (Logo_Gap_Line) and 14
+*> (Panel_Gap_Line) are left blank purely by row numbering: the alternate
+*> screen was cleared once and TU-HEADER positions by absolute CUP and
+*> writes nothing on those two rows (M8d R2, R4), so they stay blank with
+*> no DISPLAY and no escape.
 *> Every byte still leaves through OR-WRITE / OR-CURSOR-POS, so the TUI
 *> holds no escape byte (R6.5); with the Color_Switch off those router
 *> calls write nothing.
 ENTRY "TU-HEADER".
     PERFORM TU-COMPUTE-LEFTPAD
-    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 3
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 8
         MOVE TU-IDX TO OR-ROW
         COMPUTE OR-COL = TU-LEFTPAD + 1
         CALL "OR-CURSOR-POS" USING OR-ROW OR-COL
@@ -456,7 +463,7 @@ TU-EMIT-DECODE-STAT.
 
 *> Compute the clamped, centered left pad for the Logo block (R4.3-R4.5).
 *> TU-LOGO-WIDTH is the longest Logo row measured in DISPLAY COLUMNS after
-*> trimming trailing spaces, found by scanning all three rows. The art
+*> trimming trailing spaces, found by scanning all eight rows. The art
 *> mixes 3-byte UTF-8 glyphs and 1-byte ASCII spaces, so the display width
 *> is the count of bytes that start a cell -- every byte that is NOT a
 *> UTF-8 continuation byte (a continuation byte has value 128..191, i.e.
@@ -468,7 +475,7 @@ TU-EMIT-DECODE-STAT.
 *> or 0 when the Logo is at least as wide as the terminal.
 TU-COMPUTE-LEFTPAD.
     MOVE 0 TO TU-LOGO-WIDTH
-    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 3
+    PERFORM VARYING TU-IDX FROM 1 BY 1 UNTIL TU-IDX > 8
         MOVE FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING) TO TU-TRIM
         COMPUTE TU-TRIM-LEN =
             FUNCTION LENGTH (FUNCTION TRIM (BN-LOGO-ROWS (TU-IDX) TRAILING))
@@ -491,7 +498,7 @@ TU-COMPUTE-LEFTPAD.
         COMPUTE TU-LEFTPAD = (UI-COLS - TU-LOGO-WIDTH) / 2
     END-IF.
 
-*> Draw the Title_Line on row 4, left-aligned at column 1 (R5.1, R5.3).
+*> Draw the Title_Line on row 10, left-aligned at column 1 (R5.1, R5.3).
 *> Positions the cursor absolutely then writes the trimmed BN-TITLE at
 *> Bright Intensity, no trailing newline (the pinned header is placed by
 *> absolute CUP, not by line flow); with the Color_Switch off OR-CURSOR-POS
@@ -507,7 +514,7 @@ TU-EMIT-TITLE.
     MOVE "N" TO OR-NL
     PERFORM TU-WRITE.
 
-*> Draw the Model_Line on row 5, left-aligned at column 1 (R5.1, R5.3).
+*> Draw the Model_Line on row 11, left-aligned at column 1 (R5.1, R5.3).
 *> Same absolute placement as the Title_Line but at Normal Intensity.
 TU-EMIT-MODEL.
     MOVE TU-MODEL-ROW TO OR-ROW
