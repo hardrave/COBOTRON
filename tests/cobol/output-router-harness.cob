@@ -39,10 +39,13 @@
 *>   "P"  OR-CURSOR-POS row=theme col=inten        (ESC[{row};{col}H)
 *>   "V"  OR-CURSOR-SAVE        (ESC7, two bytes)
 *>   "T"  OR-CURSOR-RESTORE     (ESC8, two bytes)
+*>   "C"  OR-CURSOR-COLOR mode=theme   (OSC 12 set / OSC 112 reset)
 *> The seven full-screen verbs (A/L/G/E/P/V/T) reuse the theme and inten
 *> int32 fields as the two 1-based numeric arguments, so the record stays
 *> the same 271 bytes the styled-run verbs use and both property tests share
-*> one harness and one make rule.
+*> one harness and one make rule. The M8c cursor-colour verb "C" reuses the
+*> theme int32 field as the OR-CC-MODE argument (1 = set green OSC 12,
+*> anything else = reset OSC 112).
 *>
 *> Output: the raw router bytes on standard output and nothing else. For
 *> verb "O" the harness writes the text between OR-OPEN and OR-CLOSE itself
@@ -164,6 +167,13 @@ MAIN.
         WHEN "T"
             *> OR-CURSOR-RESTORE: DECRC (ESC8, two bytes).
             CALL "OR-CURSOR-RESTORE"
+            END-CALL
+        WHEN "C"
+            *> OR-CURSOR-COLOR: cursor-colour set (mode 1, OSC 12) or
+            *> reset (any other mode, OSC 112). The mode arrives in the
+            *> theme/arg-a int32 field.
+            MOVE OH-IN-THEME TO OR-CC-MODE
+            CALL "OR-CURSOR-COLOR" USING OR-CC-MODE
             END-CALL
     END-EVALUATE
 

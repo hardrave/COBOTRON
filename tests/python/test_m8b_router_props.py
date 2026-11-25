@@ -20,6 +20,14 @@ Property 5 (colour on): for any of the seven verbs, the router output equals
 exactly the one defined escape sequence for that verb, byte-for-byte, with the
 DECSTBM / CUP parameters formatted from the generated integers.
 
+This module also carries the M8c cursor-colour property (the "C" harness verb
+drives OR-CURSOR-COLOR):
+
+Property 2 (m8-ui-refinements): the cursor-colour escape is Color_Switch-gated.
+For any OR-CURSOR-COLOR mode, a colour-off run writes no `0x1B` byte; a colour-on
+run equals exactly the one OSC sequence for that mode (`ESC]12;#00ff00`+BEL for
+mode 1, `ESC]112`+BEL otherwise) and nothing else.
+
 The expected sequences below are the DESIGN authority for the M8b full-screen
 escapes (the requirements); the COBOL router under test emits the real bytes, so
 a disagreement is a router defect, never a sequence to "fix" here.
@@ -39,6 +47,18 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS = REPO_ROOT / "build" / "output-router-harness"
 
 ESC = b"\x1b"
+BEL = b"\x07"
+
+# The two OSC cursor-colour sequences OR-CURSOR-COLOR writes (M8c, Property 2).
+# These are the DESIGN authority (Requirement 7): mode 1 sets the theme green
+# (OSC 12), any other mode resets the cursor colour to the default (OSC 112).
+# Both are terminated by BEL (0x07), as the router emits them.
+CURSOR_COLOR_SET = ESC + b"]12;#00ff00" + BEL
+CURSOR_COLOR_RESET = ESC + b"]112" + BEL
+
+# The harness verb that drives OR-CURSOR-COLOR; the mode travels in the theme
+# (arg-a) int32 field. See the EVALUATE in output-router-harness.cob.
+CC_VERB = b"C"
 
 # Input record header: color, verb, nl (one byte each) then three int32 LE
 # (theme/arg-a, intensity/arg-b, text length); a 256-byte text field follows.
@@ -62,6 +82,11 @@ noarg_verbs = st.sampled_from(NOARG_VERBS)
 arg_verbs = st.sampled_from(ARG_VERBS)
 all_verbs = st.sampled_from(ALL_VERBS)
 
+# OR-CURSOR-COLOR modes: 1 sets the green cursor, anything else resets it. The
+# range covers mode 1, mode 0, and a couple of other values so the reset branch
+# (OR-CC-MODE <> 1) is exercised too.
+cc_modes = st.integers(min_value=0, max_value=3)
+
 
 def expected_sequence(verb: bytes, a: int, b: int) -> bytes:
     """The one defined escape sequence a colour-on router write must equal."""
@@ -80,6 +105,11 @@ def expected_sequence(verb: bytes, a: int, b: int) -> bytes:
     if verb == b"P":
         return ESC + b"[" + str(a).encode() + b";" + str(b).encode() + b"H"
     raise AssertionError(f"unknown verb {verb!r}")
+
+
+def expected_cursor_color(mode: int) -> bytes:
+    """The one OSC sequence a colour-on OR-CURSOR-COLOR write must equal."""
+    return CURSOR_COLOR_SET if mode == 1 else CURSOR_COLOR_RESET
 
 
 def ensure_harness() -> None:
@@ -143,11 +173,38 @@ def property_5_colour_on_exact(run: Run) -> bool:
     return run.property(prop, title)
 
 
+# --- Property 2 (m8-ui-refinements) -------------------------------------------
+
+
+def property_2_cursor_colour_gated(run: Run) -> bool:
+    """Cursor colour: Color_Switch-gated, exactly one OSC sequence per mode."""
+    title = "Property 2: The cursor-colour escape is Color_Switch-gated"
+
+    # Feature: m8-ui-refinements, Property 2: cursor-colour is Color_Switch-gated
+    # **Validates: Requirements 7.2, 7.3**
+    @PBT
+    @given(cc_modes)
+    def prop(mode: int) -> None:
+        off = run_router(b"N", CC_VERB, mode, 0)
+        assert ESC not in off, (
+            f"colour off output holds an escape byte: mode={mode} out={off!r}"
+        )
+        on = run_router(b"Y", CC_VERB, mode, 0)
+        expected = expected_cursor_color(mode)
+        assert on == expected, (
+            f"cursor-colour sequence mismatch: mode={mode} "
+            f"out={on!r} expected={expected!r}"
+        )
+
+    return run.property(prop, title)
+
+
 def main() -> None:
     ensure_harness()
     run = Run()
     property_4_colour_off(run)
     property_5_colour_on_exact(run)
+    property_2_cursor_colour_gated(run)
     run.finish(driver_name(__file__))
 
 
