@@ -369,13 +369,14 @@ WORKING-STORAGE SECTION.
 01  CB-FS-ACTIVE          PIC X VALUE "N".
 01  CB-FS-TORNDOWN        PIC X VALUE "N".
 *> Fixed layout rows, independent of terminal size: the Logo is the fixed
-*> six-row block in banner.cpy (BN-LOGO-ROWS OCCURS 6), so the header is
-*> 6 logo + 1 panel + 1 separator = 8 rows; the panel sits on row 7 (logo
-*> rows + 1) and the scroll region starts on row 9 (Header_Height + 1).
-01  CB-LOGO-LINES         BINARY-LONG VALUE 6.
-01  CB-HEADER-HEIGHT      BINARY-LONG VALUE 8.
-01  CB-PANEL-ROW          BINARY-LONG VALUE 7.
-01  CB-SCROLL-TOP         BINARY-LONG VALUE 9.
+*> three-row block in banner.cpy (BN-LOGO-ROWS OCCURS 3), so the header is
+*> 3 logo + 1 title + 1 model + 1 panel + 1 separator = 7 rows; the panel
+*> sits on row 6 (logo rows + title + model) and the scroll region starts
+*> on row 8 (Header_Height + 1).
+01  CB-LOGO-LINES         BINARY-LONG VALUE 3.
+01  CB-HEADER-HEIGHT      BINARY-LONG VALUE 7.
+01  CB-PANEL-ROW          BINARY-LONG VALUE 6.
+01  CB-SCROLL-TOP         BINARY-LONG VALUE 8.
 
 *> M8b (task 3.3): resize tracking across answers. Seeded at startup from
 *> the first terminal size, then compared at the top of GENERATE-ANSWER:
@@ -987,8 +988,9 @@ VALID-PARSE.
     *>      is set "Y" immediately so an early LOAD-* failure after this point
     *>      still runs TEARDOWN-FULLSCREEN (R8.4; teardown wired in task 3.3).
     *>   2. OR-CLEAR clears the fresh alternate screen.
-    *>   3. TU-HEADER draws the centered pinned logo (rows 1..6), the initial
-    *>      zeroed stats panel (row 7), and the separator rule (row 8).
+    *>   3. TU-HEADER draws the centered pinned logo (rows 1..3), the title
+    *>      (row 4) and model (row 5) lines, the initial zeroed stats panel
+    *>      (row 6), and the separator rule (row 7).
     *>   4. If UI-ROWS leaves at least one row below the header
     *>      (UI-ROWS > CB-HEADER-HEIGHT), set the DECSTBM scroll region to
     *>      rows CB-HEADER-HEIGHT+1 .. UI-ROWS; otherwise skip it and leave
