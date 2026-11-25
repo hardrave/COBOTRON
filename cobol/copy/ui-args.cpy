@@ -22,7 +22,7 @@
 01  OR-INTENSITY  BINARY-LONG.
 *> OR-WRITE's discrete styled element: OR-TEXT(1:OR-LEN) is the text, and
 *> OR-NL = "Y" appends one trailing newline after the style reset.
-01  OR-TEXT       PIC X(256).
+01  OR-TEXT       PIC X(320).
 01  OR-LEN        BINARY-LONG.
 01  OR-NL         PIC X.
 *> OR-CURSOR's shape selector: 1 selects the steady Block_Cursor

@@ -97,7 +97,7 @@ LINKAGE SECTION.
 *> ui-args.cpy). OR-OPEN/OR-WRITE take OR-INTENSITY; OR-WRITE also takes the
 *> text, its length, and the trailing-newline flag.
 01  OR-INTENSITY  BINARY-LONG.
-01  OR-TEXT       PIC X(256).
+01  OR-TEXT       PIC X(320).
 01  OR-LEN        BINARY-LONG.
 01  OR-NL         PIC X.
 *> OR-CURSOR's shape selector: 1 = steady Block_Cursor, 0 = Default_Cursor.
