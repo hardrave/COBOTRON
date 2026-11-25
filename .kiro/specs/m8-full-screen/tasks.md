@@ -368,7 +368,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m8b` -> last line `M8B TESTS: all passed`, exit 0
     - Commit: `test(m8b): full-screen pty checks (pinned header, live panel, teardown)`
 
-- [-] 6. Final gate and deferred steering (the milestone gate)
+- [x] 6. Final gate and deferred steering (the milestone gate)
   - Update `.kiro/steering/structure.md` and `.kiro/steering/tech.md` to match the
     full-screen app (the steering deferred until the files and behaviour exist):
     note the new full-screen `OR-` entries (`OR-ALT-ENTER`/`-LEAVE`,
