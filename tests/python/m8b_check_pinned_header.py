@@ -3,7 +3,7 @@
 Runs build/cobotron under an 80-column pty, feeds the acceptance prompt, a
 second query, then `exit`. Via the scroll-region-aware screen model it asserts:
 
-  * the Logo occupies the same top rows (1..6) and is byte-identical after the
+  * the Logo occupies the same top rows (1..3) and is byte-identical after the
     second answer as after the first (it stays PINNED and does not scroll); and
   * under the known 80-column pty each Logo row's left pad equals
     int((80 - logo_width) / 2), with logo_width the longest trimmed row -- so the
@@ -47,8 +47,8 @@ def check_pinned(cap: bytes, mark1: int, mark2: int) -> list[str]:
     scr2 = Screen(ROWS, COLS)
     scr2.feed(cap[:mark2])
 
-    # 1. the Logo is byte-identical on rows 1..6 after both answers (pinned).
-    for i in range(1, 7):
+    # 1. the Logo is byte-identical on rows 1..3 after both answers (pinned).
+    for i in range(1, 4):
         r1 = scr1.row_text(i)
         r2 = scr2.row_text(i)
         if r1 != r2:

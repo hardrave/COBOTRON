@@ -69,10 +69,12 @@ def is_cooked(echo: bool, icanon: bool) -> bool:
 
 
 def read_logo_rows() -> list[str]:
-    """The six Logo rows exactly as banner.cpy stores them (5 art rows + 1 blank).
+    """The three Logo rows exactly as banner.cpy stores them (the M8c block art).
 
     The pinned-header check centers against the REAL logo, not a copy baked into
     the test, so a future logo edit updates the expected centering automatically.
+    Each row mixes 3-byte UTF-8 block glyphs and 1-byte ASCII spaces; read as
+    text, len() counts code points == display columns (never a divide by 3).
     """
     text = (REPO / "cobol" / "copy" / "banner.cpy").read_text(encoding="utf-8")
     m0 = re.search(r"01\s+BN-LOGO\.", text)
@@ -84,14 +86,15 @@ def read_logo_rows() -> list[str]:
     block = text[m0.end() : m0.end() + m1.start()]
     lits = re.findall(r'"([^"]*)"', block)
     rows = list(lits)
-    # The sixth FILLER is VALUE SPACES (no quoted literal): a blank spacer row.
-    while len(rows) < 6:
-        rows.append("")
-    return rows[:6]
+    if len(rows) != 3:
+        raise RuntimeError(f"expected three BN-LOGO rows in banner.cpy, found {len(rows)}")
+    return rows
 
 
 def logo_width(rows: list[str]) -> int:
-    """The Logo width = the longest row after trimming trailing spaces (R2.2)."""
+    """The Logo display width = the longest row (in code points) after trimming
+    trailing spaces (R2.2). len() over a decoded str counts code points, so each
+    3-byte glyph and each ASCII space is one column -- never a divide by 3."""
     return max((len(r.rstrip()) for r in rows), default=0)
 
 
