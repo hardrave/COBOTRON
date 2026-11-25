@@ -1466,6 +1466,12 @@ GENERATE-ANSWER.
     *> completes and before the first answer character is streamed (R12.2).
     *> Plain_Mode draws no label, keeping the one-shot stdout contract.
     IF UI-MODE = "T"
+        *> M8d (R5.1): one blank Conversation_Gap_Line after the echoed query
+        *> and before the Answer_Label, so each turn breathes. CB-NL is one
+        *> X"0A" (a newline, content not an escape), ordinary scroll-region
+        *> content emitted by the main program, so it scrolls with the
+        *> conversation and leaves the router invariant untouched.
+        DISPLAY CB-NL WITH NO ADVANCING
         CALL "TU-ANSWER-LABEL" END-CALL
         *> M8 (task 7.3): open the answer's styled run at Normal Intensity
         *> (R12.3) before the first answer byte. OR-OPEN emits the active
@@ -1500,6 +1506,12 @@ GENERATE-ANSWER.
     *> EMIT-TOKEN's bare --trace-ids ids (R2.1-R2.3).
     IF UI-MODE = "T"
         CALL "OR-CLOSE" END-CALL
+        DISPLAY CB-NL WITH NO ADVANCING
+        *> M8d (R5.2): a second X"0A" is the Conversation_Gap_Line before the
+        *> next User_Label, so one blank row follows each answer. Like the
+        *> gap after the prompt it is ordinary scroll-region content (a
+        *> newline, not an escape), so the conversation scrolls it with the
+        *> rest and the router invariant is untouched.
         DISPLAY CB-NL WITH NO ADVANCING
     END-IF.
 

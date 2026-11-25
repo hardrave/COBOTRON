@@ -65,9 +65,14 @@ M8c (task 3.2) cleaned the screen so a session shows only the pinned header, the
 question, and the answer. The main program no longer calls the per-step load
 line (`TU-LOADING-STEP`), the prefill indicator (`TU-PREFILL`), the after-answer
 status line (`TU-STATUS`), or the between-turn rule (`TU-RULE`); those four
-entries are left defined in `tui.cob` but are now unused. Between an answer and
-the next `USER:` prompt the runtime renders only the line break needed to
-separate them. The `cobotron:` diagnostic block (prompt/emitted counts and phase
+entries are left defined in `tui.cob` but are now unused. M8d (task 2.2) then
+adds one blank line after each prompt and each answer so the conversation
+breathes: the main program emits one `DISPLAY CB-NL` (a bare `0x0A`, content not
+an escape) after the echoed query and before the `COBOTRON:` label, and a second
+`DISPLAY CB-NL` after the answer and before the next `USER:` prompt. Both sit
+inside the scroll region, so they scroll with the conversation, and both are
+guarded by `IF UI-MODE = "T"`, so Plain_Mode standard output stays byte-for-byte
+the decoded answer. The `cobotron:` diagnostic block (prompt/emitted counts and phase
 seconds) was removed entirely, so on a normal run the runtime writes nothing to
 standard error. The only stderr output is the bare token ids under `--trace-ids`
 (one base-ten id per line, unchanged).
