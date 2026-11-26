@@ -45,13 +45,9 @@ def check_cursor_colour_on(cap: bytes) -> list[str]:
     reset_idx = cap.rfind(CURSOR_RESET)
 
     if set_idx == -1:
-        failures.append(
-            "no OSC-12 cursor-colour set (ESC]12;#00ff00) found while running"
-        )
+        failures.append("no OSC-12 cursor-colour set (ESC]12;#00ff00) found while running")
     if reset_idx == -1:
-        failures.append(
-            "no OSC-112 cursor-colour reset (ESC]112) found on teardown"
-        )
+        failures.append("no OSC-112 cursor-colour reset (ESC]112) found on teardown")
     if set_idx != -1 and reset_idx != -1 and not (set_idx < reset_idx):
         failures.append(
             f"cursor-colour set byte index {set_idx} is not before the reset "
@@ -122,9 +118,7 @@ def main() -> None:
             "fail on a capture with the task-4.3 wiring reverted"
         )
     else:
-        infos.append(
-            "prove-it-bites: a capture missing the OSC-12/OSC-112 bytes correctly failed"
-        )
+        infos.append("prove-it-bites: a capture missing the OSC-12/OSC-112 bytes correctly failed")
 
     # Colour-on run (R10.5).
     cap_on, rc_on = run_model(["--theme", "green", "--max-tokens", "6"])

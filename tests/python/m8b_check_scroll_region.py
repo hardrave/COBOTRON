@@ -94,13 +94,9 @@ def _label_rows(scr: Screen, needle: str) -> list[int]:
 def _check_gap_row(scr: Screen, row: int, name: str, failures: list[str]) -> None:
     """A Conversation_Gap_Line must be blank and sit on a scroll-region row."""
     if row < SCROLL_TOP or row > ROWS:
-        failures.append(
-            f"{name} at row {row} is not a scroll-region row ({SCROLL_TOP}..{ROWS})"
-        )
+        failures.append(f"{name} at row {row} is not a scroll-region row ({SCROLL_TOP}..{ROWS})")
     elif scr.row_text(row).strip() != "":
-        failures.append(
-            f"{name} (row {row}) is not blank: {scr.row_text(row).rstrip()!r}"
-        )
+        failures.append(f"{name} (row {row}) is not blank: {scr.row_text(row).rstrip()!r}")
 
 
 def check_gap_lines(cap: bytes) -> list[str]:
@@ -122,7 +118,9 @@ def check_gap_lines(cap: bytes) -> list[str]:
     if not cob_rows:
         failures.append("no COBOTRON: label found to anchor the R5.1 gap line")
     else:
-        _check_gap_row(scr, cob_rows[-1] - 1, "R5.1 Conversation_Gap_Line above COBOTRON:", failures)
+        _check_gap_row(
+            scr, cob_rows[-1] - 1, "R5.1 Conversation_Gap_Line above COBOTRON:", failures
+        )
 
     user_rows = _label_rows(scr, "USER:")
     if not user_rows:

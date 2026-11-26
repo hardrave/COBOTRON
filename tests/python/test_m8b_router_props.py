@@ -186,14 +186,11 @@ def property_2_cursor_colour_gated(run: Run) -> bool:
     @given(cc_modes)
     def prop(mode: int) -> None:
         off = run_router(b"N", CC_VERB, mode, 0)
-        assert ESC not in off, (
-            f"colour off output holds an escape byte: mode={mode} out={off!r}"
-        )
+        assert ESC not in off, f"colour off output holds an escape byte: mode={mode} out={off!r}"
         on = run_router(b"Y", CC_VERB, mode, 0)
         expected = expected_cursor_color(mode)
         assert on == expected, (
-            f"cursor-colour sequence mismatch: mode={mode} "
-            f"out={on!r} expected={expected!r}"
+            f"cursor-colour sequence mismatch: mode={mode} out={on!r} expected={expected!r}"
         )
 
     return run.property(prop, title)

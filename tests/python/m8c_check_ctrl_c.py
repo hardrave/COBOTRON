@@ -166,9 +166,7 @@ def main() -> None:
             "isig-reverted (no-SIGINT) pre-feature capture"
         )
     else:
-        infos.append(
-            "prove-it-bites: the isig-reverted pre-feature capture correctly failed"
-        )
+        infos.append("prove-it-bites: the isig-reverted pre-feature capture correctly failed")
 
     cap, echo, icanon, rc, note = run_launcher(ERRPATH)
     err = b""

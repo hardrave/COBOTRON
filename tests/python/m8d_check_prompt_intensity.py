@@ -158,9 +158,7 @@ def main() -> None:
             "M8c-style capture where the echo is Bright"
         )
     else:
-        infos.append(
-            "prove-it-bites: an M8c-style Bright-echo capture correctly failed"
-        )
+        infos.append("prove-it-bites: an M8c-style Bright-echo capture correctly failed")
 
     cap, rc = run_model()
     infos.append(
