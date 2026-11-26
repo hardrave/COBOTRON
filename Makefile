@@ -70,7 +70,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
         test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour \
         test-m8b-router-scan test-m8b test-m8c-cursor-colour test-m8c-ctrl-c \
-        test-m8c test-m8d-prompt-intensity test-m8d test-install-smoke
+        test-m8c test-m8d-prompt-intensity test-m8d test-install-smoke test-install
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -775,6 +775,19 @@ test-m8b: ## Full M8b gate: six full-screen pty checks + router-invariant scan +
 # the M1 suite via the run-tests.sh TESTS row.
 test-install-smoke: ## Run the stubbed install.sh smoke test (fast, offline)
 	@bash tests/integration/install-cases.sh
+
+# test-install (M9 task 2.3): the opt-in live end-to-end install acceptance
+# target. It runs the REAL ./install.sh end to end -- no stub, no MAKE override
+# -- so make bootstrap, download, convert, and build/cobotron all run for real.
+# It is NOT in the `make test` chain and is the only test permitted network
+# access and real time. Each status is checked explicitly (no recipe-wide
+# set -e), matching the aggregate test-m* recipes: a non-zero install.sh exit
+# fails the target, and on a zero exit build/cobotron must exist and be
+# executable. $$? / $$ are escaped so make leaves them for the shell.
+test-install: ## Live end-to-end: run the real ./install.sh, assert build/cobotron is built
+	@./install.sh || { echo "INSTALL-LIVE TESTS: FAILED (install.sh exit $$?)"; exit 1; }
+	@[ -x build/cobotron ] || { echo "INSTALL-LIVE TESTS: FAILED (build/cobotron missing or not executable)"; exit 1; }
+	@echo "INSTALL-LIVE TESTS: all passed"
 
 # test-m8c-cursor-colour (M8c task 6.4): the green-cursor pty check. RUNS THE
 # MODEL under a real pseudo-terminal (its own 180-second watchdog lives in the
