@@ -47,6 +47,10 @@ IN_FORMAT = "<iiQ64s4096s19200s"
 IN_SIZE = struct.calcsize(IN_FORMAT)
 OP_READ = 2
 
+# WL-LOAD returns this rc only when PF-MAP-FILE fails to map the weights file.
+LOAD_FAILURE_RC = -1
+MAX_LOAD_ATTEMPTS = 3
+
 # Output record: rc (i32), ptrnull (i32), dim0 (i32), dim1 (i32),
 # cklow (u64), ckhigh (u64), value (f32). No padding; value is the last 4 bytes.
 OUT_FORMAT = "<iiiiQQf"
@@ -93,8 +97,19 @@ class ReadResult:
         self.value_bytes = raw[VALUE_OFFSET:OUT_SIZE]  # raw 4-byte float32, bit-for-bit
 
 
-def run_read(tmp: Path, name: str, elem: int) -> ReadResult:
-    """Drive the harness READ op: load WEIGHTS, look up `name`, read element `elem`."""
+def run_read(tmp: Path, name: str, elem: int, *, retry_on_load_failure: bool = False) -> ReadResult:
+    """Drive the harness READ op: load WEIGHTS, look up `name`, read element `elem`.
+
+    With `retry_on_load_failure` set, the harness is respawned in a fresh process
+    (up to `MAX_LOAD_ATTEMPTS` times), retrying only while the result's rc equals
+    `LOAD_FAILURE_RC`. A deterministic defect fails every retry and is still
+    reported; only a transient mmap failure under memory pressure -- which the
+    loader correctly surfaces as rc -1 -- clears on retry. The test spawns a fresh
+    full-file 4.7 GB mapping per read, so under the full `make test` chain that
+    transient failure is possible. Never set this flag where -1 is the
+    expected/correct result (the negative/miss tests must stay unchanged and see
+    -1 on the first try).
+    """
     path_bytes = str(WEIGHTS).encode("utf-8")
     # The loader trims trailing spaces from the caller name, so pad with spaces.
     name_field = name.encode("ascii").ljust(64, b" ")
@@ -106,11 +121,17 @@ def run_read(tmp: Path, name: str, elem: int) -> ReadResult:
     out_path = tmp / "out.bin"
     in_path.write_bytes(record)
     env = {**os.environ, "COBOTRON_HARNESS_IN": str(in_path), "COBOTRON_HARNESS_OUT": str(out_path)}
-    proc = subprocess.run([str(HARNESS)], env=env, capture_output=True, check=False)
-    assert proc.returncode == 0, f"harness exited {proc.returncode}: {proc.stderr.decode()!r}"
-    raw = out_path.read_bytes()
-    assert len(raw) == OUT_SIZE, f"output record is {len(raw)} bytes, expected {OUT_SIZE}"
-    return ReadResult(raw)
+    attempts = MAX_LOAD_ATTEMPTS if retry_on_load_failure else 1
+    res = None
+    for _ in range(attempts):
+        proc = subprocess.run([str(HARNESS)], env=env, capture_output=True, check=False)
+        assert proc.returncode == 0, f"harness exited {proc.returncode}: {proc.stderr.decode()!r}"
+        raw = out_path.read_bytes()
+        assert len(raw) == OUT_SIZE, f"output record is {len(raw)} bytes, expected {OUT_SIZE}"
+        res = ReadResult(raw)
+        if res.rc != LOAD_FAILURE_RC:
+            break
+    return res
 
 
 def assert_read_matches(wf, spec: TensorSpec, elem: int, res: ReadResult) -> None:
@@ -161,7 +182,7 @@ def property_3_reads_bit_exact(run: Run) -> None:
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
             for spec, elem in fixed:
-                res = run_read(tmp, spec.name, elem)
+                res = run_read(tmp, spec.name, elem, retry_on_load_failure=True)
                 try:
                     assert_read_matches(wf, spec, elem, res)
                 except AssertionError as exc:
@@ -174,7 +195,7 @@ def property_3_reads_bit_exact(run: Run) -> None:
             spec = data.draw(st.sampled_from(SAMPLED_SPECS), label="tensor")
             elem = data.draw(st.integers(min_value=0, max_value=numel(spec) - 1), label="element")
             with tempfile.TemporaryDirectory() as d:
-                res = run_read(Path(d), spec.name, elem)
+                res = run_read(Path(d), spec.name, elem, retry_on_load_failure=True)
             assert_read_matches(wf, spec, elem, res)
 
         run.property(reads_bit_exact, f"{title} (random tensor/element pairs)")
