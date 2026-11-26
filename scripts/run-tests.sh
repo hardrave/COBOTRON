@@ -67,6 +67,7 @@ TESTS=$(cat <<'EOF'
 toolchain|"$MAKE_CMD" -s --no-print-directory toolchain-check|TOOLCHAIN TESTS: all passed
 lint|"$MAKE_CMD" -s --no-print-directory lint|LINT: ok
 repo-hygiene|tests/integration/repo-hygiene.sh|REPO-HYGIENE TESTS: all passed
+install-smoke|tests/integration/install-cases.sh|INSTALL-SMOKE TESTS: all passed
 config-check|$PY tests/python/test_config_check.py|CONFIG-CHECK TESTS: all passed
 weight-layout|$PY tests/python/test_weight_layout.py|WEIGHT-LAYOUT TESTS: all passed
 weight-content|$PY tests/python/test_weight_content.py|WEIGHT-CONTENT TESTS: all passed

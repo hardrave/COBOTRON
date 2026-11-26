@@ -70,7 +70,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
         test-m8b-pinned-header test-m8b-live-panel test-m8b-scroll-region \
         test-m8b-teardown test-m8b-launcher-kill test-m8b-no-colour \
         test-m8b-router-scan test-m8b test-m8c-cursor-colour test-m8c-ctrl-c \
-        test-m8c test-m8d-prompt-intensity test-m8d
+        test-m8c test-m8d-prompt-intensity test-m8d test-install-smoke
 
 # The M2 property drivers that test-m2 runs alongside the M2_Test_Suite.
 M2_PROPERTY_DRIVERS := test_blas_gemv test_blas_gemm test_blas_threads \
@@ -768,6 +768,13 @@ test-m8b: ## Full M8b gate: six full-screen pty checks + router-invariant scan +
 	    exit 1; \
 	fi; \
 	echo "M8B TESTS: all passed"
+
+# test-install-smoke (M9 task 2.1): optional convenience wrapper over the
+# stubbed install smoke test, mirroring the test-m8b-* wrappers. It does NOT
+# participate in the `make test` final-line chain; the smoke test runs inside
+# the M1 suite via the run-tests.sh TESTS row.
+test-install-smoke: ## Run the stubbed install.sh smoke test (fast, offline)
+	@bash tests/integration/install-cases.sh
 
 # test-m8c-cursor-colour (M8c task 6.4): the green-cursor pty check. RUNS THE
 # MODEL under a real pseudo-terminal (its own 180-second watchdog lives in the
