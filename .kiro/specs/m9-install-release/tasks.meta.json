@@ -1,0 +1,99 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Write `install.sh` (the orchestrator)": [
+      {
+        "executionId": "6128b411-0c50-4c56-81cb-840682c47e7d",
+        "chatSessionId": "sess_320f181a-73ef-47c4-853a-9b5338366cff",
+        "timestamp": 1795641164407
+      },
+      {
+        "executionId": "6128b411-0c50-4c56-81cb-840682c47e7d",
+        "chatSessionId": "sess_320f181a-73ef-47c4-853a-9b5338366cff",
+        "timestamp": 1795641231220
+      }
+    ],
+    "1.2 Write `tests/integration/install-cases.sh` (the Install_Smoke_Test)": [
+      {
+        "executionId": "6128b411-0c50-4c56-81cb-840682c47e7d",
+        "chatSessionId": "sess_320f181a-73ef-47c4-853a-9b5338366cff",
+        "timestamp": 1795641234279
+      },
+      {
+        "executionId": "6128b411-0c50-4c56-81cb-840682c47e7d",
+        "chatSessionId": "sess_320f181a-73ef-47c4-853a-9b5338366cff",
+        "timestamp": 1795641349690
+      }
+    ],
+    "1. Installer and its smoke test": [
+      {
+        "executionId": "6128b411-0c50-4c56-81cb-840682c47e7d",
+        "chatSessionId": "sess_320f181a-73ef-47c4-853a-9b5338366cff",
+        "timestamp": 1795641349771
+      }
+    ],
+    "2.1 Wire the smoke test into the M1 suite": [
+      {
+        "executionId": "d9fed303-5093-457c-bceb-91563785c9ee",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795641418833
+      },
+      {
+        "executionId": "d9fed303-5093-457c-bceb-91563785c9ee",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795641424826
+      },
+      {
+        "executionId": "9acec656-7005-4e5f-b0b1-b30669b3094d",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795673797192
+      }
+    ],
+    "2.2 Write `README.md` and run the clean-clone milestone gate": [
+      {
+        "executionId": "d9fed303-5093-457c-bceb-91563785c9ee",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795641418883
+      },
+      {
+        "executionId": "9acec656-7005-4e5f-b0b1-b30669b3094d",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795673814165
+      },
+      {
+        "executionId": "f0e4a590-1228-4cd3-92b5-7a8a179b4b1a",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795677506031
+      },
+      {
+        "executionId": "f0e4a590-1228-4cd3-92b5-7a8a179b4b1a",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795678187839
+      }
+    ],
+    "2.3 Add the opt-in `test-install` live end-to-end target": [
+      {
+        "executionId": "d9fed303-5093-457c-bceb-91563785c9ee",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795641418958
+      },
+      {
+        "executionId": "b340ea32-5a5f-47b7-853e-4a18e8d54cab",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795678372136
+      },
+      {
+        "executionId": "b340ea32-5a5f-47b7-853e-4a18e8d54cab",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795678495028
+      }
+    ],
+    "2. Wire into the suite and write the README": [
+      {
+        "executionId": "b340ea32-5a5f-47b7-853e-4a18e8d54cab",
+        "chatSessionId": "sess_b80d88e3-e7cb-4762-b509-fdf0f9635aa2",
+        "timestamp": 1795678495075
+      }
+    ]
+  }
+}

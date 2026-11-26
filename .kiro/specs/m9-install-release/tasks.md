@@ -56,9 +56,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. Installer and its smoke test
+- [x] 1. Installer and its smoke test
 
-  - [ ] 1.1 Write `install.sh` (the orchestrator)
+  - [x] 1.1 Write `install.sh` (the orchestrator)
     - Create `install.sh` at the repository root exactly as the design's
       "`install.sh` (repository root)" section and its pseudocode specify:
       `set -u` (no `set -e`), `ROOT="$(cd "$(dirname "$0")" && pwd)"; cd "$ROOT"`,
@@ -83,7 +83,7 @@ Conventions for every task (from the project steering):
       real step).
     - Commit: `feat(m9): install.sh step orchestrator`
 
-  - [ ] 1.2 Write `tests/integration/install-cases.sh` (the Install_Smoke_Test)
+  - [x] 1.2 Write `tests/integration/install-cases.sh` (the Install_Smoke_Test)
     - Create the case-based smoke test exactly as the design's
       "`tests/integration/install-cases.sh`" section specifies, modelled on
       `tests/integration/bootstrap-cases.sh`: a temp work dir with
@@ -112,9 +112,9 @@ Conventions for every task (from the project steering):
     - Gate: `bash tests/integration/install-cases.sh` -> last line `INSTALL-SMOKE TESTS: all passed`, exit 0
     - Commit: `test(m9): stubbed install.sh smoke test`
 
-- [ ] 2. Wire into the suite and write the README
+- [x] 2. Wire into the suite and write the README
 
-  - [ ] 2.1 Wire the smoke test into the M1 suite
+  - [x] 2.1 Wire the smoke test into the M1 suite
     - Add the one new row to the here-doc `TESTS` table in `scripts/run-tests.sh`,
       immediately after the existing `repo-hygiene` row, exactly:
       `install-smoke|tests/integration/install-cases.sh|INSTALL-SMOKE TESTS: all passed`.
@@ -135,7 +135,7 @@ Conventions for every task (from the project steering):
       suite only when the task changed its files" rule).
     - Commit: `test(m9): run the install smoke test in the M1 suite`
 
-  - [ ] 2.2 Write `README.md` and run the clean-clone milestone gate
+  - [x] 2.2 Write `README.md` and run the clean-clone milestone gate
     - Replace the single-line `README.md` with the full README following the
       design's "`README.md`" section layout: what COBOTRON is — a local inference
       runtime for Llama 3.2 1B Instruct written in GnuCOBOL, with the only C being
@@ -171,7 +171,7 @@ Conventions for every task (from the project steering):
       install-smoke row and `make lint`, green).
     - Commit: `docs(m9): project README`
 
-  - [ ] 2.3 Add the opt-in `test-install` live end-to-end target
+  - [x] 2.3 Add the opt-in `test-install` live end-to-end target
     - Add a `.PHONY` Makefile target `test-install` (with a `##` help description,
       and add its name to the Makefile `.PHONY` list) exactly as the design's
       "`test-install` (Makefile target, opt-in)" section specifies: it runs the
