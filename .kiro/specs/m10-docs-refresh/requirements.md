@@ -1,0 +1,181 @@
+# Requirements Document
+
+## Introduction
+
+M10 is the last milestone of the COBOTRON roadmap. The runtime is finished and frozen: M1 through M9 built the toolchain, the weight and tokenizer conversion, the COBOL forward pass, the generation loop, the native-float compiler patch (M7b, spec `m7-native-float-compiler`), the full-screen green terminal UI, and the installer. The code no longer changes. The documentation, however, is behind it in two concrete places.
+
+First, `docs/benchmarks.md` still carries only the stock-compiler throughput numbers measured for M7a, taken before the M7b `-fnative-float` patch made the per-token scalar float math fast. The binary a reader builds today is the patched build, which is much faster than those recorded numbers, so the committed benchmark report understates the runtime and offers no patched-vs-stock comparison on one machine.
+
+Second, `README.md` is weak for someone meeting the project for the first time: it does not lead with a one-line description, a demo link, the headline performance, a fresh-clone quick start, how the thing works, the no-C rule, why the compiler patch exists, how it is tested, how the author used Kiro, honest limitations, or the licensing split between the MIT project and the GPL compiler patch.
+
+M10 fixes both, and nothing else. It is a **documentation-only** milestone: it changes files under `docs/`, `README.md`, the `Makefile`, and the offline tooling under `tools/` and `tests/`, and it leaves `cobol/`, `toolchain/`, and `tests/fixtures/` byte-for-byte unchanged. It generates no GIF, screenshot, or other media; the deliverables are text and tables.
+
+M10 ships three deliverables:
+
+1. A **re-measured benchmark**. The Benchmark_Harness runs the built `build/cobotron` on the Acceptance_Prompt at the same thread setting as the preserved stock row, over at least three timed runs, and reports the median together with the minimum and the maximum. The harness prints whether the binary it measured was the Patched_Build or the Stock_Build so the two rows can never be confused. If the preserved stock row was taken on a different machine or with different settings than the current Benchmark_Host, a stock measurement is taken again on this machine (a single run is acceptable because the stock build is very slow).
+
+2. A **rewritten `docs/benchmarks.md`**. It presents a Results_Table with both rows (stock and patched), each labelled with its Build_Variant; the Speedup written as the explicit division of the patched throughput by the stock throughput; the measurement environment; the exact commands that produced the numbers; and the existing dated M7a / M7b reports kept as history.
+
+3. A **rewritten `README.md`** for a reader who gives the project two minutes, and a new **`make check-docs`** target that guards the documentation: it fails on a broken repository-relative README link and on a tok/s number in the README that does not appear in `docs/benchmarks.md`.
+
+The milestone gate (from `roadmap.md`): `docs/benchmarks.md` carries both the stock and patched rows measured on this machine, the README is rewritten, `make check-docs` passes, and `make test` is still green.
+
+Facts that shape the requirements (from the real repository files):
+
+- `make bench` runs `tools.bench`, which spawns the built `build/cobotron`, parses its four `cobotron:`-prefixed stderr timing lines (`prompt ids`, `emitted ids`, `prefill seconds`, `decode seconds`), computes prefill and decode throughput in tokens per second, confirms the acceptance answer ids, and writes `docs/benchmarks.md`. It writes no COBOL and performs no model arithmetic.
+- The Acceptance_Prompt for the whole project is "What is the capital of Poland?" answered greedily; the fixture ids live in `tests/fixtures/acceptance.json` and must not change.
+- The preserved M7a stock numbers in `docs/benchmarks.md` were taken on a 13th Gen Intel Core i5-1335U with GnuCOBOL 3.1.2, at `OPENBLAS_NUM_THREADS` of 8 and of 1, with a decode throughput around 0.03-0.04 tok/s.
+- The Makefile selects the Patched_Compiler (`build/toolchain/bin/cobc`) when it is present, else the system stock `cobc` (3.1.2). A binary built by the Patched_Compiler is dynamically linked against the patched `libcob` under `build/toolchain/lib` through a baked-in rpath; a binary built by the stock compiler links the system `libcob`. This difference is observable in the built binary.
+- `make lint` already runs `ruff check` and `ruff format --check` over `tools/` and `tests/python/`, with `ruff` pinned in `requirements.lock`; a new Python checker under `tools/` is held to the same lint.
+- The real Kiro artefacts a usage section can link are the per-milestone specs under `.kiro/specs/` (each with `requirements.md`, `design.md`, `tasks.md`) and the steering files under `.kiro/steering/` (`product.md`, `tech.md`, `structure.md`, `roadmap.md`, `workflow.md`, `foreign-calls.md`).
+- The real Kiro hooks under `.kiro/hooks/` are `no-c-source.json`, `cobc-syntax-on-save.json`, and `ffi-audit-on-save.json`; a Kiro usage section can link them alongside the specs and steering files.
+- A running session is launched with `scripts/cobotron-tui.sh`; a fresh machine is set up with `./install.sh`, which orchestrates `make bootstrap`, `make download`, `make convert`, and `make build/cobotron` in order. The checkpoint download is gated on Hugging Face and needs a token (`HF_TOKEN` or `.hf_token`); the toolchain build and the weight/tokenizer conversion are slow one-time costs.
+- The project license is MIT (the `LICENSE` file). The M7b compiler patch is a change to GnuCOBOL, which is GPL, so the patch is distributed under GPL terms.
+
+Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`; any new runtime behaviour or COBOL change; any new foreign call; generating or embedding any GIF, screenshot, or other media; estimating, projecting, or rounding up any performance number; and inserting the real demo video URL (the author supplies that later into the placeholder).
+
+## Glossary
+
+- **M10_Documentation**: the set of documentation files M10 produces or rewrites, being `docs/benchmarks.md` and `README.md`.
+- **M10_Change_Set**: the complete set of files M10 creates or modifies.
+- **Benchmark_Harness**: the offline Python measurement tool (`tools.bench`, or an extension of it) that runs the built runtime binary, measures throughput, and reports the result; it writes no COBOL and performs no model arithmetic.
+- **Benchmark_Host**: the machine on which the M10 benchmark is run, being this machine.
+- **Benchmark_Run**: one execution of the built runtime binary on the Acceptance_Prompt under the Benchmark_Harness, yielding a prefill throughput and a decode throughput in tokens per second.
+- **Runtime_Binary**: the built runtime executable `build/cobotron` (produced by `make build/cobotron`; `build/` is git-ignored, so the binary is built, not committed).
+- **Patched_Compiler**: the GnuCOBOL cobc that `make toolchain` builds into `build/toolchain/bin/cobc` with the M7b `-fnative-float` patch applied.
+- **Stock_Compiler**: the system GnuCOBOL cobc (version 3.1.2) found on PATH, with no M7b patch.
+- **Build_Variant**: the classification of a Runtime_Binary as either the Patched_Build or the Stock_Build.
+- **Patched_Build**: a Runtime_Binary compiled by the Patched_Compiler, dynamically linked against the `libcob` under `build/toolchain/lib`.
+- **Stock_Build**: a Runtime_Binary compiled by the Stock_Compiler, dynamically linked against the system `libcob`.
+- **Acceptance_Prompt**: the single project acceptance question "What is the capital of Poland?" answered greedily, whose expected ids live in `tests/fixtures/acceptance.json`.
+- **Thread_Setting**: the `OPENBLAS_NUM_THREADS` value in effect for a Benchmark_Run.
+- **Headline_Thread_Setting**: the one Thread_Setting the Benchmarks_Doc designates as the primary setting for the Speedup comparison.
+- **Stock_Row**: the stock-compiler throughput row recorded in `docs/benchmarks.md`.
+- **Patched_Row**: the patched-compiler throughput row recorded in `docs/benchmarks.md`.
+- **Results_Table**: the table in `docs/benchmarks.md` holding one row per Build_Variant per Thread_Setting (the Stock_Build and the Patched_Build, each at the Headline_Thread_Setting — the host nproc — and at a single thread).
+- **Speedup**: the quotient of the Patched_Build throughput over the Stock_Build throughput for the same phase and Thread_Setting.
+- **Dated_History_Entry**: a previously committed, dated benchmark report in `docs/benchmarks.md` (the M7a and M7b reports).
+- **Benchmarks_Doc**: the file `docs/benchmarks.md`.
+- **Readme**: the file `README.md` at the repository root.
+- **Video_Placeholder**: the clearly marked location in the Readme where the author later inserts the demo video URL.
+- **Kiro_Usage_Section**: the Readme section describing how the author used Kiro, linking real artefacts under `.kiro/`.
+- **Repository_Relative_Link**: a Markdown link in the Readme whose target is a path inside the repository (not an external URL and not the Video_Placeholder).
+- **Tok_Per_Second_Number**: a numeric throughput value stated in the Readme in tokens per second (tok/s).
+- **Check_Docs_Target**: the new `make check-docs` target that validates the Readme against the Benchmarks_Doc.
+- **Success_Exit_Code**: the process exit code 0, meaning a run completed normally.
+- **Significant_Figures**: three significant figures, the precision at which throughput numbers are displayed in the M10_Documentation.
+
+## Requirements
+
+### Requirement 1: Re-measure throughput on the built binary
+
+**User Story:** As the maintainer, I want the benchmark measured on the build a reader actually gets, so that the recorded numbers reflect the current runtime rather than the pre-patch stock numbers.
+
+#### Acceptance Criteria
+
+1. WHEN the Benchmark_Harness is invoked, THE Benchmark_Harness SHALL run the built Runtime_Binary on the Acceptance_Prompt "What is the capital of Poland?".
+2. THE Benchmark_Harness SHALL run Benchmark_Runs at exactly two Thread_Settings: the launcher's `OPENBLAS_NUM_THREADS=$(nproc)` setting (the Headline_Thread_Setting) and a single thread (`OPENBLAS_NUM_THREADS=1`).
+3. THE Benchmark_Harness SHALL perform at least three timed Benchmark_Runs of the Runtime_Binary.
+4. THE Benchmark_Harness SHALL report the median, the minimum, and the maximum of the measured prefill throughput and of the measured decode throughput across the timed Benchmark_Runs, each value expressed in tokens per second.
+5. WHEN the Benchmark_Harness completes the timed Benchmark_Runs, THE Benchmark_Harness SHALL confirm that the emitted ids of every timed Benchmark_Run equal the Acceptance_Prompt ids in `tests/fixtures/acceptance.json`.
+6. IF a Benchmark_Run produces an emitted-id sequence that differs from the Acceptance_Prompt ids in `tests/fixtures/acceptance.json`, THEN THE Benchmark_Harness SHALL report the mismatch, retain any already-recorded Stock_Row unchanged, and terminate with a non-zero exit code.
+7. IF a Benchmark_Run of the Runtime_Binary exits with a non-zero status or produces no emitted ids, THEN THE Benchmark_Harness SHALL report the run failure, retain any already-recorded Stock_Row unchanged, and terminate with a non-zero exit code.
+
+### Requirement 2: Report the build variant with every measurement
+
+**User Story:** As the maintainer, I want the harness to state whether it measured the patched or the stock binary, so that I cannot record a patched number in the stock row or the reverse.
+
+#### Acceptance Criteria
+
+1. THE Benchmark_Harness SHALL determine the Build_Variant of the Runtime_Binary by inspecting the resolved path of the `libcob` shared library the Runtime_Binary is dynamically linked against, producing exactly one of these classifications: Patched_Build, Stock_Build, or Indeterminate.
+2. IF the resolved `libcob` path of the Runtime_Binary is located under `build/toolchain/lib`, THEN THE Benchmark_Harness SHALL classify the Build_Variant as the Patched_Build.
+3. IF the resolved `libcob` path of the Runtime_Binary is located outside `build/toolchain/lib` (the system `libcob`), THEN THE Benchmark_Harness SHALL classify the Build_Variant as the Stock_Build.
+4. WHEN the Benchmark_Harness reports a measurement for a Runtime_Binary whose Build_Variant is Patched_Build or Stock_Build, THE Benchmark_Harness SHALL print that Build_Variant as a label alongside that measurement.
+5. IF the Benchmark_Harness cannot resolve exactly one `libcob` path for the Runtime_Binary (no dynamically linked `libcob` is found, inspection of the Runtime_Binary fails, or more than one distinct `libcob` resolves), THEN THE Benchmark_Harness SHALL classify the Build_Variant as Indeterminate, SHALL NOT record or print a measurement for that Runtime_Binary, and SHALL emit an error indication reporting that the Build_Variant could not be determined.
+
+### Requirement 3: Re-measure the stock numbers when their provenance differs
+
+**User Story:** As the maintainer, I want a stock row that belongs to the same machine and settings as the patched row, so that the Speedup compares like with like.
+
+#### Acceptance Criteria
+
+1. THE Benchmark_Harness SHALL record, for the Stock_Row, the Benchmark_Host identity (CPU model and GnuCOBOL compiler version) and every Thread_Setting (OPENBLAS_NUM_THREADS value) at which the Stock_Row was timed.
+2. WHERE the preserved Stock_Row's recorded host identity and its full set of Thread_Setting values both match the Benchmark_Host identity and the Patched_Row's set of Thread_Setting values, THE Benchmarks_Doc SHALL reuse the preserved Stock_Row numbers unchanged.
+3. WHERE the preserved Stock_Row's recorded host identity differs from the Benchmark_Host identity, or its set of Thread_Setting values differs from the Patched_Row's set of Thread_Setting values, THE Benchmark_Harness SHALL measure a Stock_Build on the Benchmark_Host over exactly one timed Benchmark_Run for each of the Patched_Row's Thread_Setting values and record those results as the Stock_Row.
+4. IF the preserved Stock_Row lacks a recorded host identity or a recorded Thread_Setting, THEN THE Benchmark_Harness SHALL treat its provenance as differing from the Benchmark_Host, measure a new Stock_Row on the Benchmark_Host, and leave the preserved numbers unused in the Benchmarks_Doc.
+
+### Requirement 4: Rewrite the benchmark report with both rows
+
+**User Story:** As a reader, I want one benchmark report that shows the stock and patched throughput side by side with the speedup, so that I understand the performance picture on one machine.
+
+#### Acceptance Criteria
+
+1. THE Benchmarks_Doc SHALL contain a Results_Table with one row per Build_Variant per Thread_Setting, covering the Stock_Build and the Patched_Build each at the Headline_Thread_Setting (the host nproc) and at a single thread (1), each row recording the Prefill throughput and the Decode throughput in tokens per second (tok/s) to three significant figures; the preserved 8-thread numbers are not re-measured and remain only in the M7a Dated_History_Entry.
+2. THE Benchmarks_Doc SHALL label each row of the Results_Table with its Build_Variant and its Thread_Setting.
+3. THE Benchmarks_Doc SHALL record, in each row of the Results_Table, the date the row was measured and the git commit of the source from which the measured build was produced.
+4. THE Benchmarks_Doc SHALL designate one Thread_Setting as the Headline_Thread_Setting.
+5. THE Benchmarks_Doc SHALL state the Speedup for the Prefill throughput and for the Decode throughput at the Headline_Thread_Setting, each as an explicit division showing the Patched_Build throughput as the numerator, the Stock_Build throughput as the denominator, and the resulting quotient to three significant figures with a trailing "x".
+6. THE Benchmarks_Doc SHALL compute each Speedup quotient from the unrounded throughput values, not from the three-significant-figure values displayed in the Results_Table.
+7. THE Benchmarks_Doc SHALL record that the Stock_Build and the Patched_Build rows were measured on the same host, with the same prompt, at the same Thread_Setting.
+8. THE Benchmarks_Doc SHALL state the measurement environment, including the CPU model, the GnuCOBOL version of each Build_Variant, and the exact numeric Thread_Setting values (the OPENBLAS_NUM_THREADS values) measured.
+9. THE Benchmarks_Doc SHALL state the exact commands that produced the Stock_Build rows and the Patched_Build rows.
+10. THE Benchmarks_Doc SHALL retain each existing Dated_History_Entry unchanged, character-for-character.
+
+### Requirement 5: Rewrite the README for a first-time reader
+
+**User Story:** As a person seeing COBOTRON for the first time, I want a README that explains what it is, how to run it, how it works, and how it was built, so that I can judge the project in two minutes.
+
+#### Acceptance Criteria
+
+1. THE Readme SHALL state in one sentence, within the first paragraph, that COBOTRON is a local inference runtime for Llama 3.2 1B Instruct written in GnuCOBOL.
+2. THE Readme SHALL contain exactly one Video_Placeholder consisting of a labelled location where the demo video URL will later be inserted, identifiable by a distinct placeholder marker that contains no live URL.
+3. THE Readme SHALL contain a Results_Table whose row labels and numeric values match, value for value, those in the Benchmarks_Doc.
+4. THE Readme SHALL contain a quick-start procedure that uses the existing repository commands from M9 (the `./install.sh` installer, its underlying make targets, and the `scripts/cobotron-tui.sh` launcher) and introduces no new make target, and SHALL state the prerequisites before the steps: a Linux machine, a Hugging Face token for the gated checkpoint, sufficient disk space for the weights, and that the toolchain build and the weight/tokenizer conversion are slow one-time steps.
+5. THE Readme SHALL contain an explanation of how the runtime produces an answer that names, in order, each stage from input prompt to streamed output tokens.
+6. THE Readme SHALL state the no-C rule, that the only C the runtime calls is OpenBLAS and glibc, reached from `cobol/blas.cob` and `cobol/platform.cob`.
+7. THE Readme SHALL explain why the `-fnative-float` compiler patch exists, stating that it replaces per-operation decimal-math calls and citing the measured per-operation cost reported in the Benchmarks_Doc.
+8. THE Readme SHALL describe how the project is tested, naming `make test` as the suite entry point.
+9. THE Readme SHALL contain a Kiro_Usage_Section that links real artefacts under `.kiro/`, including at least one file under `.kiro/specs/`, at least one file under `.kiro/steering/`, and at least one hook under `.kiro/hooks/` (`no-c-source.json`, `cobc-syntax-on-save.json`, or `ffi-audit-on-save.json`), where every such link resolves to a file that exists in the repository.
+10. THE Readme SHALL state the project limitations, being that COBOTRON runs a 1B-parameter model that often returns wrong answers, that it is CPU-only, that it is Linux-only, that the model weights are not included (the checkpoint is gated on Hugging Face and needs a token), and that it is usable only with the patched compiler; and SHALL note that the block logo requires a terminal at least as wide as the logo's fixed column width.
+11. THE Readme SHALL state that the project is licensed under MIT and that the M7b GnuCOBOL compiler patch is distributed under GPL.
+
+### Requirement 6: Guard the documentation with make check-docs
+
+**User Story:** As the maintainer, I want a fast make check that catches a broken README link or a throughput number the benchmark report does not back, so that the documentation stays consistent with itself.
+
+#### Acceptance Criteria
+
+1. THE Check_Docs_Target SHALL be invokable as `make check-docs`.
+2. WHEN every Repository_Relative_Link in the Readme resolves to an existing file and every Tok_Per_Second_Number in the Readme appears verbatim in the Benchmarks_Doc, THE Check_Docs_Target SHALL print a single success line and terminate with the Success_Exit_Code of 0.
+3. IF one or more Repository_Relative_Links in the Readme resolve to a path that does not exist, THEN THE Check_Docs_Target SHALL report each such unresolved link together with its referenced path and terminate with a non-zero exit code.
+4. IF one or more Tok_Per_Second_Numbers in the Readme do not appear verbatim in the Benchmarks_Doc, THEN THE Check_Docs_Target SHALL report each such unmatched number and terminate with a non-zero exit code.
+5. THE Check_Docs_Target SHALL exclude the Video_Placeholder from the Repository_Relative_Link check.
+6. THE Check_Docs_Target SHALL complete without loading the model, running the runtime, or accessing the network.
+7. WHEN invoked as `make check-docs`, THE Check_Docs_Target SHALL complete within 10 seconds on the target machine.
+8. IF the Readme or the Benchmarks_Doc cannot be read, THEN THE Check_Docs_Target SHALL report the file that could not be read and terminate with a non-zero exit code.
+
+### Requirement 7: Record only measured numbers, as text
+
+**User Story:** As the maintainer, I want every documented number to come from a real run on this machine and no media to be generated, so that the documentation is honest and the milestone stays text-only.
+
+#### Acceptance Criteria
+
+1. THE M10_Documentation SHALL contain only throughput numbers that were produced by a Benchmark_Run executed on the Benchmark_Host, with each number traceable to a single such run.
+2. THE M10_Documentation SHALL present each measured throughput number to three significant figures and SHALL NOT round any throughput number upward to overstate performance, and SHALL compute every derived ratio from the unrounded measured values.
+3. IF a throughput number in the M10_Documentation cannot be traced to a Benchmark_Run on the Benchmark_Host, THEN THE M10_Documentation SHALL be treated as failing the milestone gate and the untraceable number SHALL be identified as rejected.
+4. THE M10_Documentation SHALL present all performance evidence as plain text and tables only, containing zero embedded or referenced media artifacts.
+5. THE M10_Change_Set SHALL exclude every media file, including any GIF, screenshot, image, video, or animation artifact, so that the count of such files added is zero.
+
+### Requirement 8: Keep the milestone documentation-only
+
+**User Story:** As the maintainer, I want M10 to touch only documentation and its tooling, so that the frozen runtime, toolchain, and fixtures stay exactly as released.
+
+#### Acceptance Criteria
+
+1. THE M10_Change_Set SHALL leave every file under `cobol/` byte-for-byte identical to the released baseline (the committed state of that file at the completion of milestone M9).
+2. THE M10_Change_Set SHALL leave every file under `toolchain/` byte-for-byte identical to the released baseline (the committed state of that file at the completion of milestone M9).
+3. THE M10_Change_Set SHALL leave every file under `tests/fixtures/` byte-for-byte identical to the released baseline (the committed state of that file at the completion of milestone M9).
+4. THE M10_Change_Set SHALL add no new foreign call (a CALL to a C library entry point) beyond those present in the released baseline, keeping the set of distinct C library entry points called from COBOL unchanged.
+5. THE M10_Change_Set SHALL restrict its modifications to files under `docs/`, the `README.md`, the `Makefile`, the offline tooling under `tools/` and `tests/`, and the spec and steering artefacts under `.kiro/`.
+6. IF any file under `cobol/`, `toolchain/`, or `tests/fixtures/` differs from the released baseline, THEN THE M10_Change_Set verification SHALL report failure, identify the changed path, and the milestone SHALL not be accepted.
+7. IF any file outside `docs/`, the `README.md`, the `Makefile`, `tools/`, `tests/`, and `.kiro/` is modified, THEN THE M10_Change_Set verification SHALL report failure, identify the out-of-scope path, and the milestone SHALL not be accepted.

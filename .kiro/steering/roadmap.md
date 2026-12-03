@@ -96,3 +96,15 @@ The new logo is wide, about 109 columns, so it needs a wide terminal or it wraps
 it does not fit an 80-column screen and I am fine with that. Still no new foreign
 calls, nothing reversed except the M8c "only the needed line breaks" line. M8d is
 its own spec (m8-ui-polish). Installer stays M9.
+
+## M10: docs catch up with the code (decided 2026-12-03)
+
+M9 is done, the engine is frozen. docs/benchmarks.md still has only the stock
+compiler numbers from before the M7b patch, and the README is weak.
+
+So one more milestone, docs only: benchmark again on the patched build (same
+prompt, same threads), both rows in docs/benchmarks.md, then a README rewrite.
+No changes in cobol/, toolchain/ or the fixtures, and every number comes from
+a run on this machine.
+
+M10 is its own spec (m10-docs-refresh).
