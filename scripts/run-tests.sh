@@ -79,6 +79,8 @@ tokenizer-reader|$PY tests/python/test_tokenizer_reader.py|TOKENIZER-READER TEST
 format-docs|$PY tests/python/test_format_docs.py|FORMAT-DOCS TESTS: all passed
 tokenizer-fixture|$PY tests/python/test_tokenizer_fixture.py|TOKENIZER-FIXTURE TESTS: all passed
 acceptance-fixture|$PY tests/python/test_acceptance_fixture.py|ACCEPTANCE-FIXTURE TESTS: all passed
+check-docs-props|$PY tests/python/test_check_docs.py|CHECK-DOCS TESTS: all passed
+bench-m10|$PY tests/python/test_bench_m10.py|BENCH-M10 TESTS: all passed
 convert-determinism|tests/integration/convert-determinism.sh|CONVERT-DETERMINISM TESTS: all passed
 convert-interrupt|tests/integration/convert-interrupt.sh|CONVERT-INTERRUPT TESTS: all passed
 EOF

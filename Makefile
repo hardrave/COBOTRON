@@ -57,7 +57,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
 .DEFAULT_GOAL := help
 
 .PHONY: help bootstrap venv venv-check toolchain toolchain-ref toolchain-dev toolchain-check test-toolchain test-native-flag test-native-arith test-native-compare test-native-exclude test-native-intrinsic test-native-identity test-native-make test-native-diff test-native-codegen download check-config convert inspect-weights \
-        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc bench-native bench-m10 \
+        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc bench-native bench-m10 check-docs \
         test-m1 test-m2 test-blas test-platform test-ffi-audit \
         test-m3 test-weight-loader test-query-projection \
         test-m4 test-tokenizer \
@@ -594,6 +594,15 @@ bench-native: ## Microbenchmark: Float_Hot_Path native vs stock, pass when the s
 # cost kept out of `make test` and every per-task gate, exactly like `make bench`.
 bench-m10: build/cobotron ## Re-measure patched + stock on the Acceptance_Prompt; rewrite docs/benchmarks.md (slow, checkpoint only)
 	@$(PY) -m tools.bench_m10
+
+# check-docs (M10 task 4.1): the documentation guard. tools.check_docs is a
+# pure, fast, offline text check -- no model, no runtime, no network (R6.6) --
+# that fails on a broken repository-relative README link or a tok/s number in
+# README.md that docs/benchmarks.md does not back verbatim (R6.1-R6.4). It is in
+# the M1 suite (scripts/run-tests.sh) so `make test` runs it; the real-run suite
+# row is added in task 8.1, once README.md and docs/benchmarks.md are consistent.
+check-docs: ## Guard README.md against docs/benchmarks.md: repo-relative links resolve, tok/s numbers backed (fast, offline)
+	@$(PY) -m tools.check_docs
 
 # test-m6: the end-to-end M6 gate (task 5.1). build/cobotron is a real
 # prerequisite, so a changed runtime source relinks the binary before the gate
