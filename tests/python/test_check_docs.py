@@ -4,8 +4,8 @@ Exercises the side-effect-free helpers in `tools.check_docs` -- no model run, no
 network, well under a second:
 
   * extract_repo_links keeps only repository-relative Markdown links, dropping
-    external schemes, bare anchors and the Video_Placeholder marker, and strips
-    any `#fragment` before resolution (R6.3, R6.5);
+    external schemes and bare anchors, and strips any `#fragment` before
+    resolution (R6.3, R6.5);
   * unresolved_links returns the kept links whose stripped target does not exist
     under the repository root (R6.3);
   * extract_tok_s_numbers pulls every numeric token immediately before `tok/s`
@@ -38,7 +38,6 @@ from hypothesis import strategies as st
 
 from tools.check_docs import (
     SUCCESS_LINE,
-    VIDEO_PLACEHOLDER,
     extract_repo_links,
     extract_tok_s_numbers,
     unmatched_numbers,
@@ -47,8 +46,7 @@ from tools.check_docs import (
 from tools.check_docs import main as check_docs_main
 
 # A filename component from a small alphabet, so a generated target never begins
-# with an external scheme (`http`, `mailto`) or a `#`, and never collides with
-# the placeholder marker.
+# with an external scheme (`http`, `mailto`) or a `#`.
 _WORD = st.text(alphabet="abcdefghij", min_size=1, max_size=5)
 
 
@@ -86,24 +84,19 @@ def property_6_links_resolve(run: Run) -> None:
             for name, has_frag in zip(case.names, case.fragment, strict=True):
                 target = f"{name}#section" if has_frag else name
                 lines.append(f"- [{name}]({target})")
-            # Always include an external link, a bare anchor, and the placeholder,
-            # none of which is a repository-relative link.
+            # Always include an external link and a bare anchor, neither of which
+            # is a repository-relative link.
             lines.append("- [site](https://example.com/page)")
             lines.append("- [mail](mailto:a@example.com)")
             lines.append("- [top](#heading)")
-            lines.append(f"A demo goes here: {VIDEO_PLACEHOLDER}")
-            lines.append(f"- [video]({VIDEO_PLACEHOLDER})")
             markdown = "\n".join(lines) + "\n"
 
-            links = extract_repo_links(markdown, VIDEO_PLACEHOLDER)
+            links = extract_repo_links(markdown)
 
             # Only the named repository-relative links are kept, fragment-stripped,
-            # in order; the external, anchor and placeholder links are excluded.
+            # in order; the external and anchor links are excluded.
             assert [link.path for link in links] == case.names, (
                 f"extracted paths {[link.path for link in links]} != {case.names}"
-            )
-            assert all(VIDEO_PLACEHOLDER not in link.target for link in links), (
-                "the Video_Placeholder must never be kept as a link"
             )
 
             missing = unresolved_links(links, repo_root)
@@ -193,18 +186,13 @@ def examples(run: Run) -> None:
             "See [the benchmarks](docs/benchmarks.md#results) for detail.\n"
             "The [missing doc](docs/nope.md) is gone.\n"
             "An [external site](https://example.com) and a [bare anchor](#top).\n"
-            f"Demo video: [here]({VIDEO_PLACEHOLDER})\n"
         )
-        links = extract_repo_links(markdown, VIDEO_PLACEHOLDER)
+        links = extract_repo_links(markdown)
 
-        # The external link, the bare anchor and the placeholder are all ignored.
+        # The external link and the bare anchor are both ignored.
         run.check(
             [link.path for link in links] == ["docs/benchmarks.md", "docs/nope.md"],
             f"only two repo-relative links should be kept, got {[link.path for link in links]}",
-        )
-        run.check(
-            all(VIDEO_PLACEHOLDER not in link.target for link in links),
-            "the Video_Placeholder must never be flagged as a link",
         )
 
         missing = unresolved_links(links, repo_root)

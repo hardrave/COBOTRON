@@ -6,16 +6,15 @@ runtime, or touches the network (R6.6); it is well under a second of text work
 (R6.7). Two checks:
 
   * every Repository_Relative_Link in the README (a Markdown `[text](target)`
-    whose target is a path inside the repository, not an external URL and not
-    the Video_Placeholder) resolves, with its `#fragment` stripped, to a file
-    that exists (R6.3);
+    whose target is a path inside the repository, not an external URL) resolves,
+    with its `#fragment` stripped, to a file that exists (R6.3);
   * every Tok_Per_Second_Number in the README (a numeric token immediately
     before `tok/s`) appears verbatim as a substring of `docs/benchmarks.md`
     (R6.4).
 
-Task 1.1 added the four pure helpers below and the Video_Placeholder marker
-constant; task 1.2 adds the `main()` entry point, its diagnostics, and the
-exit-code contract. Every helper here is side-effect-free over its arguments
+Task 1.1 added the four pure helpers below; task 1.2 adds the `main()` entry
+point, its diagnostics, and the exit-code contract. Every helper here is
+side-effect-free over its arguments
 (`unresolved_links` only *reads* the filesystem, through `Path.exists`), so the
 property driver `tests/python/test_check_docs.py` can drive them directly.
 """
@@ -29,12 +28,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tools.checkpoint import REPO_ROOT
-
-# The Video_Placeholder marker (R5.2): a comment-style marker carrying no live
-# URL, into which the author later pastes the demo video link. `check-docs`
-# excludes any link whose target is this marker from the repository-relative
-# link check (R6.5), so the placeholder is never reported as a broken link.
-VIDEO_PLACEHOLDER = "<!-- DEMO_VIDEO_URL -->"
 
 # A Markdown inline link: `[text](target)`. The text may be empty; the target
 # runs up to the closing paren. A trailing `"title"` (Markdown's optional link
@@ -65,16 +58,15 @@ class Link:
     path: str
 
 
-def extract_repo_links(markdown: str, placeholder_marker: str) -> list[Link]:
+def extract_repo_links(markdown: str) -> list[Link]:
     """The Repository_Relative_Links in `markdown`, in order of appearance.
 
     Keeps only Markdown `[text](target)` links whose target is a path inside the
-    repository: an external scheme (`http:`, `https:`, `mailto:`), a pure anchor
-    (`#...`), or the Video_Placeholder marker is dropped (R6.5). The target's
-    optional Markdown title is removed and its `#fragment` is stripped before
-    resolution, so a link like `[docs](docs/x.md#heading)` resolves against
-    `docs/x.md` (R6.3). A link whose target is empty once the fragment is
-    stripped is dropped too.
+    repository: an external scheme (`http:`, `https:`, `mailto:`) or a pure
+    anchor (`#...`) is dropped (R6.5). The target's optional Markdown title is
+    removed and its `#fragment` is stripped before resolution, so a link like
+    `[docs](docs/x.md#heading)` resolves against `docs/x.md` (R6.3). A link whose
+    target is empty once the fragment is stripped is dropped too.
     """
     links: list[Link] = []
     for match in _LINK.finditer(markdown):
@@ -82,18 +74,12 @@ def extract_repo_links(markdown: str, placeholder_marker: str) -> list[Link]:
         raw_target = match.group(2).strip()
         if not raw_target:
             continue
-        # The Video_Placeholder marker contains spaces, so it is matched against
-        # the whole raw target before any title-stripping (R6.5).
-        if raw_target == placeholder_marker:
-            continue
         # Drop any optional Markdown link title: `(path "a title")`.
         target = raw_target.split()[0]
         lowered = target.lower()
         if lowered.startswith(_EXTERNAL_SCHEMES):
             continue
         if target.startswith("#"):
-            continue
-        if target == placeholder_marker:
             continue
         path = target.split("#", 1)[0]
         if not path:
@@ -211,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     # for the default README is the repository root.
     repo_root = readme_path.resolve().parent
 
-    links = extract_repo_links(readme_text, VIDEO_PLACEHOLDER)
+    links = extract_repo_links(readme_text)
     missing = unresolved_links(links, repo_root)
     numbers = extract_tok_s_numbers(readme_text)
     unmatched = unmatched_numbers(numbers, benchmarks_text)

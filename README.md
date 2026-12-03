@@ -2,14 +2,12 @@
 
 An LLM inference engine. Written in COBOL.
 
-<!-- DEMO_VIDEO_URL -->
-
 COBOTRON runs Llama 3.2 1B Instruct (16 transformer layers) as a local,
 single-turn chat model, and every arithmetic step of the forward pass runs in
 GnuCOBOL. There is no C in the runtime: the only foreign code it calls is
-OpenBLAS for the weight-matrix products and a handful of glibc system calls,
-reached through two COBOL wrapper files. On the project acceptance prompt its
-output matches float32 Hugging Face `transformers` token for token.
+OpenBLAS for the weight-matrix products and a handful of glibc system calls. On
+the project acceptance prompt its output matches float32 Hugging Face
+`transformers` token for token.
 
 It decodes at 3.41 tok/s on a laptop CPU, **99.5x** faster than the same program
 built with the stock COBOL compiler — see [Performance](#performance).
@@ -52,7 +50,7 @@ next milestone began.
 
 | # | Milestone | Spec | Gate |
 | --- | --- | --- | --- |
-| M1 | Toolchain, model download, conversion to our binary formats, acceptance fixture | [m1-toolchain-conversion](.kiro/specs/m1-toolchain-conversion/requirements.md) | `make convert` twice gives identical files; `acceptance.json` exists |
+| M1 | Toolchain, model download, conversion to my binary formats, acceptance fixture | [m1-toolchain-conversion](.kiro/specs/m1-toolchain-conversion/requirements.md) | `make convert` twice gives identical files; `acceptance.json` exists |
 | M2 | COBOL wrappers for OpenBLAS and the glibc calls | [m2-cobol-wrappers](.kiro/specs/m2-cobol-wrappers/requirements.md) | `build/test-blas`, `build/test-platform` pass |
 | M3 | Weight loader + numpy oracle + first matrix product | [m3-weight-loader-oracle](.kiro/specs/m3-weight-loader-oracle/requirements.md) | spot-check bit-exact; `layer.0.wq` projection within tolerance |
 | M4 | Tokenizer (byte-level BPE) and chat template | [m4-tokenizer-chat-template](.kiro/specs/m4-tokenizer-chat-template/requirements.md) | id-for-id parity with HF; the acceptance prompt gives the 42 fixture ids |
@@ -131,7 +129,7 @@ stop id is produced.
 
 ## The no-C rule
 
-The runtime writes no C. The only C it calls is OpenBLAS (the weight-matrix
+There is no C in the runtime. The only C it calls is OpenBLAS (the weight-matrix
 products) and glibc (a few OS calls: mmap, clock, flush, terminal control), and
 those foreign calls live in exactly two files:
 [cobol/blas.cob](cobol/blas.cob) and [cobol/platform.cob](cobol/platform.cob).
@@ -246,5 +244,4 @@ re-measured (a single stock long-prompt run takes hours).
 The COBOTRON project is distributed under the MIT License (see
 [LICENSE](LICENSE)). The `-fnative-float` GnuCOBOL compiler patch is a
 derivative of GnuCOBOL and is distributed under GPL-3.0 (see
-[toolchain/native-float.README.md](toolchain/native-float.README.md)). The model
-weights are governed by Meta's Llama 3.2 Community License.
+[toolchain/native-float.README.md](toolchain/native-float.README.md)).

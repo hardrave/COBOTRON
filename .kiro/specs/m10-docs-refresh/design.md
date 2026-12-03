@@ -119,7 +119,7 @@ I/O (not property-tested; the slow path):
 
 Pure helpers (property-tested):
 
-- `extract_repo_links(markdown: str, placeholder_marker: str) -> list[Link]` — Markdown inline links `[text](target)`, keeping only repository-relative targets: drops external schemes (`http:`, `https:`, `mailto:`), pure anchors (`#...`), and any link whose target is the Video_Placeholder marker (R6.5). The URL fragment (`#anchor`) is stripped before resolution.
+- `extract_repo_links(markdown: str) -> list[Link]` — Markdown inline links `[text](target)`, keeping only repository-relative targets: drops external schemes (`http:`, `https:`, `mailto:`) and pure anchors (`#...`). The URL fragment (`#anchor`) is stripped before resolution.
 - `unresolved_links(links, repo_root: Path) -> list[Link]` — the links whose target path does not exist under `repo_root` (R6.3).
 - `extract_tok_s_numbers(markdown: str) -> list[str]` — every numeric token immediately preceding `tok/s` in the README, as the verbatim string that appeared (R6.4).
 - `unmatched_numbers(numbers, benchmarks_text: str) -> list[str]` — the tok/s numbers whose exact string is not a substring of `benchmarks_text` (R6.4).
@@ -132,7 +132,7 @@ I/O:
 
 The rewritten `README.md` is the project's showcase document — up to about 250 lines — written for a reader who gives the project two minutes. It leads with what the thing is and proof it works, then explains how it was built with Kiro (the largest section), how it works, and the honest limits. Detail still lives in `docs/` and the spec; the README links out to `docs/benchmarks.md`, `docs/toolchain.md`, `docs/testing.md`, the `cobol/` and `toolchain/` files it names, and the `.kiro/` artefacts, so each claim has a file behind it. Every number followed by `tok/s` appears verbatim in `docs/benchmarks.md` (the `check-docs` guard enforces it) and every repository-relative link resolves. Its sections appear in this exact order:
 
-1. **Title + subtitle** — the title, the one-line subtitle "An LLM inference engine. Written in COBOL.", and the invisible Video_Placeholder marker `<!-- DEMO_VIDEO_URL -->` directly under the title; no visible demo section anywhere (R5.2).
+1. **Title + subtitle** — the title and the one-line subtitle "An LLM inference engine. Written in COBOL." directly under it; no demo or video placeholder, marker, or section anywhere (R5.2).
 2. **Overview** — at most three sentences (Llama 3.2 1B Instruct, 16 layers, GnuCOBOL; no C in the runtime; token-for-token parity with transformers on the Acceptance_Prompt), then one headline-performance sentence linking the README's own Performance section (R5.1, R5.3).
 3. **Transcript** — a real plain-mode terminal transcript in a fenced code block, verbatim (R5.4 criterion).
 4. **By the numbers** — only facts counted from the repository, each with the command that produces it: lines of COBOL + `.cob` count, the thirteen distinct foreign calls, spec/steering/hook counts, test-file counts (R5.5 criterion).
@@ -145,7 +145,7 @@ The rewritten `README.md` is the project's showcase document — up to about 250
 11. **Quick start** — prerequisites (Linux; disk for the weights; a Hugging Face token is **optional**, the ungated mirror is the default) then the existing M9 commands (`./install.sh`, its make targets, `scripts/cobotron-tui.sh`, the `--prompt`/`--no-tui` one-shot, Ctrl-C to quit), introducing no new make target; links `docs/toolchain.md` for the slow one-time detail (R5.11 criterion).
 12. **Performance** — the short-prompt and long-prompt Results_Tables copied value-for-value from `docs/benchmarks.md`, the date and CPU model, with a link to the full report (R5.12 criterion).
 13. **Limitations** — the honest limits, including the weights-not-bundled note and the wide-terminal note (R5.13 criterion).
-14. **License** — MIT for the project, GPL-3.0 for the `-fnative-float` compiler patch, and Meta's Llama 3.2 Community License for the weights (R5.14 criterion).
+14. **License** — MIT for the project and GPL-3.0 for the `-fnative-float` compiler patch (R5.14 criterion).
 
 **How the downloader chooses its source.** `checkpoint-lock.json` always lists the ungated mirror `unsloth/Llama-3.2-1B-Instruct`; the gated primary `meta-llama/Llama-3.2-1B-Instruct` entry exists only if the lock was created with a token. In `tools/download.py`, a `Download` plan with no token skips the primary ("no HF token", `REASON_NO_TOKEN`) and fetches from the mirror; with a token it tries `meta-llama` first and falls back to the mirror on any `SourceError`. So the README states the token as optional (mirror default), not required.
 
@@ -191,7 +191,7 @@ class M10Front:
     bench_command: str               # how the rows were measured
 ```
 
-Constants: `TOOLCHAIN_LIB = REPO_ROOT / "build" / "toolchain" / "lib"`, `REQUIRED_THREAD_SETTINGS = (1,)` (the single-thread baseline R4.1 requires alongside the headline nproc), `DEFAULT_REPS = 3`, `NOT_MEASURED = "not measured"`, `PATCHED_BUILD`/`STOCK_BUILD`/`INDETERMINATE` labels, and the Video_Placeholder marker for `check_docs` (a comment-style marker such as `<!-- DEMO_VIDEO_URL -->` carrying no live URL, R5.2). `HEADLINE_THREADS` is **not** a hardcoded constant: it is the host nproc read at run time (`os.cpu_count()` / `nproc`), and the full set of thread settings measured is the deduplicated union `{host nproc} ∪ REQUIRED_THREAD_SETTINGS`, i.e. `{host nproc, 1}` collapsing to a single pair of rows when nproc is 1.
+Constants: `TOOLCHAIN_LIB = REPO_ROOT / "build" / "toolchain" / "lib"`, `REQUIRED_THREAD_SETTINGS = (1,)` (the single-thread baseline R4.1 requires alongside the headline nproc), `DEFAULT_REPS = 3`, `NOT_MEASURED = "not measured"`, and the `PATCHED_BUILD`/`STOCK_BUILD`/`INDETERMINATE` labels. `HEADLINE_THREADS` is **not** a hardcoded constant: it is the host nproc read at run time (`os.cpu_count()` / `nproc`), and the full set of thread settings measured is the deduplicated union `{host nproc} ∪ REQUIRED_THREAD_SETTINGS`, i.e. `{host nproc, 1}` collapsing to a single pair of rows when nproc is 1.
 
 The Results_Table (R4.1–R4.3) rendered from `rows` — one stock and one patched row at each measured thread setting `{host nproc, 1}` (deduplicated, so when nproc is 1 that setting contributes a single pair of rows, not two):
 
@@ -242,7 +242,7 @@ For any observed and expected id sequences, the harness accepts a run only when 
 
 ### Property 6: check-docs passes exactly when every repository-relative link resolves
 
-For any README containing repository-relative links (and the Video_Placeholder), `check_docs` reports no link failure exactly when every such link, with its fragment stripped, resolves to an existing file; otherwise it reports each unresolved link with its referenced path, and the Video_Placeholder is never reported.
+For any README containing repository-relative links, `check_docs` reports no link failure exactly when every such link, with its fragment stripped, resolves to an existing file; otherwise it reports each unresolved link with its referenced path.
 
 **Validates: Requirements 6.3, 6.5**
 
@@ -288,7 +288,7 @@ For any positive patched median, `format_lower_bound_speedup(patched_median)` eq
 Two new drivers under `tests/python/`, run via `make` (added to the M1 suite and runnable standalone), each following the `harness.py` shape and ending with `<NAME> TESTS: all passed`:
 
 - `tests/python/test_bench_m10.py` — Properties 1–5, Property 9, and Property 10, using Hypothesis to generate paths (for variant classification), non-negative floats (for sig-fig, speedup, and the long-prompt lower bound), lists of floats with embedded `None`s (for `reduce_stats`), id sequences (for `ids_match` reuse), and token-count/timestamp triples (for `decode_tps_from_stream`). Plus unit examples: a `build/toolchain/lib/libcob.so.4` path → `PATCHED_BUILD`, a `/usr/lib/.../libcob.so` path → `STOCK_BUILD`, `None` and duplicate-flag → `INDETERMINATE`; `format_sig3(0.036045)` → `"0.0360"`; the explicit-division speedup string shape; `decode_tps_from_stream(7, t0, t0+3) == 2.0` and `None` for `n < 2` or `last <= first`; `extract_history` returning the M7a heading onward unchanged; `format_lower_bound_speedup(3.10)` → `"at least 206x"` and `None` → the not-measured text.
-- `tests/python/test_check_docs.py` — Properties 6–8, generating Markdown with a mix of existing/non-existing repository-relative links, external links, anchors, the Video_Placeholder, and `tok/s` numbers present/absent in a generated benchmarks text, asserting the reported failures and the exit code. Plus unit examples: a known-good README/benchmarks pair passes with one success line and exit 0; a broken link and an unbacked number each fail with the specific diagnostic; the placeholder is never flagged; an unreadable file path exits non-zero.
+- `tests/python/test_check_docs.py` — Properties 6–8, generating Markdown with a mix of existing/non-existing repository-relative links, external links, anchors, and `tok/s` numbers present/absent in a generated benchmarks text, asserting the reported failures and the exit code. Plus unit examples: a known-good README/benchmarks pair passes with one success line and exit 0; a broken link and an unbacked number each fail with the specific diagnostic; the placeholder is never flagged; an unreadable file path exits non-zero.
 
 Each property test runs a minimum of 100 iterations; the shared `PBT` settings give ~200 at the `full` profile and ~50 at `fast` (above the 100 floor at `full`, which the gate uses). Each property is tagged in a comment referencing this design, e.g. `# Feature: m10-docs-refresh, Property 1: Build-variant classification follows the libcob path`.
 

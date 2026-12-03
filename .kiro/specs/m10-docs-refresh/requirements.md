@@ -6,7 +6,7 @@ M10 is the last milestone of the COBOTRON roadmap. The runtime is finished and f
 
 First, `docs/benchmarks.md` still carries only the stock-compiler throughput numbers measured for M7a, taken before the M7b `-fnative-float` patch made the per-token scalar float math fast. The binary a reader builds today is the patched build, which is much faster than those recorded numbers, so the committed benchmark report understates the runtime and offers no patched-vs-stock comparison on one machine.
 
-Second, `README.md` is weak for someone meeting the project for the first time: it does not lead with a one-line description, a demo link, the headline performance, a fresh-clone quick start, how the thing works, the no-C rule, why the compiler patch exists, how it is tested, how the author used Kiro, honest limitations, or the licensing split between the MIT project and the GPL compiler patch.
+Second, `README.md` is weak for someone meeting the project for the first time: it does not lead with a one-line description, the headline performance, a fresh-clone quick start, how the thing works, the no-C rule, why the compiler patch exists, how it is tested, how the author used Kiro, honest limitations, or the licensing split between the MIT project and the GPL compiler patch.
 
 M10 fixes both, and nothing else. It is a **documentation-only** milestone: it changes files under `docs/`, `README.md`, the `Makefile`, and the offline tooling under `tools/` and `tests/`, and it leaves `cobol/`, `toolchain/`, and `tests/fixtures/` byte-for-byte unchanged. It generates no GIF, screenshot, or other media; the deliverables are text and tables.
 
@@ -32,7 +32,7 @@ Facts that shape the requirements (from the real repository files):
 - A running session is launched with `scripts/cobotron-tui.sh`; a fresh machine is set up with `./install.sh`, which orchestrates `make bootstrap`, `make download`, `make convert`, and `make build/cobotron` in order. A Hugging Face token is **optional**: `checkpoint-lock.json` always lists the ungated mirror `unsloth/Llama-3.2-1B-Instruct`, and the gated primary `meta-llama/Llama-3.2-1B-Instruct` entry is present only if the lock was created with a token. With no token (`HF_TOKEN` and a `.hf_token` file both empty) `tools/download.py` skips the primary ("no HF token") and fetches from the mirror; with a token it tries `meta-llama` first and falls back to the mirror on failure. Either way the weights are governed by Meta's Llama 3.2 Community License. The toolchain build and the weight/tokenizer conversion are slow one-time costs.
 - The project license is MIT (the `LICENSE` file). The M7b compiler patch is a change to GnuCOBOL, which is GPL, so the patch is distributed under GPL terms.
 
-Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`; any new runtime behaviour or COBOL change; any new foreign call; generating or embedding any GIF, screenshot, or other media; estimating, projecting, or rounding up any performance number; and inserting the real demo video URL (the author supplies that later into the placeholder).
+Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`; any new runtime behaviour or COBOL change; any new foreign call; generating or embedding any GIF, screenshot, or other media; and estimating, projecting, or rounding up any performance number.
 
 ## Glossary
 
@@ -58,9 +58,8 @@ Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`
 - **Dated_History_Entry**: a previously committed, dated benchmark report in `docs/benchmarks.md` (the M7a and M7b reports).
 - **Benchmarks_Doc**: the file `docs/benchmarks.md`.
 - **Readme**: the file `README.md` at the repository root.
-- **Video_Placeholder**: the clearly marked location in the Readme where the author later inserts the demo video URL.
 - **Kiro_Usage_Section**: the Readme section describing how the author used Kiro, linking real artefacts under `.kiro/`.
-- **Repository_Relative_Link**: a Markdown link in the Readme whose target is a path inside the repository (not an external URL and not the Video_Placeholder).
+- **Repository_Relative_Link**: a Markdown link in the Readme whose target is a path inside the repository (not an external URL).
 - **Tok_Per_Second_Number**: a numeric throughput value stated in the Readme in tokens per second (tok/s).
 - **Check_Docs_Target**: the new `make check-docs` target that validates the Readme against the Benchmarks_Doc.
 - **Success_Exit_Code**: the process exit code 0, meaning a run completed normally.
@@ -133,10 +132,10 @@ Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`
 
 #### Acceptance Criteria
 
-The Readme SHALL present fourteen sections in this fixed order: (1) the title with a one-line subtitle and the invisible Video_Placeholder; (2) a short overview and the headline performance sentence; (3) a real terminal transcript; (4) a counted "by the numbers" list; (5) a "Why" section; (6) a "Built with Kiro" section; (7) "How it works"; (8) "The no-C rule"; (9) "The compiler flag"; (10) "Correctness and testing"; (11) "Quick start"; (12) "Performance"; (13) "Limitations"; (14) "License". The criteria below constrain the content of those sections.
+The Readme SHALL present fourteen sections in this fixed order: (1) the title with a one-line subtitle; (2) a short overview and the headline performance sentence; (3) a real terminal transcript; (4) a counted "by the numbers" list; (5) a "Why" section; (6) a "Built with Kiro" section; (7) "How it works"; (8) "The no-C rule"; (9) "The compiler flag"; (10) "Correctness and testing"; (11) "Quick start"; (12) "Performance"; (13) "Limitations"; (14) "License". The criteria below constrain the content of those sections.
 
 1. THE Readme SHALL state in one sentence, within the first paragraph, that COBOTRON is a local inference runtime for Llama 3.2 1B Instruct (16 transformer layers) written in GnuCOBOL, and SHALL state that the runtime contains no C and that its output matches Hugging Face transformers token-for-token on the Acceptance_Prompt.
-2. THE Readme SHALL contain exactly one Video_Placeholder, the invisible HTML-comment marker `<!-- DEMO_VIDEO_URL -->` placed directly under the title, and SHALL contain NO visible demo or video section anywhere.
+2. THE Readme SHALL contain no demo or video placeholder, marker, link, or section anywhere; there is no demo video.
 3. THE Readme SHALL state the headline performance in one sentence (the patched-build decode throughput on a laptop CPU and the decode speedup over the stock build), with a link to the README's own Performance section.
 4. THE Readme SHALL contain a real terminal transcript in a fenced code block showing the plain-mode `build/cobotron` invocation on the Acceptance_Prompt and its answer, reproduced verbatim.
 5. THE Readme SHALL contain a "by the numbers" section listing only facts counted from the repository, each shown with the command that produces it: the lines of COBOL and the count of `.cob` files, the thirteen distinct foreign calls into OpenBLAS and glibc, the spec/steering/hook counts, and the test-file counts; it SHALL omit any fact that cannot be counted exactly.
@@ -148,7 +147,7 @@ The Readme SHALL present fourteen sections in this fixed order: (1) the title wi
 11. THE Readme SHALL contain a quick-start procedure that uses the existing repository commands from M9 (the `./install.sh` installer, its underlying make targets, and the `scripts/cobotron-tui.sh` launcher) and introduces no new make target, and SHALL state the prerequisites before the steps: a Linux machine, that a Hugging Face token is **optional** (the weights come from the ungated mirror by default; a token only enables the gated `meta-llama` source), sufficient disk space for the weights, and that the toolchain build and the weight/tokenizer conversion are slow one-time steps; and SHALL state how to exit (Ctrl-C quits and the launcher restores the terminal).
 12. THE Readme SHALL contain a Results_Table (in its Performance section) whose row labels and numeric values match, value for value, those in the Benchmarks_Doc, covering both the short-prompt and long-prompt scenarios, and SHALL state the measurement date and CPU model.
 13. THE Readme SHALL state the project limitations, being that COBOTRON runs a 1B-parameter model that often returns wrong answers, that it is CPU-only, that it is Linux-only, that the model weights are not included (downloaded on install), and that it is usable only with the patched compiler; and SHALL note that the block logo requires a terminal at least as wide as the logo's fixed column width.
-14. THE Readme SHALL state that the project is licensed under MIT, that the M7b GnuCOBOL compiler patch is distributed under GPL-3.0, and that the model weights are under Meta's Llama 3.2 Community License.
+14. THE Readme SHALL state that the project is licensed under MIT and that the M7b GnuCOBOL compiler patch is distributed under GPL-3.0.
 
 ### Requirement 6: Guard the documentation with make check-docs
 
@@ -160,7 +159,7 @@ The Readme SHALL present fourteen sections in this fixed order: (1) the title wi
 2. WHEN every Repository_Relative_Link in the Readme resolves to an existing file and every Tok_Per_Second_Number in the Readme appears verbatim in the Benchmarks_Doc, THE Check_Docs_Target SHALL print a single success line and terminate with the Success_Exit_Code of 0.
 3. IF one or more Repository_Relative_Links in the Readme resolve to a path that does not exist, THEN THE Check_Docs_Target SHALL report each such unresolved link together with its referenced path and terminate with a non-zero exit code.
 4. IF one or more Tok_Per_Second_Numbers in the Readme do not appear verbatim in the Benchmarks_Doc, THEN THE Check_Docs_Target SHALL report each such unmatched number and terminate with a non-zero exit code.
-5. THE Check_Docs_Target SHALL exclude the Video_Placeholder from the Repository_Relative_Link check.
+5. *(Obsolete.)* This criterion previously required the Check_Docs_Target to exclude the Video_Placeholder from the Repository_Relative_Link check. The Readme no longer contains a Video_Placeholder, so there is nothing to exclude and the Check_Docs_Target SHALL apply the Repository_Relative_Link check to every Markdown link uniformly.
 6. THE Check_Docs_Target SHALL complete without loading the model, running the runtime, or accessing the network.
 7. WHEN invoked as `make check-docs`, THE Check_Docs_Target SHALL complete within 10 seconds on the target machine.
 8. IF the Readme or the Benchmarks_Doc cannot be read, THEN THE Check_Docs_Target SHALL report the file that could not be read and terminate with a non-zero exit code.
