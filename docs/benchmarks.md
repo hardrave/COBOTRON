@@ -1,3 +1,44 @@
+# COBOTRON benchmark report (M10 re-measurement)
+
+## Environment
+
+- CPU: 13th Gen Intel(R) Core(TM) i5-1335U
+- GnuCOBOL (patched build): cobc (GnuCOBOL) 3.2.0
+- GnuCOBOL (stock build): cobc (GnuCOBOL) 3.1.2.0
+- OPENBLAS_NUM_THREADS values measured: 1, 12
+- Workload: the Acceptance_Prompt, 42 prompt tokens in and 7 emitted tokens out.
+- Measurement: timed externally with a wall clock over the streamed token output on the standard-output pipe (the runtime's own `cobotron:` timing lines were removed in M8c). Decode throughput is `(emitted tokens - 1)` divided by the span from the first to the last streamed chunk; the time to first token is the wall-clock seconds from spawning the binary to the first streamed chunk, so it includes model load and prefill and is a latency, not a throughput.
+- The M7a / M7b numbers in the history below came from the runtime's own internal timers (removed in M8c), so they are not directly comparable to the externally measured rows above.
+- Decode throughput on a longer answer is lower than on this short one, because the KV context grows with each emitted token, so the per-token work increases as the answer lengthens.
+
+## Results
+
+| Build | Threads | Decode (tok/s) | Time to first token (s) | Date | Commit |
+| --- | --- | --- | --- | --- | --- |
+| stock | 12 | 0.0342 (min 0.0342, max 0.0342) | 867 (min 867, max 867) | 2026-12-03 | ba9e269 |
+| stock | 1 | 0.0414 (min 0.0414, max 0.0414) | 729 (min 729, max 729) | 2026-12-03 | ba9e269 |
+| patched | 12 | 3.41 (min 3.39, max 3.42) | 11.1 (min 11.0, max 11.3) | 2026-12-03 | ba9e269 |
+| patched | 1 | 3.79 (min 3.78, max 3.79) | 11.0 (min 11.0, max 11.1) | 2026-12-03 | ba9e269 |
+
+## Headline speedup
+
+The launcher `scripts/cobotron-tui.sh` runs the model with `OPENBLAS_NUM_THREADS=$(nproc)`, so the headline speedup is reported at the 12-thread setting (R4.4).
+
+- Decode: 3.41 tok/s / 0.0342 tok/s = 99.5x
+
+No time-to-first-token speedup is reported: the time to first token includes model load, so a ratio that folds load time in would not be meaningful.
+
+The stock and patched rows were measured on the same host, with the same Acceptance_Prompt, at the same thread settings.
+
+## Commands
+
+Builds:
+
+- patched: `make build/cobotron`
+- stock: `make build/cobotron-stock`
+
+Measurement: `make bench-m10`
+
 # COBOTRON benchmark report (M7a)
 
 ## Environment
