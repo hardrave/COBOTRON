@@ -270,9 +270,9 @@ Conventions for every task (from the project steering):
   - _Requirements: 1.3, 1.4, 1.5, 2.1, 2.2, 2.3, 2.5, 4.1, 4.5, 4.6, 6.2, 6.3, 6.4, 7.2_
   - Gate: `make test-m1` -> last line `M1 TESTS: all passed`, exit 0
 
-- [ ] 6. Build the stock binary and measure both builds
+- [x] 6. Build the stock binary and measure both builds
 
-  - [-] 6.1 Build `build/cobotron-stock` serially, then run `make bench-m10`
+  - [x] 6.1 Build `build/cobotron-stock` serially, then run `make bench-m10`
     - This is the slow checkpoint (~1 h; the Stock_Build decode is very slow).
       Preconditions: `tools/`, `tests/`, and the `Makefile` targets are committed
       (tasks 1-4), so `tree_is_clean_for_measurement` passes and the recorded commit
@@ -297,6 +297,46 @@ Conventions for every task (from the project steering):
       (the slow measurement checkpoint; the preceding serial `make build/cobotron-stock`
       must have produced the stock binary so both rows are measured).
     - Commit: `docs(m10): re-measured stock and patched benchmark report`
+
+  - [ ] 6.2 Add the long-prompt second scenario to docs/benchmarks.md
+    - The maintainer wants a second benchmark scenario on a longer prompt, added
+      **additively** without re-measuring the short prompt (R9). Extend
+      `tools/bench_m10.py` with a `--long` flag that measures only the
+      Patched_Build fresh on the fixed `tools.bench.LONG_PROMPT` (161 chat-templated
+      prompt tokens in) with the decode bounded to 8 emitted tokens
+      (`--max-tokens 8`) at `OPENBLAS_NUM_THREADS=8`: one discarded warm-up then
+      `>= 3` timed runs, reusing `run_stream` / `reduce_stats` /
+      `decode_tps_from_stream`, confirming every rep emits exactly 8 ids and that
+      all reps emit the SAME id sequence (abort with a diagnostic otherwise). Add
+      the pure helpers `build_long_prompt_section(...)` (the intro, the two-row
+      table with the measured patched row and the Long_Prompt_Stock_Quote stock
+      row quoted from the M7a commit/date at 0.01 tok/s, the Lower_Bound_Speedup,
+      the lower-bound sentence, and the two-timing-methods / not-re-measured
+      sentence), `format_lower_bound_speedup(patched_median)` (`"at least " +
+      format_sig3(patched/0.015) + "x"`, or the not-measured text when `None`), and
+      `insert_long_prompt_section(existing_doc, section)` (idempotent insert/replace
+      after the short-prompt "## Commands" block and before the M7a history, leaving
+      the short-prompt section and the M7a/M7b history byte-for-byte unchanged); and
+      the constants `M7A_LONG_STOCK_DISPLAY = 0.01`, `STOCK_ROUND_UPPER = 0.015`,
+      `M7A_LONG_STOCK_THREADS = 8`, `LONG_PROMPT_TOKENS = 161`,
+      `LONG_PROMPT_MAX_TOKENS = 8`, `LONG_PROMPT_THREADS = 8`, and the M7a
+      commit/date (`0c50610` / `2026-11-20`, from `git log --follow --
+      docs/benchmarks.md`). Add the phony `Makefile` target `bench-m10-long`
+      (`@$(PY) -m tools.bench_m10 --long`) with a `##` help line marking it a
+      checkpoint-only, patched-only, few-minute target kept out of `make test`. Add
+      a property for `format_lower_bound_speedup` to
+      `tests/python/test_bench_m10.py` (Property 10, tagged `# Feature:
+      m10-docs-refresh, Property 10: ...`) plus a unit example, kept fast per task.
+      Do not touch anything under `cobol/`, `toolchain/`, or `tests/fixtures/`, and
+      add no new foreign call. Commit the spec + harness + tests + Makefile BEFORE
+      measuring (the dirty-tree guard checks `tools/` and `tests/`), then run the
+      measurement.
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 7.1, 7.2, 7.3, 8.1, 8.2, 8.3, 8.4_
+    - _Design: "Overview (third report component)"; "Key design decisions -> The Long_Prompt second scenario"; "Components and Interfaces -> `tools.bench_m10` (new pure helpers, `measure_long_prompt`, `_run_long`)"; "Makefile targets -> `bench-m10-long`"; "Correctness Properties 10"_
+    - Gate: `make bench-m10-long` -> last line `bench-m10: wrote docs/benchmarks.md`, exit 0
+      (patched-only, bounded to 8 tokens, a few minutes; the short-prompt Results
+      table and the 99.5x line stay unchanged and the M7a/M7b history is intact).
+    - Commit: `docs(m10): add long-prompt scenario with lower-bound speedup`
 
 - [ ] 7. Rewrite the README for a first-time reader
 

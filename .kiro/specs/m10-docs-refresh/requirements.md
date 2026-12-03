@@ -65,6 +65,9 @@ Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`
 - **Check_Docs_Target**: the new `make check-docs` target that validates the Readme against the Benchmarks_Doc.
 - **Success_Exit_Code**: the process exit code 0, meaning a run completed normally.
 - **Significant_Figures**: three significant figures, the precision at which throughput numbers are displayed in the M10_Documentation.
+- **Long_Prompt**: the fixed, committed long question `tools.bench.LONG_PROMPT`, which tokenizes to 161 chat-templated prompt tokens; it is the second benchmark scenario, measured on the Patched_Build with the decode bounded to 8 emitted tokens (the M7a Decode_Budget) at 8 threads, so it stresses a longer context than the Acceptance_Prompt.
+- **Long_Prompt_Stock_Quote**: the stock-compiler decode figure for the Long_Prompt at 8 threads quoted verbatim from the M7a Dated_History_Entry (0.01 tok/s, measured with the runtime's own internal timers), together with the git commit and date in which the M7a numbers were committed; it is explicitly labelled as not re-measured in M10, because a single stock Long_Prompt run takes hours.
+- **Lower_Bound_Speedup**: the Long_Prompt decode speedup stated as a lower bound, "at least Nx", where N is the Patched_Build Long_Prompt decode median divided by 0.015 (the upper end of the two-decimal rounding interval of the 0.01 Long_Prompt_Stock_Quote), computed to three significant figures; because the true stock value is below 0.015, the real speedup is larger than the reported figure.
 
 ## Requirements
 
@@ -163,9 +166,9 @@ Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`
 
 #### Acceptance Criteria
 
-1. THE M10_Documentation SHALL contain only throughput numbers that were produced by a Benchmark_Run executed on the Benchmark_Host, with each number traceable to a single such run.
+1. THE M10_Documentation SHALL contain only throughput numbers that were produced by a Benchmark_Run executed on the Benchmark_Host, with each number traceable to a single such run, EXCEPT the Long_Prompt_Stock_Quote, which is a clearly-attributed historical quote from the M7a Dated_History_Entry (carrying its M7a git commit and date and labelled as not re-measured) rather than a fresh Benchmark_Run on the Benchmark_Host.
 2. THE M10_Documentation SHALL present each measured throughput number to three significant figures and SHALL NOT round any throughput number upward to overstate performance, and SHALL compute every derived ratio from the unrounded measured values.
-3. IF a throughput number in the M10_Documentation cannot be traced to a Benchmark_Run on the Benchmark_Host, THEN THE M10_Documentation SHALL be treated as failing the milestone gate and the untraceable number SHALL be identified as rejected.
+3. IF a throughput number in the M10_Documentation cannot be traced either to a Benchmark_Run on the Benchmark_Host or to a clearly-attributed historical quote (the Long_Prompt_Stock_Quote, carrying its M7a commit and date and labelled as not re-measured), THEN THE M10_Documentation SHALL be treated as failing the milestone gate and the untraceable number SHALL be identified as rejected.
 4. THE M10_Documentation SHALL present all performance evidence as plain text and tables only, containing zero embedded or referenced media artifacts.
 5. THE M10_Change_Set SHALL exclude every media file, including any GIF, screenshot, image, video, or animation artifact, so that the count of such files added is zero.
 
@@ -182,3 +185,16 @@ Out of scope for M10: any change to `cobol/`, `toolchain/`, or `tests/fixtures/`
 5. THE M10_Change_Set SHALL restrict its modifications to files under `docs/`, the `README.md`, the `Makefile`, the offline tooling under `tools/` and `tests/`, and the spec and steering artefacts under `.kiro/`.
 6. IF any file under `cobol/`, `toolchain/`, or `tests/fixtures/` differs from the released baseline, THEN THE M10_Change_Set verification SHALL report failure, identify the changed path, and the milestone SHALL not be accepted.
 7. IF any file outside `docs/`, the `README.md`, the `Makefile`, `tools/`, `tests/`, and `.kiro/` is modified, THEN THE M10_Change_Set verification SHALL report failure, identify the out-of-scope path, and the milestone SHALL not be accepted.
+
+### Requirement 9: Add the Long_Prompt second benchmark scenario
+
+**User Story:** As a reader, I want a second benchmark scenario on a longer prompt added to the benchmark report, so that I can see how the runtime performs on a longer context as well as on the short acceptance question, without the short-prompt numbers being disturbed.
+
+#### Acceptance Criteria
+
+1. THE Benchmark_Harness SHALL measure the Long_Prompt scenario fresh on the Patched_Build only, over one discarded warm-up Benchmark_Run then at least three timed Benchmark_Runs of the Long_Prompt (`tools.bench.LONG_PROMPT`) with the decode bounded to 8 emitted tokens (`--max-tokens 8`) at `OPENBLAS_NUM_THREADS=8`, timed by the same external stream method as the short-prompt rows (reusing `run_stream`, `reduce_stats`, and `decode_tps_from_stream`).
+2. WHEN the Benchmark_Harness completes the Long_Prompt timed Benchmark_Runs, THE Benchmark_Harness SHALL confirm that every timed run emitted exactly 8 ids and that all timed runs emitted the same id sequence.
+3. IF any Long_Prompt timed Benchmark_Run emits other than 8 ids, or the timed runs do not all emit the same id sequence, THEN THE Benchmark_Harness SHALL report the discrepancy, retain the existing `docs/benchmarks.md` unchanged, and terminate with a non-zero exit code.
+4. THE Benchmarks_Doc SHALL carry a "## Long prompt (second scenario)" section containing a short intro stating the scenario stresses a longer context (161 prompt tokens in, 8 emitted tokens out) at 8 threads, and a table with a patched row (measured today, 8 threads, the external stream method, the decode tok/s median with its minimum and maximum to three significant figures, the date, and the git commit) and a stock row that is the Long_Prompt_Stock_Quote (the M7a commit and date, 8 threads, 0.01 tok/s, measured with the runtime's own internal timers and labelled as not re-measured).
+5. THE Benchmarks_Doc SHALL state the Long_Prompt decode speedup as the Lower_Bound_Speedup ("at least Nx", where N is the patched decode median divided by 0.015 to three significant figures), SHALL state in one sentence that the M7a stock figure is shown to two decimals so its true value is below 0.015 and the real speedup is larger than patched divided by 0.015, and SHALL state in one sentence that the two sides used different timing methods (patched: external wall clock on the token stream today; stock: the runtime's own internal timers in M7a) and that the stock Long_Prompt figure was not re-measured because a single stock Long_Prompt run takes hours.
+6. THE Benchmark_Harness SHALL insert the Long_Prompt section additively and idempotently: it SHALL place the section after the short-prompt M10 "## Commands" block and before the M7a Dated_History_Entry heading, and WHERE a "## Long prompt (second scenario)" section already exists it SHALL replace that section in place rather than duplicating it, leaving the short-prompt M10 section (its Results_Table and the headline speedup) and every Dated_History_Entry byte-for-byte unchanged.

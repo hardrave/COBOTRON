@@ -51,6 +51,7 @@ from tools.bench_m10 import (
     NOT_MEASURED,
     PATCHED_BUILD,
     STOCK_BUILD,
+    STOCK_ROUND_UPPER,
     TOOLCHAIN_LIB,
     M10Front,
     Stats,
@@ -60,6 +61,7 @@ from tools.bench_m10 import (
     classify_build_variant,
     decode_tps_from_stream,
     extract_history,
+    format_lower_bound_speedup,
     format_sig3,
     format_speedup,
     reduce_stats,
@@ -345,6 +347,25 @@ def property_9_decode_tps_from_stream(run: Run) -> None:
     run.property(prop, "Property 9: decode throughput from a stream span uses (n-1)/(last-first)")
 
 
+# Feature: m10-docs-refresh, Property 10: Long-prompt decode speedup is a lower bound against 0.015  # noqa: E501
+# **Validates: Requirements 9.4, 9.5**
+def property_10_long_prompt_lower_bound(run: Run) -> None:
+    @PBT
+    @given(_THROUGHPUT)
+    def prop(patched_median: float) -> None:
+        # For any positive patched median, the lower-bound speedup divides it by
+        # the upper end of the 0.01 two-decimal rounding interval (0.015) and
+        # formats the quotient to three significant figures, so it never
+        # overstates the real speedup.
+        result = format_lower_bound_speedup(patched_median)
+        expected = "at least " + format_sig3(patched_median / STOCK_ROUND_UPPER) + "x"
+        assert result == expected, (
+            f"format_lower_bound_speedup({patched_median!r}) = {result!r}, expected {expected!r}"
+        )
+
+    run.property(prop, "Property 10: long-prompt decode speedup is a lower bound against 0.015")
+
+
 def examples(run: Run) -> None:
     """Fixed unit examples for the pure helpers."""
     # A libcob under the toolchain lib is the Patched_Build; the system one is
@@ -532,6 +553,19 @@ def examples(run: Run) -> None:
         "build_m10_report must not render a prefill tok/s column",
     )
 
+    # format_lower_bound_speedup: "at least Nx" where N truncates the patched
+    # median over 0.015; 3.10 / 0.015 = 206.6..., truncated to 207 (three sig
+    # figs); None is the not-measured text.
+    run.check(
+        format_lower_bound_speedup(3.10) == "at least 206x",
+        f"format_lower_bound_speedup(3.10) = {format_lower_bound_speedup(3.10)!r}, "
+        "expected 'at least 206x'",
+    )
+    run.check(
+        format_lower_bound_speedup(None) == NOT_MEASURED,
+        "format_lower_bound_speedup(None) must be the not-measured text",
+    )
+
 
 def main() -> None:
     run = Run()
@@ -542,6 +576,7 @@ def main() -> None:
     property_4_stats_are_order_statistics(run)
     property_5_ids_confirmed_by_exact_equality(run)
     property_9_decode_tps_from_stream(run)
+    property_10_long_prompt_lower_bound(run)
     run.finish(driver_name(__file__))
 
 

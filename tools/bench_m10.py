@@ -54,6 +54,7 @@ from pathlib import Path
 from tools.bench import (
     ACCEPTANCE_ANSWER_IDS,
     ACCEPTANCE_PROMPT,
+    LONG_PROMPT,
     REPO_ROOT,
     atomic_output,
     ids_match,
@@ -428,6 +429,124 @@ def build_m10_report(front: M10Front, history: str) -> str:
     return front_text
 
 
+# --- The Long_Prompt second scenario (additive, idempotent) ------------------
+#
+# M10's second benchmark scenario stresses a longer context (the fixed
+# `tools.bench.LONG_PROMPT`, 161 chat-templated prompt tokens in) while bounding
+# the decode to 8 emitted tokens (the M7a Decode_Budget). Only the Patched_Build
+# is measured fresh here (bounded to 8 tokens, so a few minutes); the stock
+# long-prompt figure is *quoted* from the M7a history, because a single stock
+# long-prompt run takes hours. The quoted stock decode is shown to two decimal
+# places in M7a (0.01 tok/s), so its true value lies below the upper end of that
+# rounding interval (0.015 tok/s); the reported decode speedup is therefore a
+# lower bound (`patched median / 0.015`).
+
+# The heading of the Long_Prompt section in `docs/benchmarks.md`. The section is
+# inserted after the short-prompt "## Commands" block and before the M7a history
+# heading, and is replaced in place on a re-run (idempotent, R-new).
+LONG_PROMPT_SECTION_HEADING = "## Long prompt (second scenario)"
+
+# The Long_Prompt workload: 161 chat-templated prompt tokens in, decode bounded
+# to 8 emitted tokens out (the M7a Decode_Budget), measured at 8 threads to match
+# the quoted M7a stock row.
+LONG_PROMPT_TOKENS = 161
+LONG_PROMPT_MAX_TOKENS = 8
+LONG_PROMPT_THREADS = 8
+
+# The M7a stock long-prompt decode quote. M7a shows 0.01 tok/s at 8 threads
+# (two decimals), so the true value is below STOCK_ROUND_UPPER; the lower-bound
+# speedup divides the patched median by that upper end, never overstating it.
+M7A_LONG_STOCK_DISPLAY = 0.01
+STOCK_ROUND_UPPER = 0.015
+M7A_LONG_STOCK_THREADS = 8
+
+# The git commit (short hash) and date in which the M7a benchmark numbers were
+# committed, quoted as the provenance of the stock long-prompt row.
+M7A_LONG_STOCK_COMMIT = "0c50610"
+M7A_LONG_STOCK_DATE = "2026-11-20"
+
+
+def format_lower_bound_speedup(patched_median: float | None) -> str:
+    """The Long_Prompt decode speedup stated as a lower bound (R-new).
+
+    `"at least " + format_sig3(patched_median / STOCK_ROUND_UPPER) + "x"`, where
+    `STOCK_ROUND_UPPER` (0.015) is the upper end of the 0.01 two-decimal rounding
+    interval of the quoted M7a stock value. Dividing by that upper end never
+    overstates the speedup, so the real speedup is at least the reported figure.
+    `None` (no patched median) renders as the not-measured text.
+    """
+    if patched_median is None:
+        return NOT_MEASURED
+    return "at least " + format_sig3(patched_median / STOCK_ROUND_UPPER) + "x"
+
+
+def build_long_prompt_section(decode: Stats, *, date: str, commit: str, threads: int) -> str:
+    """Assemble the "## Long prompt (second scenario)" section (pure, R-new).
+
+    Renders the heading, a one-line intro (161 prompt tokens in, 8 emitted tokens
+    out, at `threads` threads), a two-row table with the freshly measured patched
+    row (median with min/max via `format_sig3`, the stream method, the date and
+    commit) and the stock row quoted from the M7a report (its commit and date, 8
+    threads, 0.01 tok/s, measured with the runtime's own internal timers), the
+    lower-bound decode speedup via `format_lower_bound_speedup`, the sentence
+    explaining why it is a lower bound, and the sentence noting the two different
+    timing methods and that the stock figure was not re-measured. Performs no
+    I/O; the caller inserts the returned string idempotently into the document.
+    """
+    lower_bound = format_lower_bound_speedup(decode.median)
+    lines = [
+        LONG_PROMPT_SECTION_HEADING,
+        "",
+        f"This scenario stresses a longer context ({LONG_PROMPT_TOKENS} prompt tokens in, "
+        f"{LONG_PROMPT_MAX_TOKENS} emitted tokens out) at {threads} threads.",
+        "",
+        "| Build | Threads | Decode (tok/s) | Method | Date | Commit |",
+        "| --- | --- | --- | --- | --- | --- |",
+        f"| patched | {threads} | {_stat_cell(decode)} | external stream (wall clock) "
+        f"| {date} | {commit} |",
+        f"| stock | {M7A_LONG_STOCK_THREADS} | {M7A_LONG_STOCK_DISPLAY:.2f} "
+        f"| internal timers (M7a, not re-measured) "
+        f"| {M7A_LONG_STOCK_DATE} | {M7A_LONG_STOCK_COMMIT} |",
+        "",
+        f"- Decode speedup (lower bound): {lower_bound}",
+        "",
+        f"The M7a stock decode figure is shown to two decimal places ({M7A_LONG_STOCK_DISPLAY:.2f} "
+        f"tok/s), so its true value is below {STOCK_ROUND_UPPER} tok/s and the real speedup is "
+        "larger than the patched median divided by that upper bound.",
+        "",
+        "The two sides used different timing methods: the patched row is wall-clock measured from "
+        "outside over the streamed tokens today, while the stock row comes from the runtime's own "
+        "internal timers recorded in M7a. The stock long-prompt figure was not re-measured here "
+        "because a single stock long-prompt run takes hours.",
+    ]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def insert_long_prompt_section(existing_doc: str, section: str) -> str:
+    """Insert or replace the Long_Prompt section idempotently (pure, R-new).
+
+    Splits `existing_doc` at the M7a history heading (the dated history is kept
+    verbatim). Any previously inserted Long_Prompt section in the short-prompt
+    front is dropped first, so a re-run replaces it in place rather than
+    duplicating it; the short-prompt M10 report ahead of it is preserved
+    byte-for-byte. The `section` is then placed after the short-prompt front and
+    before the preserved history.
+    """
+    history = extract_history(existing_doc)
+    if history:
+        before = existing_doc[: existing_doc.find(M7A_HISTORY_HEADING)]
+    else:
+        before = existing_doc
+    pos = before.find(LONG_PROMPT_SECTION_HEADING)
+    if pos != -1:
+        before = before[:pos]
+    short_only = before.rstrip() + "\n"
+    body = short_only + "\n" + section.rstrip() + "\n"
+    if history:
+        return body.rstrip() + "\n\n" + history
+    return body
+
+
 # --- The measurement I/O layer and the CLI -----------------------------------
 #
 # Everything below performs I/O (subprocess runs of `ldd`, `git`, and the model;
@@ -636,24 +755,37 @@ def assert_patched_undisturbed(patched: Path, toolchain_lib: Path) -> None:
         )
 
 
-def run_stream(binary: Path, threads: int, *, where: str | None = None) -> StreamRun:
+def run_stream(
+    binary: Path,
+    threads: int,
+    *,
+    where: str | None = None,
+    prompt: str = ACCEPTANCE_PROMPT,
+    max_tokens: int | None = None,
+) -> StreamRun:
     """Time one Benchmark_Run externally over its streamed token output (R1.8).
 
-    Spawns `[binary, --prompt, Acceptance_Prompt, --no-tui, --trace-ids]` with
-    `OPENBLAS_NUM_THREADS=threads`, `stdout`/`stderr` on pipes and an unbuffered
-    stdout (`bufsize=0`). Records a monotonic start at spawn, then reads the
-    stdout file descriptor with `os.read`, recording `time.monotonic()` for each
-    non-empty chunk; on EOF it drains stderr, waits, and parses the emitted ids
-    with the reused `trace_ids`. Derives the Time_To_First_Token
-    (`first_chunk - start`, seconds -- includes model load and prefill) and the
-    decode throughput (`decode_tps_from_stream(emitted, first_chunk, last_chunk)`,
-    tok/s). Raises `MeasurementError` (naming `where`) on a non-zero exit, empty
-    ids, or fewer than two stdout chunks (the stream must arrive spread in time
-    to carry a decode cadence). `os.read` and `subprocess` are standard Python
-    I/O; this adds no COBOL foreign call.
+    Spawns `[binary, --prompt, prompt, --no-tui, --trace-ids]` (plus
+    `--max-tokens <max_tokens>` when `max_tokens` is given, for the bounded
+    Long_Prompt scenario) with `OPENBLAS_NUM_THREADS=threads`, `stdout`/`stderr`
+    on pipes and an unbuffered stdout (`bufsize=0`). Records a monotonic start at
+    spawn, then reads the stdout file descriptor with `os.read`, recording
+    `time.monotonic()` for each non-empty chunk; on EOF it drains stderr, waits,
+    and parses the emitted ids with the reused `trace_ids`. Derives the
+    Time_To_First_Token (`first_chunk - start`, seconds -- includes model load
+    and prefill) and the decode throughput
+    (`decode_tps_from_stream(emitted, first_chunk, last_chunk)`, tok/s). Raises
+    `MeasurementError` (naming `where`) on a non-zero exit, empty ids, or fewer
+    than two stdout chunks (the stream must arrive spread in time to carry a
+    decode cadence). With the default arguments (the Acceptance_Prompt and no
+    `--max-tokens`), the spawned command is identical to the short-prompt code
+    path. `os.read` and `subprocess` are standard Python I/O; this adds no COBOL
+    foreign call.
     """
     label = where or f"threads={threads}"
-    argv = [str(binary), "--prompt", ACCEPTANCE_PROMPT, "--no-tui", "--trace-ids"]
+    argv = [str(binary), "--prompt", prompt, "--no-tui", "--trace-ids"]
+    if max_tokens is not None:
+        argv += ["--max-tokens", str(max_tokens)]
     env = dict(os.environ)
     env["OPENBLAS_NUM_THREADS"] = str(threads)
 
@@ -736,6 +868,47 @@ def measure_binary(
     return results
 
 
+def measure_long_prompt(binary: Path, threads: int, reps: int) -> list[StreamRun]:
+    """Time the Long_Prompt patched runs, bounded to 8 emitted tokens (R-new).
+
+    Performs one discarded warm-up `run_stream` (warming the weight file into the
+    page cache), then `reps` timed `run_stream`s on the fixed `LONG_PROMPT` with
+    `--max-tokens LONG_PROMPT_MAX_TOKENS` at `OPENBLAS_NUM_THREADS=threads`. Each
+    timed run must emit exactly `LONG_PROMPT_MAX_TOKENS` ids, and every timed run
+    must emit the same id sequence as the first; a non-zero exit, empty ids,
+    fewer than two stdout chunks (all raised by `run_stream`), the wrong emitted
+    count, or a disagreement between reps raises `MeasurementError` and aborts the
+    run without overwriting a prior report.
+    """
+    run_stream(
+        binary,
+        threads,
+        where=f"long-prompt, threads={threads}, rep=warmup",
+        prompt=LONG_PROMPT,
+        max_tokens=LONG_PROMPT_MAX_TOKENS,
+    )
+    results: list[StreamRun] = []
+    for rep in range(1, reps + 1):
+        where = f"long-prompt, threads={threads}, rep={rep}"
+        run = run_stream(
+            binary, threads, where=where, prompt=LONG_PROMPT, max_tokens=LONG_PROMPT_MAX_TOKENS
+        )
+        if run.emitted != LONG_PROMPT_MAX_TOKENS:
+            raise MeasurementError(
+                f"{PREFIX}: measurement failed ({where}): emitted {run.emitted} ids, expected "
+                f"exactly {LONG_PROMPT_MAX_TOKENS}"
+            )
+        results.append(run)
+    first_ids = results[0].ids
+    for rep, run in enumerate(results[1:], start=2):
+        if run.ids != first_ids:
+            raise MeasurementError(
+                f"{PREFIX}: measurement failed (long-prompt, threads={threads}, rep={rep}): "
+                f"emitted ids {run.ids} differ from rep 1 {first_ids}; the reps must agree"
+            )
+    return results
+
+
 def _variant_row(
     binary: Path,
     variant: str,
@@ -815,7 +988,78 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         default=None,
         help="OPENBLAS_NUM_THREADS settings to measure (default: the host nproc and 1)",
     )
+    parser.add_argument(
+        "--long",
+        action="store_true",
+        help="measure only the Long_Prompt patched scenario (bounded to 8 tokens, 8 threads) and "
+        "additively insert/replace the '## Long prompt (second scenario)' section in "
+        "docs/benchmarks.md, leaving the short-prompt section and the history unchanged",
+    )
     return parser.parse_args(argv)
+
+
+def _run_long(args: argparse.Namespace) -> int:
+    """Measure the Long_Prompt patched scenario and additively update the doc (R-new).
+
+    Honors the dirty-tree guard and captures the clean commit as the normal run
+    does; then measures only the Patched_Build on the fixed `LONG_PROMPT`
+    (bounded to 8 emitted tokens) at `LONG_PROMPT_THREADS`, confirming every rep
+    emits exactly 8 ids and the same id sequence; reduces the per-run decode
+    throughput to min/median/max; builds the Long_Prompt section; inserts or
+    replaces it idempotently between the short-prompt M10 front and the preserved
+    history; and writes `docs/benchmarks.md` atomically. The short-prompt section
+    and the M7a/M7b history are left byte-for-byte unchanged. Returns 0 after
+    printing the success line, non-zero on any failure.
+    """
+    commit = git_commit()
+    clean, offending = tree_is_clean_for_measurement()
+    if not clean:
+        print(
+            f"{PREFIX}: refusing to measure from a tree with uncommitted changes under the "
+            "measured code and tooling (cobol/, toolchain/, tools/, tests/):",
+            file=sys.stderr,
+            flush=True,
+        )
+        for path in offending:
+            print(f"{PREFIX}: refusing to measure: uncommitted {path}", file=sys.stderr, flush=True)
+        return FAILURE_EXIT_CODE
+
+    patched = args.patched
+    if not patched.exists():
+        print(f"{PREFIX}: the patched binary is missing: {patched}", file=sys.stderr, flush=True)
+        return FAILURE_EXIT_CODE
+    patched_libcob, patched_dup = resolve_libcob(patched)
+    patched_variant = classify_build_variant(patched_libcob, patched_dup, TOOLCHAIN_LIB)
+    if patched_variant == INDETERMINATE:
+        print(
+            f"{PREFIX}: could not determine the Build_Variant of {patched} "
+            f"(resolved libcob {patched_libcob!r}, duplicates={patched_dup})",
+            file=sys.stderr,
+            flush=True,
+        )
+        return FAILURE_EXIT_CODE
+
+    measured_on = date.today().isoformat()
+    try:
+        runs = measure_long_prompt(patched, LONG_PROMPT_THREADS, args.reps)
+    except MeasurementError as error:
+        print(str(error), file=sys.stderr, flush=True)
+        return FAILURE_EXIT_CODE
+
+    decode = reduce_stats([run.decode_tps for run in runs])
+    section = build_long_prompt_section(
+        decode, date=measured_on, commit=commit, threads=LONG_PROMPT_THREADS
+    )
+
+    existing_doc = ""
+    if BENCHMARKS_REPORT.exists():
+        existing_doc = BENCHMARKS_REPORT.read_text(encoding="utf-8", errors="replace")
+    report = insert_long_prompt_section(existing_doc, section)
+    with atomic_output(BENCHMARKS_REPORT) as handle:
+        handle.write(report.encode("utf-8"))
+
+    print(f"{PREFIX}: wrote docs/benchmarks.md", flush=True)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -839,6 +1083,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
     args = _parse_args(argv)
+
+    if args.long:
+        return _run_long(args)
 
     commit = git_commit()
     clean, offending = tree_is_clean_for_measurement()

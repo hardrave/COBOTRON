@@ -57,7 +57,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
 .DEFAULT_GOAL := help
 
 .PHONY: help bootstrap venv venv-check toolchain toolchain-ref toolchain-dev toolchain-check test-toolchain test-native-flag test-native-arith test-native-compare test-native-exclude test-native-intrinsic test-native-identity test-native-make test-native-diff test-native-codegen download check-config convert inspect-weights \
-        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc bench-native bench-m10 check-docs \
+        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc bench-native bench-m10 bench-m10-long check-docs \
         test-m1 test-m2 test-blas test-platform test-ffi-audit \
         test-m3 test-weight-loader test-query-projection \
         test-m4 test-tokenizer \
@@ -594,6 +594,18 @@ bench-native: ## Microbenchmark: Float_Hot_Path native vs stock, pass when the s
 # cost kept out of `make test` and every per-task gate, exactly like `make bench`.
 bench-m10: build/cobotron ## Re-measure patched + stock on the Acceptance_Prompt; rewrite docs/benchmarks.md (slow, checkpoint only)
 	@$(PY) -m tools.bench_m10
+
+# bench-m10-long (M10 task 6.2): the Long_Prompt second scenario. tools.bench_m10
+# --long measures only the Patched_Build on the fixed tools.bench.LONG_PROMPT (161
+# prompt tokens in) bounded to 8 emitted tokens at 8 threads, confirms each rep
+# emits the same 8 ids, and additively inserts/replaces the "## Long prompt
+# (second scenario)" section in docs/benchmarks.md (the short-prompt section and
+# the M7a/M7b history stay byte-for-byte unchanged). The stock long-prompt figure
+# is quoted from M7a, not re-measured. Runs the real model (patched only, bounded
+# to 8 tokens, a few minutes), a checkpoint-only cost kept out of `make test` and
+# every per-task gate, like `make bench-m10`.
+bench-m10-long: build/cobotron ## Measure the Long_Prompt patched scenario; add it to docs/benchmarks.md (patched-only, a few minutes, checkpoint only)
+	@$(PY) -m tools.bench_m10 --long
 
 # check-docs (M10 task 4.1): the documentation guard. tools.check_docs is a
 # pure, fast, offline text check -- no model, no runtime, no network (R6.6) --
