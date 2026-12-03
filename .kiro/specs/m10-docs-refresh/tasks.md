@@ -340,7 +340,7 @@ Conventions for every task (from the project steering):
 
 - [ ] 7. Rewrite the README for a first-time reader
 
-  - [ ] 7.1 Rewrite `README.md` and copy the results table from the benchmark report
+  - [x] 7.1 Rewrite `README.md` and copy the results table from the benchmark report
     - Replace `README.md` with a short document (under ~200 lines; detail lives in
       `docs/` and the spec via links), with the 11 sections in this exact order from
       the design's "README structure": (1) one sentence that COBOTRON is a local
