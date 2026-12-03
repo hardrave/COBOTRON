@@ -31,11 +31,30 @@ property driver `tests/python/test_bench_m10.py` drives them directly.
 
 from __future__ import annotations
 
+import argparse
+import os
+import re
+import subprocess
+import sys
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
-from tools.bench import REPO_ROOT, median
+from tools.bench import (
+    ACCEPTANCE_ANSWER_IDS,
+    ACCEPTANCE_LABEL,
+    ACCEPTANCE_PROMPT,
+    REPO_ROOT,
+    PlannedRun,
+    RunResult,
+    atomic_output,
+    execute_run,
+    ids_match,
+    median,
+    read_cobc_version,
+    read_cpu_model,
+)
 
 # The patched toolchain's libcob directory. A Runtime_Binary whose resolved
 # `libcob` lies under this directory was linked by the Patched_Compiler (the
@@ -368,3 +387,444 @@ def build_m10_report(front: M10Front, history: str) -> str:
     if history:
         return front_text + "\n" + history
     return front_text
+
+
+# --- Task 3.1: the measurement I/O layer and the CLI -------------------------
+#
+# Everything below performs I/O (subprocess runs of `ldd`, `git`, and the model;
+# reads and writes of `docs/benchmarks.md`), so it is covered by example-based
+# gates rather than the property driver. The pure core above is reused unchanged:
+# `classify_build_variant` labels each binary from the `libcob` `resolve_libcob`
+# finds, `reduce_stats` folds each phase's per-run throughputs, `format_speedup`
+# forms the headline lines, `extract_history` preserves the dated M7a/M7b
+# reports, and `build_m10_report` assembles the document.
+
+# This harness's diagnostics and its one success line all carry this prefix, so
+# `make bench-m10` output is self-identifying. The dirty-tree refusal and every
+# measurement abort begin with it.
+PREFIX = "bench-m10"
+
+# Fail closed: any condition that would make a recorded number untrustworthy
+# stops the run with this non-zero exit and leaves a prior report in place.
+FAILURE_EXIT_CODE = 1
+
+# The runtime binaries and the report the harness reads and writes, anchored at
+# the repository root (as `tools.bench` anchors its own paths).
+DEFAULT_PATCHED = REPO_ROOT / "build" / "cobotron"
+DEFAULT_STOCK = REPO_ROOT / "build" / "cobotron-stock"
+BENCHMARKS_REPORT = REPO_ROOT / "docs" / "benchmarks.md"
+
+# The patched toolchain cobc, used to read the Patched_Build's GnuCOBOL version
+# (the binary under build/toolchain was produced by this compiler); the stock
+# row's version comes from the system `cobc` via `read_cobc_version`.
+TOOLCHAIN_COBC = REPO_ROOT / "build" / "toolchain" / "bin" / "cobc"
+
+# The tracked directories whose uncommitted state would make the recorded commit
+# fail to describe the measured binary and harness. `docs/`, `README.md`, and
+# `.kiro/` are deliberately excluded, so the README rewrite and the spec may
+# change in parallel with a run.
+MEASURED_PATHS = ("cobol", "toolchain", "tools", "tests")
+
+# The exact commands the report records as having produced each row (R4.9).
+BUILD_COMMAND_PATCHED = "make build/cobotron"
+BUILD_COMMAND_STOCK = "make build/cobotron-stock"
+BENCH_COMMAND = "make bench-m10"
+
+# A line of `ldd` output: a soname, `=>`, then the resolved path. The soname is
+# matched loosely (libcob.so, libcob.so.4, ...) so any libcob version is caught.
+_LDD_LIBCOB = re.compile(r"\blibcob\S*\s*=>\s*(\S+)")
+
+
+class MeasurementError(Exception):
+    """A Benchmark_Run failed, produced no ids, or produced the wrong ids.
+
+    Carries the already-formatted diagnostic (naming the Build_Variant, thread
+    setting, and repetition). `main` catches it, prints the message, and exits
+    non-zero without overwriting a prior report (R1.6, R1.7).
+    """
+
+
+def resolve_libcob(binary: Path) -> tuple[str | None, bool]:
+    """The resolved `libcob` path a Runtime_Binary links, and a duplicate flag (R2.5).
+
+    Runs `ldd <binary>` and reads the `libcob ... => <path>` mapping. Returns
+    `(resolved path, more-than-one-distinct-libcob)`. `(None, False)` when `ldd`
+    is unavailable or fails, the binary is not dynamically linked, or no `libcob`
+    mapping is present -- each feeding `INDETERMINATE` through
+    `classify_build_variant`. `ldd` is a standard glibc tool invoked as a
+    subprocess; this adds no COBOL foreign call.
+    """
+    try:
+        proc = subprocess.run(
+            ["ldd", str(binary)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            cwd=REPO_ROOT,
+            check=False,
+            text=True,
+        )
+    except OSError:
+        return None, False
+    if proc.returncode != 0:
+        return None, False
+    paths: list[str] = []
+    for line in proc.stdout.splitlines():
+        match = _LDD_LIBCOB.search(line)
+        if match:
+            paths.append(match.group(1))
+    if not paths:
+        return None, False
+    distinct = set(paths)
+    return paths[0], len(distinct) > 1
+
+
+def git_commit() -> str:
+    """The clean short commit hash of HEAD (`git rev-parse --short HEAD`, R4.3).
+
+    `git rev-parse --short HEAD` never appends a `-dirty` marker (unlike
+    `git describe --dirty`), so the recorded hash is always clean; the
+    dirty-tree guard below is what keeps that hash honest. Returns `unknown`
+    when git is unavailable, which the caller never records because a missing
+    git would already have failed the clean check.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            cwd=REPO_ROOT,
+            check=False,
+            text=True,
+        )
+    except OSError:
+        return "unknown"
+    out = proc.stdout.strip()
+    return out if proc.returncode == 0 and out else "unknown"
+
+
+def tree_is_clean_for_measurement() -> tuple[bool, list[str]]:
+    """Whether the measured code and tooling are committed, and the dirty paths.
+
+    Clean only when no tracked file under `cobol/`, `toolchain/`, `tools/`, or
+    `tests/` has an uncommitted change (via `git status --porcelain` over those
+    paths). `docs/`, `README.md`, and `.kiro/` are excluded, so the README
+    rewrite and the spec may change in parallel. Returns `(clean, offending)`
+    where `offending` is the paths git reports dirty, in git's order. A git
+    failure is treated as not clean, so the harness never measures from a tree
+    it cannot vouch for.
+    """
+    existing = [p for p in MEASURED_PATHS if (REPO_ROOT / p).exists()]
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain", "--", *existing],
+            capture_output=True,
+            cwd=REPO_ROOT,
+            check=False,
+            text=True,
+        )
+    except OSError as error:
+        return False, [f"git status failed: {error}"]
+    if proc.returncode != 0:
+        return False, [f"git status failed: {proc.stderr.strip()}"]
+    offending = [line[3:].strip() for line in proc.stdout.splitlines() if line.strip()]
+    return (not offending, offending)
+
+
+def _cobc_version_for(variant: str) -> str:
+    """The GnuCOBOL version string recorded for a Build_Variant's row (R4.8).
+
+    The Patched_Build was produced by the toolchain cobc under
+    `build/toolchain/bin`, so its version is read from that compiler when it is
+    present; the Stock_Build's version is the system `cobc` via the reused
+    `read_cobc_version`.
+    """
+    if variant == PATCHED_BUILD and TOOLCHAIN_COBC.exists():
+        try:
+            proc = subprocess.run(
+                [str(TOOLCHAIN_COBC), "--version"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                cwd=REPO_ROOT,
+                check=False,
+                text=True,
+            )
+        except OSError:
+            return "unknown cobc version"
+        lines = proc.stdout.splitlines()
+        return lines[0].strip() if lines else "unknown cobc version"
+    return read_cobc_version()
+
+
+def assert_patched_undisturbed(patched: Path, toolchain_lib: Path) -> None:
+    """Re-check that `build/cobotron` is still the Patched_Build (post-stock-build).
+
+    After the separate-output `build/cobotron-stock` is built, re-runs
+    `resolve_libcob` + `classify_build_variant` on `build/cobotron` and raises
+    `MeasurementError` if it no longer classifies as `PATCHED_BUILD` -- proving
+    the stock build, which writes only to `build/cobotron-stock` and
+    `build/obj-stock/`, left the patched binary and its objects byte-untouched.
+    """
+    libcob, duplicates = resolve_libcob(patched)
+    variant = classify_build_variant(libcob, duplicates, toolchain_lib)
+    if variant != PATCHED_BUILD:
+        raise MeasurementError(
+            f"{PREFIX}: {patched} no longer classifies as {PATCHED_BUILD} after the stock "
+            f"build (resolved libcob {libcob!r}, variant {variant}); the stock build must "
+            f"write only to {DEFAULT_STOCK.name} and build/obj-stock/"
+        )
+
+
+def measure_binary(binary: Path, variant: str, threads: int, reps: int) -> list[RunResult]:
+    """Run the Acceptance_Prompt `reps` times, confirming ids each run (R1.5-R1.7).
+
+    Each repetition is an unbounded greedy `--trace-ids` Acceptance_Prompt run at
+    `OPENBLAS_NUM_THREADS=threads`, so every timed run is id-confirmed. A non-zero
+    exit or an unparsable timing block (`execute_run` returns `None`), empty
+    traced ids, or ids that are not exactly the fixture `answer_ids` all raise
+    `MeasurementError` naming the variant, thread setting, and repetition, so the
+    run aborts and no prior report is overwritten (R1.6, R1.7).
+    """
+    expected = list(ACCEPTANCE_ANSWER_IDS)
+    results: list[RunResult] = []
+    for rep in range(1, reps + 1):
+        plan = PlannedRun(
+            prompt_label=ACCEPTANCE_LABEL,
+            prompt_text=ACCEPTANCE_PROMPT,
+            threads=threads,
+            max_tokens=None,
+            trace_ids=True,
+            kind=f"m10-measure-{variant}",
+            rep=rep,
+        )
+        where = f"variant={variant}, threads={threads}, rep={rep}"
+        result, diagnostic = execute_run(plan, binary)
+        if result is None:
+            raise MeasurementError(f"{PREFIX}: measurement failed ({where}): {diagnostic}")
+        observed = result.traced_ids
+        if not observed:
+            raise MeasurementError(
+                f"{PREFIX}: measurement failed ({where}): the run produced no emitted ids"
+            )
+        if not ids_match(observed, expected):
+            raise MeasurementError(
+                f"{PREFIX}: measurement failed ({where}): emitted ids {observed} do not match "
+                f"the fixture answer_ids {expected}"
+            )
+        results.append(result)
+    return results
+
+
+def _variant_row(
+    binary: Path, variant: str, threads: int, reps: int, *, commit: str, measured_on: str
+) -> VariantRow:
+    """Measure one (variant, threads) pair and reduce it to a Results_Table row."""
+    results = measure_binary(binary, variant, threads, reps)
+    prefill = reduce_stats([result.prefill_tps for result in results])
+    decode = reduce_stats([result.decode_tps for result in results])
+    return VariantRow(
+        variant=variant,
+        threads=threads,
+        prefill=prefill,
+        decode=decode,
+        date=measured_on,
+        commit=commit,
+        cobc_version=_cobc_version_for(variant),
+    )
+
+
+def _thread_settings(requested: list[int] | None) -> list[int]:
+    """The thread settings to measure: the host nproc then 1, deduped in order.
+
+    Defaults to `[host nproc, 1]` (R1.2); an explicit `--threads` list overrides
+    it. The first entry is the Headline_Thread_Setting, matching the launcher's
+    `OPENBLAS_NUM_THREADS=$(nproc)` (R4.4). Duplicates collapse (nproc == 1 gives
+    a single setting), preserving first-seen order.
+    """
+    if requested:
+        candidate = list(requested)
+    else:
+        candidate = [os.cpu_count() or 1, *REQUIRED_THREAD_SETTINGS]
+    settings: list[int] = []
+    for value in candidate:
+        if value not in settings:
+            settings.append(value)
+    return settings
+
+
+def _parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="tools.bench_m10",
+        description=(
+            "M10 Benchmark_Harness: re-measure the patched and stock builds on the "
+            "Acceptance_Prompt and rewrite docs/benchmarks.md, preserving the dated history."
+        ),
+    )
+    parser.add_argument(
+        "--patched",
+        type=Path,
+        default=DEFAULT_PATCHED,
+        help="the Patched_Build runtime binary (default build/cobotron)",
+    )
+    parser.add_argument(
+        "--stock",
+        type=Path,
+        default=DEFAULT_STOCK,
+        help="the Stock_Build runtime binary, measured only when it exists "
+        "(default build/cobotron-stock)",
+    )
+    parser.add_argument(
+        "--reps",
+        type=int,
+        default=DEFAULT_REPS,
+        help=f"timed repetitions of the Patched_Build per setting (default {DEFAULT_REPS})",
+    )
+    parser.add_argument(
+        "--threads",
+        type=int,
+        nargs="+",
+        default=None,
+        help="OPENBLAS_NUM_THREADS settings to measure (default: the host nproc and 1)",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Measure both builds and rewrite `docs/benchmarks.md`, or refuse and abort.
+
+    Captures the clean commit and checks the tree first: an uncommitted change
+    under `cobol/`, `toolchain/`, `tools/`, or `tests/` aborts before any
+    measurement with a diagnostic listing the offending paths and a non-zero
+    exit, writing nothing (so the recorded commit always describes the measured
+    binary and harness). It then classifies each binary, refusing an
+    `INDETERMINATE` one (R2.5); asserts the stock build left the patched binary
+    undisturbed; measures the patched build over `--reps` runs and the stock
+    build over one run per setting at `{nproc, 1}`, confirming ids each run;
+    reduces to min/median/max; forms the headline speedup from unrounded values;
+    and writes the report atomically with the dated history preserved. Returns 0
+    on success after printing `bench-m10: wrote docs/benchmarks.md`, non-zero on
+    any failure.
+    """
+    if argv is None:
+        argv = sys.argv[1:]
+    args = _parse_args(argv)
+
+    commit = git_commit()
+    clean, offending = tree_is_clean_for_measurement()
+    if not clean:
+        print(
+            f"{PREFIX}: refusing to measure from a tree with uncommitted changes under the "
+            "measured code and tooling (cobol/, toolchain/, tools/, tests/):",
+            file=sys.stderr,
+            flush=True,
+        )
+        for path in offending:
+            print(f"{PREFIX}: refusing to measure: uncommitted {path}", file=sys.stderr, flush=True)
+        return FAILURE_EXIT_CODE
+
+    patched = args.patched
+    if not patched.exists():
+        print(f"{PREFIX}: the patched binary is missing: {patched}", file=sys.stderr, flush=True)
+        return FAILURE_EXIT_CODE
+    patched_libcob, patched_dup = resolve_libcob(patched)
+    patched_variant = classify_build_variant(patched_libcob, patched_dup, TOOLCHAIN_LIB)
+    if patched_variant == INDETERMINATE:
+        print(
+            f"{PREFIX}: could not determine the Build_Variant of {patched} "
+            f"(resolved libcob {patched_libcob!r}, duplicates={patched_dup})",
+            file=sys.stderr,
+            flush=True,
+        )
+        return FAILURE_EXIT_CODE
+
+    stock = args.stock
+    stock_present = stock.exists()
+    stock_variant: str | None = None
+    if stock_present:
+        stock_libcob, stock_dup = resolve_libcob(stock)
+        stock_variant = classify_build_variant(stock_libcob, stock_dup, TOOLCHAIN_LIB)
+        if stock_variant == INDETERMINATE:
+            print(
+                f"{PREFIX}: could not determine the Build_Variant of {stock} "
+                f"(resolved libcob {stock_libcob!r}, duplicates={stock_dup})",
+                file=sys.stderr,
+                flush=True,
+            )
+            return FAILURE_EXIT_CODE
+    else:
+        print(
+            f"{PREFIX}: the stock binary {stock} is absent; the stock row will not be refreshed "
+            f"(build it with `{BUILD_COMMAND_STOCK}`)",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    settings = _thread_settings(args.threads)
+    headline = settings[0]
+    measured_on = date.today().isoformat()
+
+    try:
+        # Confirm the separate-output stock build left the patched binary untouched
+        # before timing either (R2 / the separate-output invariant).
+        assert_patched_undisturbed(patched, TOOLCHAIN_LIB)
+        stock_rows: list[VariantRow] = []
+        if stock_present:
+            for threads in settings:
+                stock_rows.append(
+                    _variant_row(
+                        stock, STOCK_BUILD, threads, 1, commit=commit, measured_on=measured_on
+                    )
+                )
+        patched_rows: list[VariantRow] = []
+        for threads in settings:
+            patched_rows.append(
+                _variant_row(
+                    patched,
+                    PATCHED_BUILD,
+                    threads,
+                    args.reps,
+                    commit=commit,
+                    measured_on=measured_on,
+                )
+            )
+    except MeasurementError as error:
+        print(str(error), file=sys.stderr, flush=True)
+        return FAILURE_EXIT_CODE
+
+    rows = stock_rows + patched_rows
+    patched_headline = next(row for row in patched_rows if row.threads == headline)
+    stock_headline = next((row for row in stock_rows if row.threads == headline), None)
+    prefill_speedup = format_speedup(
+        patched_headline.prefill.median,
+        stock_headline.prefill.median if stock_headline is not None else None,
+    )
+    decode_speedup = format_speedup(
+        patched_headline.decode.median,
+        stock_headline.decode.median if stock_headline is not None else None,
+    )
+
+    front = M10Front(
+        cpu_model=read_cpu_model(),
+        rows=rows,
+        headline_threads=headline,
+        prefill_speedup=prefill_speedup,
+        decode_speedup=decode_speedup,
+        build_commands={
+            PATCHED_BUILD: BUILD_COMMAND_PATCHED,
+            STOCK_BUILD: BUILD_COMMAND_STOCK,
+        },
+        bench_command=BENCH_COMMAND,
+    )
+
+    existing_doc = ""
+    if BENCHMARKS_REPORT.exists():
+        existing_doc = BENCHMARKS_REPORT.read_text(encoding="utf-8", errors="replace")
+    report = build_m10_report(front, extract_history(existing_doc))
+    with atomic_output(BENCHMARKS_REPORT) as handle:
+        handle.write(report.encode("utf-8"))
+
+    print(f"{PREFIX}: wrote docs/benchmarks.md", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

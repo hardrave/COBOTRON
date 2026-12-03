@@ -57,7 +57,7 @@ export PYTHONPYCACHEPREFIX := $(CURDIR)/build/pycache
 .DEFAULT_GOAL := help
 
 .PHONY: help bootstrap venv venv-check toolchain toolchain-ref toolchain-dev toolchain-check test-toolchain test-native-flag test-native-arith test-native-compare test-native-exclude test-native-intrinsic test-native-identity test-native-make test-native-diff test-native-codegen download check-config convert inspect-weights \
-        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc bench-native \
+        inspect-tokenizer fixtures lint test test-fixtures-determinism bench bench-genc bench-native bench-m10 \
         test-m1 test-m2 test-blas test-platform test-ffi-audit \
         test-m3 test-weight-loader test-query-projection \
         test-m4 test-tokenizer \
@@ -579,6 +579,21 @@ bench-genc: ## Emit cobc -C for cobol/rmsnorm.cob and select the COMP-2 COMPUTE 
 # end, a CHECKPOINT-only cost kept out of `make test` and every per-task gate.
 bench-native: ## Microbenchmark: Float_Hot_Path native vs stock, pass when the speedup is >= 20 (checkpoint only)
 	@$(PY) -m tools.native_bench
+
+# bench-m10 (M10 task 3.1): the M10 re-measurement. tools.bench_m10 classifies
+# build/cobotron and build/cobotron-stock by their resolved libcob (ldd), times
+# each on the Acceptance_Prompt at {nproc, 1}, confirms the acceptance ids on
+# every run, and rewrites docs/benchmarks.md with the stock and patched rows and
+# the M7a/M7b history kept verbatim. It refuses to write from a tree with
+# uncommitted changes under cobol/, toolchain/, tools/, or tests/ (so the
+# recorded commit always describes the measured binary and harness).
+# build/cobotron is a prerequisite, so a changed runtime source relinks the
+# patched binary first; build/cobotron-stock is deliberately NOT a prerequisite
+# -- it is built in its own serial step (COBOL builds never run in parallel).
+# Runs the real model (the stock build especially so, ~1 h), a checkpoint-only
+# cost kept out of `make test` and every per-task gate, exactly like `make bench`.
+bench-m10: build/cobotron ## Re-measure patched + stock on the Acceptance_Prompt; rewrite docs/benchmarks.md (slow, checkpoint only)
+	@$(PY) -m tools.bench_m10
 
 # test-m6: the end-to-end M6 gate (task 5.1). build/cobotron is a real
 # prerequisite, so a changed runtime source relinks the binary before the gate
@@ -1106,6 +1121,52 @@ build/cobotron: cobol/cobotron.cob $(FW_OBJECTS) $(FW_COPY) build/obj/sampler.o 
 	@mkdir -p $(@D)
 	@rm -f $@
 	$(COBC) $(COBFLAGS) -o $@.tmp cobol/cobotron.cob $(FW_OBJECTS) build/obj/sampler.o $(M8_OBJECTS) $(WL_SOURCES) $(COBOTRON_TOK) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
+	@mv $@.tmp $@
+
+# --- M10 stock build (task 3.1) ---------------------------------------------
+# build/cobotron-stock mirrors the build/cobotron link line but forces the
+# system compiler and writes its output and its object modules to a SEPARATE
+# tree (build/cobotron-stock and build/obj-stock/), so building it leaves the
+# patched binary build/cobotron and its objects under build/obj/ byte-for-byte
+# untouched -- the M10 separate-output invariant that assert_patched_undisturbed
+# re-checks at measure time. It forces the stock compiler regardless of whether
+# the patched toolchain is present: STOCK_COBC is the system cobc, with no
+# -fnative-float and no libcob rpath (so it links the system libcob, which is
+# how tools.bench_m10 classifies it as the Stock_Build). It is built once,
+# serially, by `make build/cobotron-stock` before `make bench-m10`, and is
+# deliberately NOT a prerequisite of bench-m10 (COBOL builds never run in
+# parallel, steering).
+STOCK_OBJ_DIR      := build/obj-stock
+STOCK_COBC         := cobc
+STOCK_COBFLAGS     := -x -free -fstatic-call -I cobol/copy
+STOCK_OBJ_COBFLAGS := -free -fstatic-call -I cobol/copy
+# One stock object per runtime operator, plus the Sampler and the three M8 UI
+# objects, all under build/obj-stock/ (never build/obj/).
+FW_OBJECTS_STOCK := $(patsubst cobol/%.cob,$(STOCK_OBJ_DIR)/%.o,$(FW_SOURCES))
+M8_OBJECTS_STOCK := $(STOCK_OBJ_DIR)/output-router.o $(STOCK_OBJ_DIR)/streamer.o $(STOCK_OBJ_DIR)/tui.o
+STOCK_OBJECTS    := $(FW_OBJECTS_STOCK) $(STOCK_OBJ_DIR)/sampler.o $(M8_OBJECTS_STOCK)
+
+# Stock module objects under build/obj-stock/. A pattern rule scoped to that
+# directory, so it never overlaps the patched build/obj/%.o rule; compiled with
+# the system cobc and the no-main module flags (OBJ_COBFLAGS without -x), the
+# single main() comes from the -x link step below. FW_COPY is a prerequisite so
+# a shared-copybook edit rebuilds these too.
+$(STOCK_OBJ_DIR)/%.o: cobol/%.cob $(FW_COPY)
+	@mkdir -p $(@D)
+	$(STOCK_COBC) -c $(STOCK_OBJ_COBFLAGS) -o $@ $<
+
+# build/cobotron-stock: the stock-compiler twin of build/cobotron. Links the
+# same main (cobol/cobotron.cob), the stock operator/sampler/M8 objects
+# (STOCK_OBJECTS, under build/obj-stock/), the M3 loader and FFI wrappers
+# (WL_SOURCES), the four M4 tokenizer programs (COBOTRON_TOK), and -lopenblas --
+# identical structure to build/cobotron, only with STOCK_COBC/STOCK_COBFLAGS and
+# the separate object tree. It never names build/obj/ or build/cobotron, so the
+# patched build stays byte-untouched. Same temp-name-then-rename discipline, so
+# a cobc failure leaves no stale or partial binary behind.
+build/cobotron-stock: cobol/cobotron.cob $(STOCK_OBJECTS) $(FW_COPY) cobol/copy/sampler.cpy cobol/copy/ui-state.cpy $(WL_SOURCES) $(WL_COPYBOOKS) $(COBOTRON_TOK) $(TOK_COPY)
+	@mkdir -p $(@D)
+	@rm -f $@
+	$(STOCK_COBC) $(STOCK_COBFLAGS) -o $@.tmp cobol/cobotron.cob $(STOCK_OBJECTS) $(WL_SOURCES) $(COBOTRON_TOK) $(BLAS_LIB) || { rm -f $@.tmp; exit 1; }
 	@mv $@.tmp $@
 
 # The four per-operator test drivers, the Stage_Dumper and the property harness.
