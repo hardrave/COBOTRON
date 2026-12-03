@@ -1,0 +1,129 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Implement the `check_docs` pure helpers and their property tests": [
+      {
+        "executionId": "72b713a3-32f3-4823-a094-283ca8e7b60f",
+        "chatSessionId": "sess_2e6073c0-1132-4fab-a9f4-d4ee647db74b",
+        "timestamp": 1796311594561
+      },
+      {
+        "executionId": "72b713a3-32f3-4823-a094-283ca8e7b60f",
+        "chatSessionId": "sess_2e6073c0-1132-4fab-a9f4-d4ee647db74b",
+        "timestamp": 1796311842529
+      }
+    ],
+    "1.2 Implement `check_docs.main` and its exit-code property": [
+      {
+        "executionId": "72b713a3-32f3-4823-a094-283ca8e7b60f",
+        "chatSessionId": "sess_2e6073c0-1132-4fab-a9f4-d4ee647db74b",
+        "timestamp": 1796311845635
+      },
+      {
+        "executionId": "72b713a3-32f3-4823-a094-283ca8e7b60f",
+        "chatSessionId": "sess_2e6073c0-1132-4fab-a9f4-d4ee647db74b",
+        "timestamp": 1796312086658
+      }
+    ],
+    "1. The documentation guard (`tools.check_docs`)": [
+      {
+        "executionId": "72b713a3-32f3-4823-a094-283ca8e7b60f",
+        "chatSessionId": "sess_2e6073c0-1132-4fab-a9f4-d4ee647db74b",
+        "timestamp": 1796312086707
+      }
+    ],
+    "2.1 Implement variant classification, number formatting, and data models": [
+      {
+        "executionId": "deb85329-da24-4969-a7cb-7fb3ed470ee0",
+        "chatSessionId": "sess_86636c04-460f-42ca-b54c-b3d1c4c86d18",
+        "timestamp": 1796312156276
+      },
+      {
+        "executionId": "deb85329-da24-4969-a7cb-7fb3ed470ee0",
+        "chatSessionId": "sess_86636c04-460f-42ca-b54c-b3d1c4c86d18",
+        "timestamp": 1796312656620
+      }
+    ],
+    "2.2 Implement stats reduction, id confirmation, and report assembly": [
+      {
+        "executionId": "deb85329-da24-4969-a7cb-7fb3ed470ee0",
+        "chatSessionId": "sess_86636c04-460f-42ca-b54c-b3d1c4c86d18",
+        "timestamp": 1796312660404
+      },
+      {
+        "executionId": "deb85329-da24-4969-a7cb-7fb3ed470ee0",
+        "chatSessionId": "sess_86636c04-460f-42ca-b54c-b3d1c4c86d18",
+        "timestamp": 1796313025710
+      }
+    ],
+    "2. The benchmark harness pure core (`tools.bench_m10`)": [
+      {
+        "executionId": "deb85329-da24-4969-a7cb-7fb3ed470ee0",
+        "chatSessionId": "sess_86636c04-460f-42ca-b54c-b3d1c4c86d18",
+        "timestamp": 1796313025748
+      }
+    ],
+    "3.1 Implement the measurement I/O, `main`, and the `bench-m10` / `build/cobotron-stock` targets": [
+      {
+        "executionId": "6434c397-987d-4078-b277-d544424ec044",
+        "chatSessionId": "sess_d520483e-8d19-45c1-88aa-836eca711ca4",
+        "timestamp": 1796314464090
+      },
+      {
+        "executionId": "6434c397-987d-4078-b277-d544424ec044",
+        "chatSessionId": "sess_d520483e-8d19-45c1-88aa-836eca711ca4",
+        "timestamp": 1796315443352
+      }
+    ],
+    "3. The benchmark harness I/O, CLI, and make targets": [
+      {
+        "executionId": "6434c397-987d-4078-b277-d544424ec044",
+        "chatSessionId": "sess_d520483e-8d19-45c1-88aa-836eca711ca4",
+        "timestamp": 1796315443416
+      }
+    ],
+    "4.1 Add the `check-docs` target and the two property-driver suite rows": [
+      {
+        "executionId": "9d082dbe-5f1a-482f-8b73-520fa2ed649c",
+        "chatSessionId": "sess_26f2adc6-ac07-4ef5-a863-585007ace325",
+        "timestamp": 1796315494602
+      },
+      {
+        "executionId": "9d082dbe-5f1a-482f-8b73-520fa2ed649c",
+        "chatSessionId": "sess_26f2adc6-ac07-4ef5-a863-585007ace325",
+        "timestamp": 1796315891430
+      }
+    ],
+    "4. Wire the guard and property drivers into the M1 suite": [
+      {
+        "executionId": "9d082dbe-5f1a-482f-8b73-520fa2ed649c",
+        "chatSessionId": "sess_26f2adc6-ac07-4ef5-a863-585007ace325",
+        "timestamp": 1796315891493
+      }
+    ],
+    "5. Checkpoint - full property runs and the M1 suite": [
+      {
+        "executionId": "3453655c-9808-433a-b857-80e87f1278f7",
+        "chatSessionId": "sess_1be02105-ceba-4b40-81a6-999c0e6b1905",
+        "timestamp": 1796315924562
+      },
+      {
+        "executionId": "3453655c-9808-433a-b857-80e87f1278f7",
+        "chatSessionId": "sess_1be02105-ceba-4b40-81a6-999c0e6b1905",
+        "timestamp": 1796316291551
+      }
+    ],
+    "6.1 Build `build/cobotron-stock` serially, then run `make bench-m10`": [
+      {
+        "executionId": "02628e14-1d81-4f5a-8992-ede1f6973403",
+        "chatSessionId": "sess_45e952b6-8e29-4530-b461-e2e02337716b",
+        "timestamp": 1796316442589
+      },
+      {
+        "executionId": "7dfd0798-2bb1-4d91-9406-b820529f2fbb",
+        "chatSessionId": "sess_45e952b6-8e29-4530-b461-e2e02337716b",
+        "timestamp": 1796319318342
+      }
+    ]
+  }
+}

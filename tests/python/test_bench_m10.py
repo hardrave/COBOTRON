@@ -24,7 +24,13 @@ unit examples:
   * stock_provenance_matches requires host, threads, and a commit (R3.2-R3.4);
   * build_m10_report appends the preserved history verbatim (R4.10).
 
-Properties 1-5 are driven through `Run.property`; the fixed unit examples
+Property 9 covers the external-timing decode helper:
+
+  * decode_tps_from_stream equals (n-1)/(last-first) for a computable span, and
+    is not-measured when fewer than two tokens were emitted or the span is
+    non-positive (R1.4, R1.8).
+
+Properties 1-5 and 9 are driven through `Run.property`; the fixed unit examples
 through `Run.check`. On success the last line is `BENCH-M10 TESTS: all passed`
 (exit 0); any failure names the case and exits non-zero.
 """
@@ -52,6 +58,7 @@ from tools.bench_m10 import (
     VariantRow,
     build_m10_report,
     classify_build_variant,
+    decode_tps_from_stream,
     extract_history,
     format_sig3,
     format_speedup,
@@ -300,6 +307,44 @@ def property_5_ids_confirmed_by_exact_equality(run: Run) -> None:
     run.property(prop, "Property 5: acceptance ids are confirmed by exact ordered equality")
 
 
+@st.composite
+def stream_spans(draw: st.DrawFn) -> tuple[int, float, float]:
+    """An (n_tokens, first_t, last_t) triple over the decode-span input space.
+
+    `n_tokens` ranges over 0..50, so the `n < 2` not-computed path is drawn as
+    well as the computable one; the span `last_t - first_t` ranges over negative,
+    zero, and positive values, so the `last <= first` not-computed path is drawn
+    alongside the positive-span computable path.
+    """
+    n = draw(st.integers(min_value=0, max_value=50))
+    first = draw(st.floats(min_value=0.0, max_value=1e6, allow_nan=False, allow_infinity=False))
+    span = draw(st.floats(min_value=-10.0, max_value=1e4, allow_nan=False, allow_infinity=False))
+    return n, first, first + span
+
+
+# Feature: m10-docs-refresh, Property 9: Decode throughput from a stream span uses (n-1)/(last-first)  # noqa: E501
+# **Validates: Requirements 1.4, 1.8**
+def property_9_decode_tps_from_stream(run: Run) -> None:
+    @PBT
+    @given(stream_spans())
+    def prop(case: tuple[int, float, float]) -> None:
+        n, first, last = case
+        result = decode_tps_from_stream(n, first, last)
+        if n >= 2 and last > first:
+            expected = (n - 1) / (last - first)
+            assert result == expected, (
+                f"decode_tps_from_stream({n}, {first!r}, {last!r}) = {result!r}, "
+                f"expected {expected!r}"
+            )
+        else:
+            # Fewer than two tokens, or a non-positive span, is not computable.
+            assert result is None, (
+                f"decode_tps_from_stream({n}, {first!r}, {last!r}) = {result!r}, expected None"
+            )
+
+    run.property(prop, "Property 9: decode throughput from a stream span uses (n-1)/(last-first)")
+
+
 def examples(run: Run) -> None:
     """Fixed unit examples for the pure helpers."""
     # A libcob under the toolchain lib is the Patched_Build; the system one is
@@ -416,16 +461,33 @@ def examples(run: Run) -> None:
         "a provenance timed at a different set of thread settings must not match",
     )
 
-    # build_m10_report appends the preserved history verbatim after the new front.
-    stats = Stats(minimum=0.90, median=1.00, maximum=1.10)
+    # decode_tps_from_stream turns one stream span into a tok/s number.
+    run.check(
+        decode_tps_from_stream(7, 10.0, 13.0) == 2.0,
+        f"decode_tps_from_stream(7, 10.0, 13.0) should be 2.0, got "
+        f"{decode_tps_from_stream(7, 10.0, 13.0)!r}",
+    )
+    run.check(
+        decode_tps_from_stream(1, 10.0, 13.0) is None,
+        "fewer than two tokens must make the decode throughput not-computed",
+    )
+    run.check(
+        decode_tps_from_stream(7, 13.0, 13.0) is None,
+        "a non-positive span must make the decode throughput not-computed",
+    )
+
+    # build_m10_report appends the preserved history verbatim after the new front,
+    # and renders the Decode and Time-to-first-token columns (no prefill column).
+    decode_stats = Stats(minimum=0.90, median=1.00, maximum=1.10)
+    ttft_stats = Stats(minimum=30.0, median=33.0, maximum=36.0)
     front = M10Front(
         cpu_model="example cpu",
         rows=[
             VariantRow(
                 variant=STOCK_BUILD,
                 threads=1,
-                prefill=stats,
-                decode=stats,
+                decode=decode_stats,
+                ttft=ttft_stats,
                 date="2026-12-03",
                 commit="abc1234",
                 cobc_version="cobc (GnuCOBOL) 3.1.2.0",
@@ -433,15 +495,14 @@ def examples(run: Run) -> None:
             VariantRow(
                 variant=PATCHED_BUILD,
                 threads=1,
-                prefill=stats,
-                decode=stats,
+                decode=decode_stats,
+                ttft=ttft_stats,
                 date="2026-12-03",
                 commit="abc1234",
                 cobc_version="cobc (GnuCOBOL) 3.2-patched",
             ),
         ],
         headline_threads=1,
-        prefill_speedup=format_speedup(2.0, 1.0),
         decode_speedup=format_speedup(2.0, 1.0),
         build_commands={
             PATCHED_BUILD: "make build/cobotron",
@@ -462,6 +523,14 @@ def examples(run: Run) -> None:
         "OPENBLAS_NUM_THREADS=$(nproc)" in report,
         "build_m10_report must state the launcher's nproc thread setting",
     )
+    run.check(
+        "| Build | Threads | Decode (tok/s) | Time to first token (s) | Date | Commit |" in report,
+        "build_m10_report must render the Decode and Time-to-first-token columns and no prefill",
+    )
+    run.check(
+        "Prefill (tok/s)" not in report,
+        "build_m10_report must not render a prefill tok/s column",
+    )
 
 
 def main() -> None:
@@ -472,6 +541,7 @@ def main() -> None:
     property_3_speedup_from_unrounded(run)
     property_4_stats_are_order_statistics(run)
     property_5_ids_confirmed_by_exact_equality(run)
+    property_9_decode_tps_from_stream(run)
     run.finish(driver_name(__file__))
 
 

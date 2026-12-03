@@ -2,31 +2,40 @@
 
 M10 re-measures the built runtime on the Acceptance_Prompt and rewrites
 `docs/benchmarks.md` with a stock row and a patched row at each measured thread
-setting, a headline speedup, the environment and exact commands, and the M7a /
-M7b reports kept verbatim as history. Rather than rewrite the proven M7a runner
-(`tools.bench`, which `make bench` still uses), this sibling module *imports and
-reuses* `tools.bench`'s pure helpers (parsing, throughput, id-compare, the
-environment readers, the atomic writer) and adds only M10's new logic:
-Build_Variant detection, min/median/max reduction, the stock-provenance
-decision, the two-row Results_Table, and preservation of the dated history.
+setting, a headline decode speedup, the environment and exact commands, and the
+M7a / M7b reports kept verbatim as history.
 
-This file is built across three subtasks:
+**External stream timing (M8c removed the runtime's internal timers).** The M7a
+harness `tools.bench` read four `cobotron:`-prefixed stderr timing lines the
+runtime wrote on a normal finish. Milestone M8c (spec `m8-ui-refinements`)
+deleted that stderr block from the frozen runtime -- per `docs/cli.md` the only
+stderr output now is the bare emitted ids under `--trace-ids` -- and re-adding
+runtime timers is forbidden (`cobol/` is frozen). So M10 measures from *outside*
+the process: it spawns the binary with `--no-tui --trace-ids`, reads the
+streamed answer off the stdout pipe token by token with a monotonic wall clock,
+and takes the emitted ids off stderr. Two numbers come out of each run:
 
-  * Task 2.1 (this task) adds the pure, side-effect-free core: the data models
-    (`Stats`, `VariantRow`, `StockProvenance`, `M10Front`), the constants, and
-    the Build_Variant classifier, three-significant-figure formatter, and the
-    speedup helpers. It imports only `REPO_ROOT` from `tools.bench` -- the one
-    reused symbol the core actually needs (for `TOOLCHAIN_LIB`).
-  * Task 2.2 (this task) adds `reduce_stats` (reusing `tools.bench.median`),
-    `stock_provenance_matches`, `extract_history`, and `build_m10_report`,
-    importing the further `tools.bench` helpers those use (`median`).
-  * Task 3.1 adds the slow I/O layer and the CLI (`resolve_libcob`,
-    `measure_binary`, `main`, ...), importing `execute_run`, `run_args`,
-    `run_env`, `trace_ids`, `ids_match`, `atomic_output`, and the acceptance
-    constants.
+  * the Time_To_First_Token = first-chunk-arrival - spawn (seconds, and it
+    deliberately includes model load and prefill, so it is a latency, not a
+    throughput); and
+  * the decode throughput = (emitted tokens - 1) / (last chunk - first chunk)
+    tok/s, the decode cadence of this one run's streamed span.
 
-Every helper here is deterministic over small inputs (paths, numbers), so the
-property driver `tests/python/test_bench_m10.py` drives them directly.
+There is deliberately no prefill tok/s number. The headline speedup is decode
+only, because a ratio that folded the Time_To_First_Token's model-load time in
+would not be meaningful.
+
+This sibling module *imports and reuses* the parts of `tools.bench` unaffected by
+the M8c removal -- `trace_ids` (the bare-id reader), `ids_match`, `median`, the
+acceptance constants, the environment readers, `REPO_ROOT`, and `atomic_output`
+-- and adds only M10's new logic: Build_Variant detection, external stream
+timing, min/median/max reduction, the stock-provenance decision, the two-row
+Results_Table, and preservation of the dated history.
+
+Every pure helper here is deterministic over small inputs (paths, numbers), so
+the property driver `tests/python/test_bench_m10.py` drives them directly; the
+subprocess I/O (the model run, `ldd`, `git`) is covered by the `make bench-m10`
+checkpoint run.
 """
 
 from __future__ import annotations
@@ -36,6 +45,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_DOWN, Decimal
@@ -43,17 +53,14 @@ from pathlib import Path
 
 from tools.bench import (
     ACCEPTANCE_ANSWER_IDS,
-    ACCEPTANCE_LABEL,
     ACCEPTANCE_PROMPT,
     REPO_ROOT,
-    PlannedRun,
-    RunResult,
     atomic_output,
-    execute_run,
     ids_match,
     median,
     read_cobc_version,
     read_cpu_model,
+    trace_ids,
 )
 
 # The patched toolchain's libcob directory. A Runtime_Binary whose resolved
@@ -71,7 +78,7 @@ REQUIRED_THREAD_SETTINGS = (1,)
 # At least three timed repetitions of the patched build (R1.3).
 DEFAULT_REPS = 3
 
-# How a not-measured throughput renders in a table cell or a speedup operand.
+# How a not-measured value renders in a table cell or a speedup operand.
 NOT_MEASURED = "not measured"
 
 # The three Build_Variant classifications (R2.1). These exact strings are the
@@ -83,11 +90,12 @@ INDETERMINATE = "indeterminate"
 
 @dataclass(frozen=True)
 class Stats:
-    """The minimum, median, and maximum of one phase's computed throughputs.
+    """The minimum, median, and maximum of one column's computed per-run values.
 
-    Each is a float in tokens/s, or `None` when nothing was computable (every
-    repetition not-measured). `reduce_stats` (task 2.2) builds these from the
-    per-run values; the report renders each through `format_sig3`.
+    For the decode column each is a float in tokens/s; for the
+    Time_To_First_Token column each is a float in seconds. `None` when nothing
+    was computable (every repetition not-measured). `reduce_stats` builds these
+    from the per-run values; the report renders each through `format_sig3`.
     """
 
     minimum: float | None
@@ -101,8 +109,8 @@ class VariantRow:
 
     variant: str  # PATCHED_BUILD | STOCK_BUILD
     threads: int  # host nproc or 1
-    prefill: Stats  # tok/s
     decode: Stats  # tok/s
+    ttft: Stats  # seconds (Time_To_First_Token; includes model load)
     date: str  # ISO date the row was measured
     commit: str  # clean git short hash (never -dirty)
     cobc_version: str  # per-variant GnuCOBOL version
@@ -129,8 +137,7 @@ class M10Front:
     cpu_model: str
     rows: list[VariantRow]  # stock and patched at each of {host nproc, 1} (deduped)
     headline_threads: int  # the measured host nproc
-    prefill_speedup: str  # format_speedup at the headline setting
-    decode_speedup: str
+    decode_speedup: str  # format_speedup (decode only) at the headline setting
     build_commands: dict[str, str]  # how each Build_Variant was produced
     bench_command: str  # how the rows were measured
 
@@ -154,6 +161,21 @@ def classify_build_variant(libcob_path: str | None, duplicates: bool, toolchain_
     return PATCHED_BUILD
 
 
+def decode_tps_from_stream(n_tokens: int, first_t: float, last_t: float) -> float | None:
+    """The per-run decode throughput from one external stream span (R1.4, R1.8).
+
+    `(n_tokens - 1) / (last_t - first_t)` -- the decode cadence over the span
+    from the first streamed chunk to the last -- when at least two tokens were
+    emitted and the last chunk arrived strictly after the first. `None` (the
+    not-measured value) when `n_tokens < 2` or `last_t <= first_t`, so a span
+    that cannot carry a cadence is reported not-measured rather than dividing by
+    zero or a non-positive span. Pure over its three numbers.
+    """
+    if n_tokens >= 2 and last_t > first_t:
+        return (n_tokens - 1) / (last_t - first_t)
+    return None
+
+
 def format_sig3(value: float | None) -> str:
     """Three significant figures by truncation toward zero (R4.1, R7.2).
 
@@ -161,7 +183,8 @@ def format_sig3(value: float | None) -> str:
     carries exactly three significant figures, truncated (never rounded) toward
     zero, so the displayed figure can never overstate the measured value. The
     decimal is formed from the float's shortest round-tripping representation,
-    so binary noise never leaks a spurious fourth figure.
+    so binary noise never leaks a spurious fourth figure. Used for both the
+    decode tok/s cells and the seconds Time_To_First_Token cells.
     """
     if value is None:
         return NOT_MEASURED
@@ -203,16 +226,16 @@ def format_speedup(patched: float | None, stock: float | None) -> str:
     the quotient is `format_sig3(speedup_unrounded(patched, stock))` -- computed
     from the unrounded operands, not from their displayed three-figure forms, so
     the shown division reads from measured numerator and denominator to a
-    quotient derived from the raw values.
+    quotient derived from the raw values. Used for the decode speedup only.
     """
     quotient = speedup_unrounded(patched, stock)
     return f"{format_sig3(patched)} tok/s / {format_sig3(stock)} tok/s = {format_sig3(quotient)}x"
 
 
-# --- Task 2.2: stats reduction, stock provenance, history, report assembly ---
+# --- Stats reduction, stock provenance, history, report assembly -------------
 #
-# These four pure helpers complete the side-effect-free core. `reduce_stats`
-# reduces one phase's per-run throughputs to min/median/max (R1.3, R1.4);
+# These pure helpers complete the side-effect-free core. `reduce_stats` reduces
+# one column's per-run values to min/median/max (R1.3, R1.4);
 # `stock_provenance_matches` decides whether a preserved Stock_Row may be reused
 # as-is or must be re-measured (R3.2-R3.4); `extract_history` slices the dated
 # history out of the current `docs/benchmarks.md` so it survives verbatim
@@ -235,14 +258,14 @@ ACCEPTANCE_EMITTED_TOKENS = 7
 
 
 def reduce_stats(values: list[float | None]) -> Stats:
-    """Reduce one phase's per-run throughputs to min/median/max (R1.3, R1.4).
+    """Reduce one column's per-run values to min/median/max (R1.3, R1.4).
 
     The computed (non-`None`) values give the minimum, the median (delegated to
     `tools.bench.median`, which excludes not-computed runs and averages the two
     central values of an even count), and the maximum, so the reported figures
     are exactly the order statistics of the runs that produced a number. When no
     value is computable -- every repetition not-measured -- all three are `None`,
-    so an all-missing phase reports not-measured rather than raising.
+    so an all-missing column reports not-measured rather than raising.
     """
     computed = [value for value in values if value is not None]
     if not computed:
@@ -293,12 +316,13 @@ def _variant_versions(rows: list[VariantRow]) -> dict[str, str]:
     return versions
 
 
-def _throughput_cell(stats: Stats) -> str:
-    """One Results_Table throughput cell: median with its min/max range (R1.4, R4.1).
+def _stat_cell(stats: Stats) -> str:
+    """One Results_Table cell: median with its min/max range (R1.4, R4.1).
 
     Every number is rendered through `format_sig3` (three significant figures,
     never rounded up), so the cell surfaces the median together with the minimum
-    and maximum of the timed runs the harness reduced.
+    and maximum of the timed runs the harness reduced. Used for both the decode
+    (tok/s) column and the Time_To_First_Token (seconds) column.
     """
     return (
         f"{format_sig3(stats.median)} "
@@ -312,12 +336,16 @@ def build_m10_report(front: M10Front, history: str) -> str:
     Pure: returns the Markdown string and performs no I/O. The front carries, in
     order, the title; an environment block naming the CPU, each Build_Variant's
     GnuCOBOL version, the exact OPENBLAS_NUM_THREADS values measured, the 42
-    prompt / 7 emitted token counts, and the KV-growth note; the Results_Table
-    rendered from `front.rows` (every throughput cell via `format_sig3`); the
-    headline per-phase Speedup lines at the nproc setting, with the line stating
-    the launcher runs the model with `OPENBLAS_NUM_THREADS=$(nproc)`; the
-    same-host/prompt/threads note; and the exact build and measurement commands.
-    `history` is then appended verbatim (R4.10).
+    prompt / 7 emitted token counts, the external-measurement method note (wall
+    clock over the streamed tokens; the Time_To_First_Token includes model load;
+    the M7a numbers used the runtime's internal timers removed in M8c and so are
+    not directly comparable), and the KV-growth note; the Results_Table rendered
+    from `front.rows` with the Decode (tok/s) and Time to first token (s) columns
+    (every cell via `format_sig3`); the decode-only headline Speedup line at the
+    nproc setting, with the line stating the launcher runs the model with
+    `OPENBLAS_NUM_THREADS=$(nproc)`; the same-host/prompt/threads note; and the
+    exact build and measurement commands. `history` is then appended verbatim
+    (R4.10).
     """
     thread_values = sorted({row.threads for row in front.rows})
     versions = _variant_versions(front.rows)
@@ -336,23 +364,32 @@ def build_m10_report(front: M10Front, history: str) -> str:
             + ", ".join(str(value) for value in thread_values),
             f"- Workload: the Acceptance_Prompt, {ACCEPTANCE_PROMPT_TOKENS} prompt tokens in "
             f"and {ACCEPTANCE_EMITTED_TOKENS} emitted tokens out.",
-            "- Decode throughput on a longer answer is lower than on this short one, because "
-            "the KV context grows with each emitted token, so the per-token work increases as "
-            "the answer lengthens.",
+            "- Measurement: timed externally with a wall clock over the streamed token output on "
+            "the standard-output pipe (the runtime's own `cobotron:` timing lines were removed in "
+            "M8c). Decode throughput is `(emitted tokens - 1)` divided by the span from the first "
+            "to the last streamed chunk; the time to first token is the wall-clock seconds from "
+            "spawning the binary to the first streamed chunk, so it includes model load and "
+            "prefill and is a latency, not a throughput.",
+            "- The M7a / M7b numbers in the history below came from the runtime's own internal "
+            "timers (removed in M8c), so they are not directly comparable to the externally "
+            "measured rows above.",
+            "- Decode throughput on a longer answer is lower than on this short one, because the "
+            "KV context grows with each emitted token, so the per-token work increases as the "
+            "answer lengthens.",
         ]
     )
 
     table_lines = [
         "## Results",
         "",
-        "| Build | Threads | Prefill (tok/s) | Decode (tok/s) | Date | Commit |",
+        "| Build | Threads | Decode (tok/s) | Time to first token (s) | Date | Commit |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for row in front.rows:
         table_lines.append(
             f"| {row.variant} | {row.threads} "
-            f"| {_throughput_cell(row.prefill)} "
-            f"| {_throughput_cell(row.decode)} "
+            f"| {_stat_cell(row.decode)} "
+            f"| {_stat_cell(row.ttft)} "
             f"| {row.date} | {row.commit} |"
         )
 
@@ -363,8 +400,10 @@ def build_m10_report(front: M10Front, history: str) -> str:
         "`OPENBLAS_NUM_THREADS=$(nproc)`, so the headline speedup is reported at the "
         f"{front.headline_threads}-thread setting (R4.4).",
         "",
-        f"- Prefill: {front.prefill_speedup}",
         f"- Decode: {front.decode_speedup}",
+        "",
+        "No time-to-first-token speedup is reported: the time to first token includes model "
+        "load, so a ratio that folds load time in would not be meaningful.",
         "",
         "The stock and patched rows were measured on the same host, with the same "
         "Acceptance_Prompt, at the same thread settings.",
@@ -389,15 +428,16 @@ def build_m10_report(front: M10Front, history: str) -> str:
     return front_text
 
 
-# --- Task 3.1: the measurement I/O layer and the CLI -------------------------
+# --- The measurement I/O layer and the CLI -----------------------------------
 #
 # Everything below performs I/O (subprocess runs of `ldd`, `git`, and the model;
-# reads and writes of `docs/benchmarks.md`), so it is covered by example-based
-# gates rather than the property driver. The pure core above is reused unchanged:
-# `classify_build_variant` labels each binary from the `libcob` `resolve_libcob`
-# finds, `reduce_stats` folds each phase's per-run throughputs, `format_speedup`
-# forms the headline lines, `extract_history` preserves the dated M7a/M7b
-# reports, and `build_m10_report` assembles the document.
+# reads and writes of `docs/benchmarks.md`), so it is covered by the
+# `make bench-m10` checkpoint run rather than the property driver. The pure core
+# above is reused unchanged: `classify_build_variant` labels each binary from the
+# `libcob` `resolve_libcob` finds, `decode_tps_from_stream` turns each stream
+# span into a tok/s number, `reduce_stats` folds each column's per-run values,
+# `format_speedup` forms the headline line, `extract_history` preserves the dated
+# M7a/M7b reports, and `build_m10_report` assembles the document.
 
 # This harness's diagnostics and its one success line all carry this prefix, so
 # `make bench-m10` output is self-identifying. The dirty-tree refusal and every
@@ -407,6 +447,10 @@ PREFIX = "bench-m10"
 # Fail closed: any condition that would make a recorded number untrustworthy
 # stops the run with this non-zero exit and leaves a prior report in place.
 FAILURE_EXIT_CODE = 1
+
+# How many bytes `os.read` asks for per streamed chunk. One flushed token is a
+# few bytes, far under this, so a non-empty read is one token's worth of output.
+STREAM_CHUNK_BYTES = 65536
 
 # The runtime binaries and the report the harness reads and writes, anchored at
 # the repository root (as `tools.bench` anchors its own paths).
@@ -436,12 +480,30 @@ _LDD_LIBCOB = re.compile(r"\blibcob\S*\s*=>\s*(\S+)")
 
 
 class MeasurementError(Exception):
-    """A Benchmark_Run failed, produced no ids, or produced the wrong ids.
+    """A Benchmark_Run failed, produced no ids, streamed too little, or produced
+    the wrong ids.
 
     Carries the already-formatted diagnostic (naming the Build_Variant, thread
     setting, and repetition). `main` catches it, prints the message, and exits
     non-zero without overwriting a prior report (R1.6, R1.7).
     """
+
+
+@dataclass(frozen=True)
+class StreamRun:
+    """One externally timed Benchmark_Run's outcome.
+
+    `ttft` is the Time_To_First_Token in seconds (first streamed chunk minus the
+    spawn moment; includes model load and prefill); `decode_tps` is the per-run
+    decode throughput in tok/s (or `None` when the span could not carry one);
+    `emitted` is the count of confirmed emitted ids; `ids` are those ids in
+    order, so the caller can confirm them against the fixture.
+    """
+
+    ttft: float
+    decode_tps: float | None
+    emitted: int
+    ids: list[int]
 
 
 def resolve_libcob(binary: Path) -> tuple[str | None, bool]:
@@ -574,58 +636,125 @@ def assert_patched_undisturbed(patched: Path, toolchain_lib: Path) -> None:
         )
 
 
-def measure_binary(binary: Path, variant: str, threads: int, reps: int) -> list[RunResult]:
-    """Run the Acceptance_Prompt `reps` times, confirming ids each run (R1.5-R1.7).
+def run_stream(binary: Path, threads: int, *, where: str | None = None) -> StreamRun:
+    """Time one Benchmark_Run externally over its streamed token output (R1.8).
 
-    Each repetition is an unbounded greedy `--trace-ids` Acceptance_Prompt run at
-    `OPENBLAS_NUM_THREADS=threads`, so every timed run is id-confirmed. A non-zero
-    exit or an unparsable timing block (`execute_run` returns `None`), empty
-    traced ids, or ids that are not exactly the fixture `answer_ids` all raise
-    `MeasurementError` naming the variant, thread setting, and repetition, so the
-    run aborts and no prior report is overwritten (R1.6, R1.7).
+    Spawns `[binary, --prompt, Acceptance_Prompt, --no-tui, --trace-ids]` with
+    `OPENBLAS_NUM_THREADS=threads`, `stdout`/`stderr` on pipes and an unbuffered
+    stdout (`bufsize=0`). Records a monotonic start at spawn, then reads the
+    stdout file descriptor with `os.read`, recording `time.monotonic()` for each
+    non-empty chunk; on EOF it drains stderr, waits, and parses the emitted ids
+    with the reused `trace_ids`. Derives the Time_To_First_Token
+    (`first_chunk - start`, seconds -- includes model load and prefill) and the
+    decode throughput (`decode_tps_from_stream(emitted, first_chunk, last_chunk)`,
+    tok/s). Raises `MeasurementError` (naming `where`) on a non-zero exit, empty
+    ids, or fewer than two stdout chunks (the stream must arrive spread in time
+    to carry a decode cadence). `os.read` and `subprocess` are standard Python
+    I/O; this adds no COBOL foreign call.
+    """
+    label = where or f"threads={threads}"
+    argv = [str(binary), "--prompt", ACCEPTANCE_PROMPT, "--no-tui", "--trace-ids"]
+    env = dict(os.environ)
+    env["OPENBLAS_NUM_THREADS"] = str(threads)
+
+    start = time.monotonic()
+    proc = subprocess.Popen(
+        argv,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=0,
+        cwd=REPO_ROOT,
+        env=env,
+    )
+    chunk_times: list[float] = []
+    try:
+        assert proc.stdout is not None
+        fd = proc.stdout.fileno()
+        while True:
+            chunk = os.read(fd, STREAM_CHUNK_BYTES)
+            if not chunk:
+                break
+            chunk_times.append(time.monotonic())
+        stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
+        returncode = proc.wait()
+    finally:
+        if proc.stdout is not None:
+            proc.stdout.close()
+        if proc.stderr is not None:
+            proc.stderr.close()
+
+    ids = trace_ids(stderr_bytes)
+    emitted = len(ids)
+    if returncode != 0:
+        tail = "\n".join(stderr_bytes.decode("utf-8", errors="replace").splitlines()[-10:])
+        raise MeasurementError(
+            f"{PREFIX}: measurement failed ({label}): non-zero exit code {returncode}; "
+            f"stderr tail:\n{tail}"
+        )
+    if emitted == 0:
+        raise MeasurementError(
+            f"{PREFIX}: measurement failed ({label}): the run produced no emitted ids"
+        )
+    if len(chunk_times) < 2:
+        raise MeasurementError(
+            f"{PREFIX}: measurement failed ({label}): the stream produced only "
+            f"{len(chunk_times)} stdout chunk(s); the tokens must arrive spread in time to carry "
+            f"a decode cadence"
+        )
+    ttft = chunk_times[0] - start
+    decode = decode_tps_from_stream(emitted, chunk_times[0], chunk_times[-1])
+    return StreamRun(ttft=ttft, decode_tps=decode, emitted=emitted, ids=ids)
+
+
+def measure_binary(
+    binary: Path, variant: str, threads: int, reps: int, *, warmup: bool = False
+) -> list[StreamRun]:
+    """Time `reps` Benchmark_Runs externally, confirming ids each run (R1.5-R1.9).
+
+    When `warmup` is true, performs one discarded `run_stream` first, warming the
+    weight file into the page cache so no timed run pays the cold-cache disk cost
+    (R1.9). Then runs `run_stream` `reps` times at `OPENBLAS_NUM_THREADS=threads`,
+    confirming each run's emitted ids are exactly the fixture `answer_ids` with
+    `ids_match` (R1.5). A non-zero exit, empty ids, fewer than two stdout chunks
+    (all raised by `run_stream`), or an id mismatch raises `MeasurementError`
+    naming the variant, thread setting, and repetition, so the run aborts and no
+    prior report is overwritten (R1.6, R1.7).
     """
     expected = list(ACCEPTANCE_ANSWER_IDS)
-    results: list[RunResult] = []
+    if warmup:
+        run_stream(binary, threads, where=f"variant={variant}, threads={threads}, rep=warmup")
+    results: list[StreamRun] = []
     for rep in range(1, reps + 1):
-        plan = PlannedRun(
-            prompt_label=ACCEPTANCE_LABEL,
-            prompt_text=ACCEPTANCE_PROMPT,
-            threads=threads,
-            max_tokens=None,
-            trace_ids=True,
-            kind=f"m10-measure-{variant}",
-            rep=rep,
-        )
         where = f"variant={variant}, threads={threads}, rep={rep}"
-        result, diagnostic = execute_run(plan, binary)
-        if result is None:
-            raise MeasurementError(f"{PREFIX}: measurement failed ({where}): {diagnostic}")
-        observed = result.traced_ids
-        if not observed:
+        run = run_stream(binary, threads, where=where)
+        if not ids_match(run.ids, expected):
             raise MeasurementError(
-                f"{PREFIX}: measurement failed ({where}): the run produced no emitted ids"
-            )
-        if not ids_match(observed, expected):
-            raise MeasurementError(
-                f"{PREFIX}: measurement failed ({where}): emitted ids {observed} do not match "
+                f"{PREFIX}: measurement failed ({where}): emitted ids {run.ids} do not match "
                 f"the fixture answer_ids {expected}"
             )
-        results.append(result)
+        results.append(run)
     return results
 
 
 def _variant_row(
-    binary: Path, variant: str, threads: int, reps: int, *, commit: str, measured_on: str
+    binary: Path,
+    variant: str,
+    threads: int,
+    reps: int,
+    *,
+    commit: str,
+    measured_on: str,
+    warmup: bool = False,
 ) -> VariantRow:
     """Measure one (variant, threads) pair and reduce it to a Results_Table row."""
-    results = measure_binary(binary, variant, threads, reps)
-    prefill = reduce_stats([result.prefill_tps for result in results])
+    results = measure_binary(binary, variant, threads, reps, warmup=warmup)
     decode = reduce_stats([result.decode_tps for result in results])
+    ttft = reduce_stats([result.ttft for result in results])
     return VariantRow(
         variant=variant,
         threads=threads,
-        prefill=prefill,
         decode=decode,
+        ttft=ttft,
         date=measured_on,
         commit=commit,
         cobc_version=_cobc_version_for(variant),
@@ -656,7 +785,8 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         prog="tools.bench_m10",
         description=(
             "M10 Benchmark_Harness: re-measure the patched and stock builds on the "
-            "Acceptance_Prompt and rewrite docs/benchmarks.md, preserving the dated history."
+            "Acceptance_Prompt (timed externally over the streamed tokens) and rewrite "
+            "docs/benchmarks.md, preserving the dated history."
         ),
     )
     parser.add_argument(
@@ -689,7 +819,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Measure both builds and rewrite `docs/benchmarks.md`, or refuse and abort.
+    """Measure both builds externally and rewrite `docs/benchmarks.md`, or refuse.
 
     Captures the clean commit and checks the tree first: an uncommitted change
     under `cobol/`, `toolchain/`, `tools/`, or `tests/` aborts before any
@@ -697,12 +827,14 @@ def main(argv: list[str] | None = None) -> int:
     exit, writing nothing (so the recorded commit always describes the measured
     binary and harness). It then classifies each binary, refusing an
     `INDETERMINATE` one (R2.5); asserts the stock build left the patched binary
-    undisturbed; measures the patched build over `--reps` runs and the stock
-    build over one run per setting at `{nproc, 1}`, confirming ids each run;
-    reduces to min/median/max; forms the headline speedup from unrounded values;
-    and writes the report atomically with the dated history preserved. Returns 0
-    on success after printing `bench-m10: wrote docs/benchmarks.md`, non-zero on
-    any failure.
+    undisturbed; measures the **patched** build first (one discarded warm-up then
+    `--reps` timed runs per setting) and **then** the stock build (one run per
+    setting) at `{nproc, 1}` so the shared weight file is cached for both,
+    confirming ids each run; reduces each run's decode throughput and
+    Time_To_First_Token to min/median/max; forms the decode speedup from
+    unrounded values; and writes the report atomically with the dated history
+    preserved. Returns 0 on success after printing
+    `bench-m10: wrote docs/benchmarks.md`, non-zero on any failure.
     """
     if argv is None:
         argv = sys.argv[1:]
@@ -766,16 +898,11 @@ def main(argv: list[str] | None = None) -> int:
         # Confirm the separate-output stock build left the patched binary untouched
         # before timing either (R2 / the separate-output invariant).
         assert_patched_undisturbed(patched, TOOLCHAIN_LIB)
-        stock_rows: list[VariantRow] = []
-        if stock_present:
-            for threads in settings:
-                stock_rows.append(
-                    _variant_row(
-                        stock, STOCK_BUILD, threads, 1, commit=commit, measured_on=measured_on
-                    )
-                )
+        # Measure the patched build first, with one discarded warm-up on the first
+        # setting, so the shared weight file is cached when the slow stock run
+        # starts (R1.9).
         patched_rows: list[VariantRow] = []
-        for threads in settings:
+        for index, threads in enumerate(settings):
             patched_rows.append(
                 _variant_row(
                     patched,
@@ -784,8 +911,17 @@ def main(argv: list[str] | None = None) -> int:
                     args.reps,
                     commit=commit,
                     measured_on=measured_on,
+                    warmup=(index == 0),
                 )
             )
+        stock_rows: list[VariantRow] = []
+        if stock_present:
+            for threads in settings:
+                stock_rows.append(
+                    _variant_row(
+                        stock, STOCK_BUILD, threads, 1, commit=commit, measured_on=measured_on
+                    )
+                )
     except MeasurementError as error:
         print(str(error), file=sys.stderr, flush=True)
         return FAILURE_EXIT_CODE
@@ -793,10 +929,6 @@ def main(argv: list[str] | None = None) -> int:
     rows = stock_rows + patched_rows
     patched_headline = next(row for row in patched_rows if row.threads == headline)
     stock_headline = next((row for row in stock_rows if row.threads == headline), None)
-    prefill_speedup = format_speedup(
-        patched_headline.prefill.median,
-        stock_headline.prefill.median if stock_headline is not None else None,
-    )
     decode_speedup = format_speedup(
         patched_headline.decode.median,
         stock_headline.decode.median if stock_headline is not None else None,
@@ -806,7 +938,6 @@ def main(argv: list[str] | None = None) -> int:
         cpu_model=read_cpu_model(),
         rows=rows,
         headline_threads=headline,
-        prefill_speedup=prefill_speedup,
         decode_speedup=decode_speedup,
         build_commands={
             PATCHED_BUILD: BUILD_COMMAND_PATCHED,

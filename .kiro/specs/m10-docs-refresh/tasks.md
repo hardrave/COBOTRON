@@ -67,9 +67,9 @@ Conventions for every task (from the project steering):
 
 ## Tasks
 
-- [ ] 1. The documentation guard (`tools.check_docs`)
+- [x] 1. The documentation guard (`tools.check_docs`)
 
-  - [ ] 1.1 Implement the `check_docs` pure helpers and their property tests
+  - [x] 1.1 Implement the `check_docs` pure helpers and their property tests
     - Create `tools/check_docs.py` with the four pure helpers from the design's
       "`tools.check_docs`" section: `extract_repo_links(markdown, placeholder_marker)`
       (Markdown `[text](target)` links, keeping only repository-relative targets:
@@ -95,7 +95,7 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_check_docs.py` -> last line `CHECK-DOCS TESTS: all passed`, exit 0
     - Commit: `test(m10): check-docs link and tok/s pure helpers with property tests`
 
-  - [ ] 1.2 Implement `check_docs.main` and its exit-code property
+  - [x] 1.2 Implement `check_docs.main` and its exit-code property
     - Add `main(argv)` to `tools/check_docs.py` as the design specifies: read
       `README.md` and `docs/benchmarks.md` (a read failure names the unreadable
       file and exits non-zero, R6.8); run the two checks; on success print the
@@ -114,14 +114,17 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_check_docs.py` -> last line `CHECK-DOCS TESTS: all passed`, exit 0
     - Commit: `feat(m10): check_docs main with exit-code property`
 
-- [ ] 2. The benchmark harness pure core (`tools.bench_m10`)
+- [x] 2. The benchmark harness pure core (`tools.bench_m10`)
 
-  - [ ] 2.1 Implement variant classification, number formatting, and data models
+  - [x] 2.1 Implement variant classification, number formatting, and data models
     - Create `tools/bench_m10.py` importing the reused pure helpers from
-      `tools.bench` (`execute_run`, `run_args`, `run_env`, `parse_timing`,
-      `trace_ids`, `prefill_tps`, `decode_tps`, `median`, `ids_match`,
-      `ACCEPTANCE_ANSWER_IDS`, `ACCEPTANCE_PROMPT`, `read_cpu_model`,
-      `read_cobc_version`, `REPO_ROOT`, `atomic_output`). Implement the `Stats`,
+      `tools.bench` that survive the M8c timer removal (`trace_ids`, `ids_match`,
+      `median`, `ACCEPTANCE_ANSWER_IDS`, `ACCEPTANCE_PROMPT`, `read_cpu_model`,
+      `read_cobc_version`, `REPO_ROOT`, `atomic_output`); it does NOT reuse
+      `execute_run`/`parse_timing`/`prefill_tps`/`decode_tps` (they parsed the
+      `cobotron:` timing block M8c deleted) and provides its own external stream
+      timing, including the pure `decode_tps_from_stream(n_tokens, first_t,
+      last_t)` helper. Implement the `Stats`,
       `VariantRow`, `StockProvenance`, and `M10Front` dataclasses and the constants
       (`TOOLCHAIN_LIB`, `REQUIRED_THREAD_SETTINGS = (1,)`, `DEFAULT_REPS = 3`,
       `NOT_MEASURED`, the `PATCHED_BUILD`/`STOCK_BUILD`/`INDETERMINATE` labels; the
@@ -150,7 +153,7 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_bench_m10.py` -> last line `BENCH-M10 TESTS: all passed`, exit 0
     - Commit: `test(m10): bench_m10 variant, sig-fig, and speedup helpers with property tests`
 
-  - [ ] 2.2 Implement stats reduction, id confirmation, and report assembly
+  - [x] 2.2 Implement stats reduction, id confirmation, and report assembly
     - Add to `tools/bench_m10.py` the remaining pure helpers: `reduce_stats(values)`
       (returns `(minimum, median, maximum)` over the computed non-`None` values,
       median delegated to `tools.bench.median`; all `None` when nothing is
@@ -163,10 +166,14 @@ Conventions for every task (from the project steering):
       `build_m10_report(front, history)` (assemble the title, environment block
       naming the CPU, each variant's GnuCOBOL version, the exact OPENBLAS_NUM_THREADS
       values, the 42-prompt / 7-emitted token counts and the one-line KV-growth note;
-      the Results_Table rendered from `front.rows`; the headline speedup lines via
+      the Results_Table rendered from `front.rows` with the Decode (tok/s) and
+      Time to first token (s) columns; the headline decode-only speedup line via
       `format_speedup` at the nproc setting with the one line stating the launcher
-      runs `OPENBLAS_NUM_THREADS=$(nproc)`; the same-host/prompt/threads note; the
-      exact build and measurement commands; then `history` appended verbatim).
+      runs `OPENBLAS_NUM_THREADS=$(nproc)`; the note that the numbers are measured
+      externally over the streamed tokens, that the Time_To_First_Token includes
+      model load, and that the M7a numbers used the runtime's internal timers
+      removed in M8c; the same-host/prompt/threads note; the exact build and
+      measurement commands; then `history` appended verbatim).
     - Extend `tests/python/test_bench_m10.py` with **Property 4** (`reduce_stats`
       returns `minimum <= median <= maximum`, each the matching order statistic of
       the computed values, all not-computed when nothing is computable — validates
@@ -181,9 +188,9 @@ Conventions for every task (from the project steering):
     - Gate: `make t T=tests/python/test_bench_m10.py` -> last line `BENCH-M10 TESTS: all passed`, exit 0
     - Commit: `feat(m10): bench_m10 stats, id confirmation, and report assembly with property tests`
 
-- [ ] 3. The benchmark harness I/O, CLI, and make targets
+- [x] 3. The benchmark harness I/O, CLI, and make targets
 
-  - [ ] 3.1 Implement the measurement I/O, `main`, and the `bench-m10` / `build/cobotron-stock` targets
+  - [x] 3.1 Implement the measurement I/O, `main`, and the `bench-m10` / `build/cobotron-stock` targets
     - Add to `tools/bench_m10.py` the I/O layer and CLI from the design:
       `resolve_libcob(binary)` (`ldd` the binary, return the resolved `libcob` path
       and whether more than one distinct `libcob` resolved; `(None, False)` on
@@ -193,19 +200,29 @@ Conventions for every task (from the project steering):
       `cobol/`, `toolchain/`, `tools/`, or `tests/` has uncommitted changes;
       excludes `docs/`, `README.md`, `.kiro/`), `assert_patched_undisturbed(patched,
       toolchain_lib)` (re-classify `build/cobotron` after the stock build and raise
-      if it no longer classifies `PATCHED_BUILD`), `measure_binary(binary, variant,
-      threads, reps)` (run an unbounded greedy `--trace-ids` Acceptance_Prompt
-      `reps` times at `OPENBLAS_NUM_THREADS=threads`, confirming ids per run with
-      `ids_match`; a non-zero exit, unparsable timing, empty ids, or id mismatch
+      if it no longer classifies `PATCHED_BUILD`), `run_stream(binary, threads)`
+      (spawn `[binary, --prompt, Acceptance_Prompt, --no-tui, --trace-ids]` with
+      `OPENBLAS_NUM_THREADS=threads`, record a monotonic start at spawn, read the
+      stdout pipe chunk by chunk recording each chunk's arrival time, read the
+      emitted ids off stderr with `trace_ids`, and return the Time_To_First_Token
+      `first_chunk - start` and the decode throughput
+      `decode_tps_from_stream(emitted, first_chunk, last_chunk)`),
+      `measure_binary(binary, variant, threads, reps, warmup=...)` (one discarded
+      warm-up `run_stream` when `warmup`, then `reps` timed `run_stream`s at
+      `OPENBLAS_NUM_THREADS=threads`, confirming ids per run with `ids_match`; a
+      non-zero exit, empty ids, fewer than two stdout chunks, or an id mismatch
       aborts with a diagnostic naming the variant/threads/rep, a non-zero exit, and
       no overwrite of a prior report, R1.6, R1.7), and `main(argv)` (flags
       `--patched` default `build/cobotron`, `--stock` default `build/cobotron-stock`
       measured only when present, `--reps` default 3, `--threads` default the host
       nproc and 1; capture the clean commit and call `tree_is_clean_for_measurement`
       first, aborting with a diagnostic listing the offending paths and a non-zero
-      exit when dirty; classify each binary, refusing `INDETERMINATE`; measure;
-      write `docs/benchmarks.md` atomically with `extract_history` preserved;
-      print a final `bench-m10: wrote docs/benchmarks.md` on success).
+      exit when dirty; classify each binary, refusing `INDETERMINATE`; measure the
+      patched build first with one discarded warm-up then the stock build so the
+      shared weight file is cached for both; reduce each run's decode throughput and
+      Time_To_First_Token to min/median/max; write `docs/benchmarks.md` atomically
+      with `extract_history` preserved; print a final
+      `bench-m10: wrote docs/benchmarks.md` on success).
     - Add two `Makefile` targets: `bench-m10` (`@$(PY) -m tools.bench_m10`; phony;
       depends on `build/cobotron`; a `##` help line marking it a slow,
       checkpoint-only target kept out of `make test`), and `build/cobotron-stock`
@@ -224,9 +241,9 @@ Conventions for every task (from the project steering):
       exit non-zero (proves the dirty-tree guard fast, with no model run).
     - Commit: `feat(m10): bench_m10 measurement I/O, CLI, and bench-m10/stock targets`
 
-- [ ] 4. Wire the guard and property drivers into the M1 suite
+- [x] 4. Wire the guard and property drivers into the M1 suite
 
-  - [ ] 4.1 Add the `check-docs` target and the two property-driver suite rows
+  - [x] 4.1 Add the `check-docs` target and the two property-driver suite rows
     - Add the `Makefile` target `check-docs` (`@$(PY) -m tools.check_docs`; phony;
       a `##` help line; fast and offline), making the guard invokable as
       `make check-docs` (R6.1). Add two rows to the `scripts/run-tests.sh` `TESTS`
@@ -243,7 +260,7 @@ Conventions for every task (from the project steering):
     - Gate: `make test-m1` -> last line `M1 TESTS: all passed`, exit 0
     - Commit: `build(m10): check-docs target and property drivers in the M1 suite`
 
-- [ ] 5. Checkpoint - full property runs and the M1 suite
+- [x] 5. Checkpoint - full property runs and the M1 suite
   - Ensure all tests pass, ask the user if questions arise. Run the two new
     property drivers at the **full** profile through the M1 suite (the suite leaves
     `COBOTRON_PBT` unset, which `harness.py` treats as full, >= 200 examples, above
@@ -255,7 +272,7 @@ Conventions for every task (from the project steering):
 
 - [ ] 6. Build the stock binary and measure both builds
 
-  - [ ] 6.1 Build `build/cobotron-stock` serially, then run `make bench-m10`
+  - [-] 6.1 Build `build/cobotron-stock` serially, then run `make bench-m10`
     - This is the slow checkpoint (~1 h; the Stock_Build decode is very slow).
       Preconditions: `tools/`, `tests/`, and the `Makefile` targets are committed
       (tasks 1-4), so `tree_is_clean_for_measurement` passes and the recorded commit
