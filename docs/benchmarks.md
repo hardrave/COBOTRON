@@ -39,6 +39,21 @@ Builds:
 
 Measurement: `make bench-m10`
 
+## Long prompt (second scenario)
+
+This scenario stresses a longer context (161 prompt tokens in, 8 emitted tokens out) at 8 threads.
+
+| Build | Threads | Decode (tok/s) | Method | Date | Commit |
+| --- | --- | --- | --- | --- | --- |
+| patched | 8 | 3.18 (min 2.90, max 3.58) | external stream (wall clock) | 2026-12-03 | 9aec39c |
+| stock | 8 | 0.01 | internal timers (M7a, not re-measured) | 2026-11-20 | 0c50610 |
+
+- Decode speedup (lower bound): at least 212x
+
+The M7a stock decode figure is shown to two decimal places (0.01 tok/s), so its true value is below 0.015 tok/s and the real speedup is larger than the patched median divided by that upper bound.
+
+The two sides used different timing methods: the patched row is wall-clock measured from outside over the streamed tokens today, while the stock row comes from the runtime's own internal timers recorded in M7a. The stock long-prompt figure was not re-measured here because a single stock long-prompt run takes hours.
+
 # COBOTRON benchmark report (M7a)
 
 ## Environment

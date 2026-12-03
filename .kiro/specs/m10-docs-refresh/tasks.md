@@ -298,7 +298,7 @@ Conventions for every task (from the project steering):
       must have produced the stock binary so both rows are measured).
     - Commit: `docs(m10): re-measured stock and patched benchmark report`
 
-  - [ ] 6.2 Add the long-prompt second scenario to docs/benchmarks.md
+  - [x] 6.2 Add the long-prompt second scenario to docs/benchmarks.md
     - The maintainer wants a second benchmark scenario on a longer prompt, added
       **additively** without re-measuring the short prompt (R9). Extend
       `tools/bench_m10.py` with a `--long` flag that measures only the
