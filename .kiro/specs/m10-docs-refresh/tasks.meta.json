@@ -123,6 +123,18 @@
         "executionId": "7dfd0798-2bb1-4d91-9406-b820529f2fbb",
         "chatSessionId": "sess_45e952b6-8e29-4530-b461-e2e02337716b",
         "timestamp": 1796319318342
+      },
+      {
+        "executionId": "7dfd0798-2bb1-4d91-9406-b820529f2fbb",
+        "chatSessionId": "sess_45e952b6-8e29-4530-b461-e2e02337716b",
+        "timestamp": 1796322292570
+      }
+    ],
+    "6. Build the stock binary and measure both builds": [
+      {
+        "executionId": "7dfd0798-2bb1-4d91-9406-b820529f2fbb",
+        "chatSessionId": "sess_45e952b6-8e29-4530-b461-e2e02337716b",
+        "timestamp": 1796322292607
       }
     ]
   }

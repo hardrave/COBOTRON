@@ -186,9 +186,9 @@ The Readme SHALL present fourteen sections in this fixed order: (1) the title wi
 2. THE M10_Change_Set SHALL leave every file under `toolchain/` byte-for-byte identical to the released baseline (the committed state of that file at the completion of milestone M9).
 3. THE M10_Change_Set SHALL leave every file under `tests/fixtures/` byte-for-byte identical to the released baseline (the committed state of that file at the completion of milestone M9).
 4. THE M10_Change_Set SHALL add no new foreign call (a CALL to a C library entry point) beyond those present in the released baseline, keeping the set of distinct C library entry points called from COBOL unchanged.
-5. THE M10_Change_Set SHALL restrict its modifications to files under `docs/`, the `README.md`, the `Makefile`, the offline tooling under `tools/` and `tests/`, and the spec and steering artefacts under `.kiro/`.
+5. THE M10_Change_Set SHALL restrict its modifications to files under `docs/`, the `README.md`, the `Makefile`, the test-suite runner `scripts/run-tests.sh`, the offline tooling under `tools/` and `tests/`, and the spec and steering artefacts under `.kiro/`; it SHALL NOT modify any other file under `scripts/`, so the launcher stays frozen.
 6. IF any file under `cobol/`, `toolchain/`, or `tests/fixtures/` differs from the released baseline, THEN THE M10_Change_Set verification SHALL report failure, identify the changed path, and the milestone SHALL not be accepted.
-7. IF any file outside `docs/`, the `README.md`, the `Makefile`, `tools/`, `tests/`, and `.kiro/` is modified, THEN THE M10_Change_Set verification SHALL report failure, identify the out-of-scope path, and the milestone SHALL not be accepted.
+7. IF any file outside `docs/`, the `README.md`, the `Makefile`, the test-suite runner `scripts/run-tests.sh`, `tools/`, `tests/`, and `.kiro/` is modified (this permits only `scripts/run-tests.sh` under `scripts/`, so the launcher and every other script stay frozen), THEN THE M10_Change_Set verification SHALL report failure, identify the out-of-scope path, and the milestone SHALL not be accepted.
 
 ### Requirement 9: Add the Long_Prompt second benchmark scenario
 

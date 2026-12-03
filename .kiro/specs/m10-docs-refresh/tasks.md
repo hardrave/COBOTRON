@@ -338,7 +338,7 @@ Conventions for every task (from the project steering):
       table and the 99.5x line stay unchanged and the M7a/M7b history is intact).
     - Commit: `docs(m10): add long-prompt scenario with lower-bound speedup`
 
-- [ ] 7. Rewrite the README for a first-time reader
+- [x] 7. Rewrite the README for a first-time reader
 
   - [x] 7.1 Rewrite `README.md` as the project showcase and copy the results tables from the benchmark report
     - Replace `README.md` with the showcase document (up to ~250 lines; detail lives
