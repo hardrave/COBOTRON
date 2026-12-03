@@ -385,9 +385,9 @@ Conventions for every task (from the project steering):
       is backed by the re-measured `docs/benchmarks.md` from task 6.1).
     - Commit: `docs(m10): first-time-reader README`
 
-- [ ] 8. Final gate - wire check-docs into the suite and verify scope
+- [x] 8. Final gate - wire check-docs into the suite and verify scope
 
-  - [ ] 8.1 Add the `check-docs` suite row, run `make test`, and verify scope
+  - [x] 8.1 Add the `check-docs` suite row, run `make test`, and verify scope
     - Add the real-run row to the `scripts/run-tests.sh` `TESTS` here-doc so the
       milestone suite guards the live docs:
       `check-docs|"$MAKE_CMD" -s --no-print-directory check-docs|check-docs: ok`.

@@ -81,6 +81,7 @@ tokenizer-fixture|$PY tests/python/test_tokenizer_fixture.py|TOKENIZER-FIXTURE T
 acceptance-fixture|$PY tests/python/test_acceptance_fixture.py|ACCEPTANCE-FIXTURE TESTS: all passed
 check-docs-props|$PY tests/python/test_check_docs.py|CHECK-DOCS TESTS: all passed
 bench-m10|$PY tests/python/test_bench_m10.py|BENCH-M10 TESTS: all passed
+check-docs|"$MAKE_CMD" -s --no-print-directory check-docs|check-docs: ok
 convert-determinism|tests/integration/convert-determinism.sh|CONVERT-DETERMINISM TESTS: all passed
 convert-interrupt|tests/integration/convert-interrupt.sh|CONVERT-INTERRUPT TESTS: all passed
 EOF
