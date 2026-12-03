@@ -17,9 +17,9 @@ This file is built across three subtasks:
     the Build_Variant classifier, three-significant-figure formatter, and the
     speedup helpers. It imports only `REPO_ROOT` from `tools.bench` -- the one
     reused symbol the core actually needs (for `TOOLCHAIN_LIB`).
-  * Task 2.2 adds `reduce_stats` (reusing `tools.bench.median`),
+  * Task 2.2 (this task) adds `reduce_stats` (reusing `tools.bench.median`),
     `stock_provenance_matches`, `extract_history`, and `build_m10_report`,
-    importing the further `tools.bench` helpers those use.
+    importing the further `tools.bench` helpers those use (`median`).
   * Task 3.1 adds the slow I/O layer and the CLI (`resolve_libcob`,
     `measure_binary`, `main`, ...), importing `execute_run`, `run_args`,
     `run_env`, `trace_ids`, `ids_match`, `atomic_output`, and the acceptance
@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
-from tools.bench import REPO_ROOT
+from tools.bench import REPO_ROOT, median
 
 # The patched toolchain's libcob directory. A Runtime_Binary whose resolved
 # `libcob` lies under this directory was linked by the Patched_Compiler (the
@@ -188,3 +188,183 @@ def format_speedup(patched: float | None, stock: float | None) -> str:
     """
     quotient = speedup_unrounded(patched, stock)
     return f"{format_sig3(patched)} tok/s / {format_sig3(stock)} tok/s = {format_sig3(quotient)}x"
+
+
+# --- Task 2.2: stats reduction, stock provenance, history, report assembly ---
+#
+# These four pure helpers complete the side-effect-free core. `reduce_stats`
+# reduces one phase's per-run throughputs to min/median/max (R1.3, R1.4);
+# `stock_provenance_matches` decides whether a preserved Stock_Row may be reused
+# as-is or must be re-measured (R3.2-R3.4); `extract_history` slices the dated
+# history out of the current `docs/benchmarks.md` so it survives verbatim
+# (R4.10); and `build_m10_report` assembles the new report front and appends
+# that history unchanged (R4.1-R4.10). None of them performs I/O.
+
+# The dated history begins at the M7a report heading. `extract_history` slices
+# the current `docs/benchmarks.md` from this heading onward, so the M7a and M7b
+# reports are re-appended character-for-character and a re-run of the harness
+# drops only its own previously written M10 front (R4.10).
+M7A_HISTORY_HEADING = "# COBOTRON benchmark report (M7a)"
+
+# The M10 report's own title, prepended ahead of the preserved history.
+M10_REPORT_TITLE = "# COBOTRON benchmark report (M10 re-measurement)"
+
+# The Acceptance_Prompt workload size, stated in the environment block so a
+# reader knows what was timed: 42 prompt tokens in, 7 emitted tokens out.
+ACCEPTANCE_PROMPT_TOKENS = 42
+ACCEPTANCE_EMITTED_TOKENS = 7
+
+
+def reduce_stats(values: list[float | None]) -> Stats:
+    """Reduce one phase's per-run throughputs to min/median/max (R1.3, R1.4).
+
+    The computed (non-`None`) values give the minimum, the median (delegated to
+    `tools.bench.median`, which excludes not-computed runs and averages the two
+    central values of an even count), and the maximum, so the reported figures
+    are exactly the order statistics of the runs that produced a number. When no
+    value is computable -- every repetition not-measured -- all three are `None`,
+    so an all-missing phase reports not-measured rather than raising.
+    """
+    computed = [value for value in values if value is not None]
+    if not computed:
+        return Stats(minimum=None, median=None, maximum=None)
+    return Stats(minimum=min(computed), median=median(values), maximum=max(computed))
+
+
+def stock_provenance_matches(
+    preserved: StockProvenance | None, host: str, thread_settings: set[int]
+) -> bool:
+    """Whether a preserved Stock_Row may be reused unchanged (R3.2, R3.3, R3.4).
+
+    True only when `preserved` records a host equal to `host`, a thread-setting
+    set equal to `thread_settings`, AND a git commit (the Results_Table requires
+    a per-row commit, R4.3). Any of those absent -- `preserved` is `None`, the
+    commit is missing, the host differs, or the thread settings differ -- means
+    the provenance does not match, so a fresh Stock_Build is measured instead.
+    """
+    if preserved is None:
+        return False
+    if preserved.commit is None:
+        return False
+    if preserved.host != host:
+        return False
+    return preserved.thread_settings == set(thread_settings)
+
+
+def extract_history(existing_doc: str) -> str:
+    """Return `docs/benchmarks.md` from the first dated history heading onward (R4.10).
+
+    The dated history begins at the M7a heading `# COBOTRON benchmark report
+    (M7a)`; this returns the substring from that heading to the end of the
+    document, unchanged character-for-character, so the M7a and M7b reports can
+    be re-appended verbatim. Returns the empty string when the heading is absent
+    (there is no dated history to preserve).
+    """
+    index = existing_doc.find(M7A_HISTORY_HEADING)
+    if index == -1:
+        return ""
+    return existing_doc[index:]
+
+
+def _variant_versions(rows: list[VariantRow]) -> dict[str, str]:
+    """The GnuCOBOL version recorded per Build_Variant, in first-seen order."""
+    versions: dict[str, str] = {}
+    for row in rows:
+        versions.setdefault(row.variant, row.cobc_version)
+    return versions
+
+
+def _throughput_cell(stats: Stats) -> str:
+    """One Results_Table throughput cell: median with its min/max range (R1.4, R4.1).
+
+    Every number is rendered through `format_sig3` (three significant figures,
+    never rounded up), so the cell surfaces the median together with the minimum
+    and maximum of the timed runs the harness reduced.
+    """
+    return (
+        f"{format_sig3(stats.median)} "
+        f"(min {format_sig3(stats.minimum)}, max {format_sig3(stats.maximum)})"
+    )
+
+
+def build_m10_report(front: M10Front, history: str) -> str:
+    """Assemble the M10 report front and append the preserved history (R4.1-R4.10).
+
+    Pure: returns the Markdown string and performs no I/O. The front carries, in
+    order, the title; an environment block naming the CPU, each Build_Variant's
+    GnuCOBOL version, the exact OPENBLAS_NUM_THREADS values measured, the 42
+    prompt / 7 emitted token counts, and the KV-growth note; the Results_Table
+    rendered from `front.rows` (every throughput cell via `format_sig3`); the
+    headline per-phase Speedup lines at the nproc setting, with the line stating
+    the launcher runs the model with `OPENBLAS_NUM_THREADS=$(nproc)`; the
+    same-host/prompt/threads note; and the exact build and measurement commands.
+    `history` is then appended verbatim (R4.10).
+    """
+    thread_values = sorted({row.threads for row in front.rows})
+    versions = _variant_versions(front.rows)
+
+    env_lines = [
+        "## Environment",
+        "",
+        f"- CPU: {front.cpu_model}",
+    ]
+    for variant in (PATCHED_BUILD, STOCK_BUILD):
+        if variant in versions:
+            env_lines.append(f"- GnuCOBOL ({variant} build): {versions[variant]}")
+    env_lines.extend(
+        [
+            "- OPENBLAS_NUM_THREADS values measured: "
+            + ", ".join(str(value) for value in thread_values),
+            f"- Workload: the Acceptance_Prompt, {ACCEPTANCE_PROMPT_TOKENS} prompt tokens in "
+            f"and {ACCEPTANCE_EMITTED_TOKENS} emitted tokens out.",
+            "- Decode throughput on a longer answer is lower than on this short one, because "
+            "the KV context grows with each emitted token, so the per-token work increases as "
+            "the answer lengthens.",
+        ]
+    )
+
+    table_lines = [
+        "## Results",
+        "",
+        "| Build | Threads | Prefill (tok/s) | Decode (tok/s) | Date | Commit |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in front.rows:
+        table_lines.append(
+            f"| {row.variant} | {row.threads} "
+            f"| {_throughput_cell(row.prefill)} "
+            f"| {_throughput_cell(row.decode)} "
+            f"| {row.date} | {row.commit} |"
+        )
+
+    speedup_lines = [
+        "## Headline speedup",
+        "",
+        "The launcher `scripts/cobotron-tui.sh` runs the model with "
+        "`OPENBLAS_NUM_THREADS=$(nproc)`, so the headline speedup is reported at the "
+        f"{front.headline_threads}-thread setting (R4.4).",
+        "",
+        f"- Prefill: {front.prefill_speedup}",
+        f"- Decode: {front.decode_speedup}",
+        "",
+        "The stock and patched rows were measured on the same host, with the same "
+        "Acceptance_Prompt, at the same thread settings.",
+    ]
+
+    command_lines = ["## Commands", "", "Builds:", ""]
+    for variant in (PATCHED_BUILD, STOCK_BUILD):
+        if variant in front.build_commands:
+            command_lines.append(f"- {variant}: `{front.build_commands[variant]}`")
+    command_lines.extend(["", f"Measurement: `{front.bench_command}`"])
+
+    blocks = [
+        M10_REPORT_TITLE,
+        "\n".join(env_lines),
+        "\n".join(table_lines),
+        "\n".join(speedup_lines),
+        "\n".join(command_lines),
+    ]
+    front_text = "\n\n".join(block.rstrip() for block in blocks) + "\n"
+    if history:
+        return front_text + "\n" + history
+    return front_text

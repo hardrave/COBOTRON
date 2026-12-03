@@ -13,11 +13,20 @@ subprocess, well under a second:
   * format_speedup renders the explicit division, its quotient computed from the
     unrounded operands rather than from their displayed forms (R4.5, R4.6).
 
-Tasks 2.2 and 2.3 add Properties 4 and 5 (stats reduction and id confirmation)
-to this driver. Properties 1, 2, and 3 are driven through `Run.property`; the
-fixed unit examples through `Run.check`. On success the last line is
-`BENCH-M10 TESTS: all passed` (exit 0); any failure names the case and exits
-non-zero.
+Task 2.2 adds Properties 4 and 5 and the stats/provenance/history/report-assembly
+unit examples:
+
+  * reduce_stats returns min/median/max as the order statistics of the computed
+    runs, all not-measured when nothing is computable (R1.3, R1.4);
+  * ids_match accepts a run only on exact ordered equality with the fixture ids,
+    rejecting any reorder, truncation, extension, or alteration (R1.5, R1.6);
+  * extract_history returns the M7a heading onward unchanged (R4.10);
+  * stock_provenance_matches requires host, threads, and a commit (R3.2-R3.4);
+  * build_m10_report appends the preserved history verbatim (R4.10).
+
+Properties 1-5 are driven through `Run.property`; the fixed unit examples
+through `Run.check`. On success the last line is `BENCH-M10 TESTS: all passed`
+(exit 0); any failure names the case and exits non-zero.
 """
 
 from __future__ import annotations
@@ -30,16 +39,25 @@ from harness import PBT, Run, driver_name
 from hypothesis import given
 from hypothesis import strategies as st
 
+from tools.bench import ACCEPTANCE_ANSWER_IDS, ids_match
 from tools.bench_m10 import (
     INDETERMINATE,
     NOT_MEASURED,
     PATCHED_BUILD,
     STOCK_BUILD,
     TOOLCHAIN_LIB,
+    M10Front,
+    Stats,
+    StockProvenance,
+    VariantRow,
+    build_m10_report,
     classify_build_variant,
+    extract_history,
     format_sig3,
     format_speedup,
+    reduce_stats,
     speedup_unrounded,
+    stock_provenance_matches,
 )
 
 # A path component from a small alphabet, so a generated directory or leaf name
@@ -179,8 +197,111 @@ def property_3_speedup_from_unrounded(run: Run) -> None:
     run.property(prop, "Property 3: speedup is computed from the unrounded throughputs")
 
 
+def _order_median(values: list[float]) -> float:
+    """The median of a non-empty list by the same rule as `tools.bench.median`.
+
+    Computed independently of the implementation under test: the central value
+    of an odd count, the average of the two central values of an even count.
+    """
+    ordered = sorted(values)
+    count = len(ordered)
+    middle = count // 2
+    if count % 2 == 1:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+# A per-run throughput list: each entry is a computed value or a not-measured
+# run (`None`), so an all-`None` list exercises the not-computable path.
+_RUN_VALUES = st.lists(st.one_of(st.none(), _THROUGHPUT), max_size=8)
+
+
+# Feature: m10-docs-refresh, Property 4: Min/median/max are the order statistics of the computed runs  # noqa: E501
+# **Validates: Requirements 1.3, 1.4**
+def property_4_stats_are_order_statistics(run: Run) -> None:
+    @PBT
+    @given(_RUN_VALUES)
+    def prop(values: list[float | None]) -> None:
+        stats = reduce_stats(values)
+        computed = [value for value in values if value is not None]
+        if not computed:
+            assert stats.minimum is None and stats.median is None and stats.maximum is None, (
+                f"reduce_stats({values!r}) must be all-None when nothing is computable"
+            )
+            return
+        assert stats.minimum == min(computed), (
+            f"reduce_stats({values!r}).minimum = {stats.minimum!r}, expected {min(computed)!r}"
+        )
+        assert stats.maximum == max(computed), (
+            f"reduce_stats({values!r}).maximum = {stats.maximum!r}, expected {max(computed)!r}"
+        )
+        expected_median = _order_median(computed)
+        assert stats.median == expected_median, (
+            f"reduce_stats({values!r}).median = {stats.median!r}, expected {expected_median!r}"
+        )
+        assert stats.minimum <= stats.median <= stats.maximum, (
+            f"reduce_stats({values!r}) violates minimum <= median <= maximum: {stats!r}"
+        )
+
+    run.property(prop, "Property 4: min/median/max are the order statistics of the computed runs")
+
+
+@st.composite
+def id_mutations(draw: st.DrawFn) -> tuple[list[int], list[int], bool]:
+    """An (observed, expected, should_accept) triple over the fixture answer ids.
+
+    The expected sequence is always the committed Acceptance_Prompt answer ids.
+    The observed sequence is the identity or one of the four rejectable
+    mutations -- reorder, truncate, extend, alter -- so acceptance holds exactly
+    when the mutation left the sequence unchanged.
+    """
+    expected = list(ACCEPTANCE_ANSWER_IDS)
+    kind = draw(st.sampled_from(["identity", "reorder", "truncate", "extend", "alter"]))
+    if kind == "identity":
+        return list(expected), expected, True
+    if kind == "reorder":
+        i = draw(st.integers(min_value=0, max_value=len(expected) - 1))
+        j = draw(st.integers(min_value=0, max_value=len(expected) - 1))
+        observed = list(expected)
+        observed[i], observed[j] = observed[j], observed[i]
+        return observed, expected, observed == expected
+    if kind == "truncate":
+        # Drop at least the final id, so the sequence always shortens.
+        keep = draw(st.integers(min_value=0, max_value=len(expected) - 1))
+        return expected[:keep], expected, False
+    if kind == "extend":
+        extra = draw(st.integers(min_value=0, max_value=200000))
+        return [*expected, extra], expected, False
+    # alter: change one id to a different value, so the sequence always differs.
+    i = draw(st.integers(min_value=0, max_value=len(expected) - 1))
+    delta = draw(st.integers(min_value=1, max_value=1000))
+    observed = list(expected)
+    observed[i] = observed[i] + delta
+    return observed, expected, False
+
+
+# Feature: m10-docs-refresh, Property 5: Acceptance ids are confirmed by exact ordered equality
+# **Validates: Requirements 1.5, 1.6**
+def property_5_ids_confirmed_by_exact_equality(run: Run) -> None:
+    @PBT
+    @given(id_mutations())
+    def prop(case: tuple[list[int], list[int], bool]) -> None:
+        observed, expected, accept = case
+        result = ids_match(observed, expected)
+        # Acceptance is exactly ordered equality: any reorder, truncation,
+        # extension, or alteration that changed the sequence is rejected.
+        assert result == accept, (
+            f"ids_match({observed!r}, {expected!r}) = {result}, expected {accept}"
+        )
+        assert result == (observed == expected), (
+            f"ids_match must equal exact list equality for {observed!r} vs {expected!r}"
+        )
+
+    run.property(prop, "Property 5: acceptance ids are confirmed by exact ordered equality")
+
+
 def examples(run: Run) -> None:
-    """Fixed unit examples for the four pure helpers."""
+    """Fixed unit examples for the pure helpers."""
     # A libcob under the toolchain lib is the Patched_Build; the system one is
     # the Stock_Build; an absent path or a duplicate is Indeterminate.
     patched_libcob = str(TOOLCHAIN_LIB / "libcob.so.4")
@@ -236,6 +357,112 @@ def examples(run: Run) -> None:
         "a missing numerator must make the speedup not-computed",
     )
 
+    # extract_history returns the M7a heading onward, unchanged character-for-character.
+    history_body = (
+        "# COBOTRON benchmark report (M7a)\n\n"
+        "## Environment\n\n- CPU: example\n\n"
+        "# COBOTRON benchmark report (M7b native-float speedup)\n\nmore history\n"
+    )
+    synthetic_doc = (
+        "# COBOTRON benchmark report (M10 re-measurement)\n\n"
+        "## Results\n\nfront matter that must be dropped\n\n" + history_body
+    )
+    run.check(
+        extract_history(synthetic_doc) == history_body,
+        "extract_history must return the M7a heading onward unchanged",
+    )
+    run.check(
+        extract_history("no history heading here") == "",
+        "extract_history must return the empty string when no dated history is present",
+    )
+
+    # stock_provenance_matches: true only when host, threads, and a commit all match.
+    host = "13th Gen Intel(R) Core(TM) i5-1335U"
+    settings_pair = {8, 1}
+    complete = StockProvenance(host=host, thread_settings={8, 1}, commit="abc1234")
+    run.check(
+        stock_provenance_matches(complete, host, settings_pair) is True,
+        "a fully matching provenance (host, threads, commit) must match",
+    )
+    run.check(
+        stock_provenance_matches(
+            StockProvenance(host=host, thread_settings={8, 1}, commit=None),
+            host,
+            settings_pair,
+        )
+        is False,
+        "a provenance with no recorded commit must not match",
+    )
+    run.check(
+        stock_provenance_matches(None, host, settings_pair) is False,
+        "an absent provenance must not match",
+    )
+    run.check(
+        stock_provenance_matches(
+            StockProvenance(host="other cpu", thread_settings={8, 1}, commit="abc1234"),
+            host,
+            settings_pair,
+        )
+        is False,
+        "a provenance taken on a different host must not match",
+    )
+    run.check(
+        stock_provenance_matches(
+            StockProvenance(host=host, thread_settings={1}, commit="abc1234"),
+            host,
+            settings_pair,
+        )
+        is False,
+        "a provenance timed at a different set of thread settings must not match",
+    )
+
+    # build_m10_report appends the preserved history verbatim after the new front.
+    stats = Stats(minimum=0.90, median=1.00, maximum=1.10)
+    front = M10Front(
+        cpu_model="example cpu",
+        rows=[
+            VariantRow(
+                variant=STOCK_BUILD,
+                threads=1,
+                prefill=stats,
+                decode=stats,
+                date="2026-12-03",
+                commit="abc1234",
+                cobc_version="cobc (GnuCOBOL) 3.1.2.0",
+            ),
+            VariantRow(
+                variant=PATCHED_BUILD,
+                threads=1,
+                prefill=stats,
+                decode=stats,
+                date="2026-12-03",
+                commit="abc1234",
+                cobc_version="cobc (GnuCOBOL) 3.2-patched",
+            ),
+        ],
+        headline_threads=1,
+        prefill_speedup=format_speedup(2.0, 1.0),
+        decode_speedup=format_speedup(2.0, 1.0),
+        build_commands={
+            PATCHED_BUILD: "make build/cobotron",
+            STOCK_BUILD: "make build/cobotron-stock",
+        },
+        bench_command="make bench-m10",
+    )
+    report = build_m10_report(front, history_body)
+    run.check(
+        report.endswith(history_body),
+        "build_m10_report must append the preserved history verbatim at the end",
+    )
+    run.check(
+        report.startswith("# COBOTRON benchmark report (M10 re-measurement)"),
+        "build_m10_report must lead with the M10 title",
+    )
+    run.check(
+        "OPENBLAS_NUM_THREADS=$(nproc)" in report,
+        "build_m10_report must state the launcher's nproc thread setting",
+    )
+
 
 def main() -> None:
     run = Run()
@@ -243,6 +470,8 @@ def main() -> None:
     property_1_variant_classification(run)
     property_2_sig3_never_overstates(run)
     property_3_speedup_from_unrounded(run)
+    property_4_stats_are_order_statistics(run)
+    property_5_ids_confirmed_by_exact_equality(run)
     run.finish(driver_name(__file__))
 
 
