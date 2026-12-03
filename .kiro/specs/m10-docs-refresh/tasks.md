@@ -340,34 +340,44 @@ Conventions for every task (from the project steering):
 
 - [ ] 7. Rewrite the README for a first-time reader
 
-  - [x] 7.1 Rewrite `README.md` and copy the results table from the benchmark report
-    - Replace `README.md` with a short document (under ~200 lines; detail lives in
-      `docs/` and the spec via links), with the 11 sections in this exact order from
-      the design's "README structure": (1) one sentence that COBOTRON is a local
-      inference runtime for Llama 3.2 1B Instruct written in GnuCOBOL (R5.1);
-      (2) the single Video_Placeholder marker with no live URL (R5.2); (3) the
-      Results_Table copied value-for-value from `docs/benchmarks.md` with a link to
-      that doc (R5.3); (4) a quick start using only the existing M9 commands
-      (`./install.sh`, its make targets, `scripts/cobotron-tui.sh`) introducing no
-      new make target, stating the prerequisites first — a Linux machine, a Hugging
-      Face token for the gated checkpoint, enough disk for the weights, and that the
-      toolchain build and conversion are slow one-time steps — and linking
-      `docs/toolchain.md` (R5.4); (5) the ordered stages from input prompt to
-      streamed output tokens (R5.5); (6) the no-C rule, the only C being OpenBLAS and
-      glibc reached from `cobol/blas.cob` and `cobol/platform.cob` (R5.6); (7) why
-      `-fnative-float` exists, replacing per-operation decimal-math calls and citing
-      the measured per-operation cost in `docs/benchmarks.md` (R5.7); (8) testing,
-      naming `make test` as the suite entry point and linking `docs/testing.md`
-      (R5.8); (9) the Kiro_Usage_Section linking at least one file under
-      `.kiro/specs/`, one under `.kiro/steering/`, and one hook under `.kiro/hooks/`
-      (`no-c-source.json`, `cobc-syntax-on-save.json`, or `ffi-audit-on-save.json`),
-      every link resolving to a real file (R5.9); (10) limitations — a 1B model that
-      often returns wrong answers, CPU-only, Linux-only, weights not included
-      (gated, needs a token), usable only with the patched compiler, and the
-      wide-terminal note for the block logo (R5.10); (11) the MIT project license
-      and the GPL M7b compiler patch (R5.11). Every repository-relative link must
-      resolve and every tok/s number must appear verbatim in `docs/benchmarks.md`,
-      which the gate enforces.
+  - [x] 7.1 Rewrite `README.md` as the project showcase and copy the results tables from the benchmark report
+    - Replace `README.md` with the showcase document (up to ~250 lines; detail lives
+      in `docs/` and the spec via links), with the 14 sections in the exact order
+      from the design's "README structure": (1) title + the subtitle "An LLM
+      inference engine. Written in COBOL." + the invisible `<!-- DEMO_VIDEO_URL -->`
+      marker, no visible demo section (R5.1, R5.2); (2) a three-sentence overview
+      (Llama 3.2 1B Instruct, 16 layers, GnuCOBOL; no C in the runtime; token-for-token
+      parity with transformers) plus the headline-performance sentence linking the
+      Performance section (R5.1, R5.3); (3) a verbatim plain-mode terminal transcript
+      (R5.4 criterion); (4) a "by the numbers" list, each fact with the command that
+      produces it (R5.5 criterion); (5) the verbatim "Why" paragraph; (6) the largest
+      "Built with Kiro" section — the M1–M10 milestones table (plain-words
+      description, a resolving `.kiro/specs/` link, the roadmap gate), a steering
+      per-file line linking `.kiro/steering/`, a hooks table for the three
+      `.kiro/hooks/*.json`, and the two file-grounded stories (numpy oracle
+      `tools/oracle.py`; the `-fnative-float` patch `toolchain/native-float.patch`
+      proven by the `test-native-*` targets) (R5.6 criterion); (7) "How it works",
+      the ordered pipeline with an ASCII diagram mapped to `cobol/` files (R5.7
+      criterion); (8) the no-C rule, OpenBLAS + glibc from `cobol/blas.cob` and
+      `cobol/platform.cob`, enforced by `tests/python/test_ffi_audit.py`, the only C
+      being the `toolchain/` patch (R5.8 criterion); (9) the compiler flag, linking
+      `toolchain/native-float.README.md` and `docs/benchmarks.md` (R5.9 criterion);
+      (10) correctness and testing, naming `make test` and linking `docs/testing.md`
+      (R5.10 criterion); (11) quick start using only the existing M9 commands
+      (`./install.sh`, its make targets, `scripts/cobotron-tui.sh`, the
+      `--prompt`/`--no-tui` one-shot, Ctrl-C to quit) introducing no new make target,
+      prerequisites first — a Linux machine, the Hugging Face token **optional**
+      (ungated mirror default), enough disk for the weights, the slow one-time steps —
+      linking `docs/toolchain.md` (R5.11 criterion); (12) Performance, the
+      short-prompt and long-prompt Results_Tables copied value-for-value from
+      `docs/benchmarks.md` with the date and CPU model (R5.12 criterion); (13)
+      limitations — a 1B model that often returns wrong answers, CPU-only, Linux-only,
+      weights not bundled (downloaded on install), usable only with the patched
+      compiler, the wide-terminal note (R5.13 criterion); (14) the MIT project
+      license, the GPL-3.0 compiler patch, and the Meta Llama 3.2 Community License
+      for the weights (R5.14 criterion). Every repository-relative link must resolve
+      and every tok/s number must appear verbatim in `docs/benchmarks.md`, which the
+      gate enforces.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 7.4, 7.5_
     - _Design: "Components and Interfaces -> README structure"; "Components and Interfaces -> `tools.check_docs`"_
     - Gate: `make check-docs` -> last line `check-docs: ok`, exit 0

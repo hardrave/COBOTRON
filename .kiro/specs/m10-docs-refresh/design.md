@@ -130,19 +130,24 @@ I/O:
 
 ### README structure
 
-The rewritten `README.md` is a short document — under about 200 lines — whose detail lives in `docs/` and the spec, not in the README itself. Rather than repeat the toolchain, testing, or benchmark detail, the README links out to `docs/benchmarks.md`, `docs/toolchain.md`, `docs/testing.md`, and the other `docs/` pages (and the `.kiro/` artefacts), so it stays a two-minute overview. Its sections appear in this exact order:
+The rewritten `README.md` is the project's showcase document — up to about 250 lines — written for a reader who gives the project two minutes. It leads with what the thing is and proof it works, then explains how it was built with Kiro (the largest section), how it works, and the honest limits. Detail still lives in `docs/` and the spec; the README links out to `docs/benchmarks.md`, `docs/toolchain.md`, `docs/testing.md`, the `cobol/` and `toolchain/` files it names, and the `.kiro/` artefacts, so each claim has a file behind it. Every number followed by `tok/s` appears verbatim in `docs/benchmarks.md` (the `check-docs` guard enforces it) and every repository-relative link resolves. Its sections appear in this exact order:
 
-1. **What it is** — one sentence: COBOTRON is a local inference runtime for Llama 3.2 1B Instruct written in GnuCOBOL (R5.1).
-2. **Demo video placeholder** — the single Video_Placeholder marker, no live URL (R5.2).
-3. **Results table** — the Results_Table copied value-for-value from `docs/benchmarks.md`, with a link to that doc for the full report (R5.3).
-4. **Quick start** — prerequisites then the existing M9 commands (`./install.sh`, its make targets, `scripts/cobotron-tui.sh`), introducing no new make target; links to `docs/toolchain.md` for the slow one-time detail (R5.4).
-5. **How it works** — the ordered stages from input prompt to streamed output tokens (R5.5).
-6. **The no-C rule** — the only C called is OpenBLAS and glibc, from `cobol/blas.cob` and `cobol/platform.cob` (R5.6).
-7. **Why `-fnative-float` exists** — the per-operation decimal-math cost it replaces, citing the number in `docs/benchmarks.md` (R5.7).
-8. **Testing** — `make test` as the suite entry point, linking `docs/testing.md` (R5.8).
-9. **How I used Kiro** — the Kiro_Usage_Section linking real `.kiro/` artefacts (R5.9).
-10. **Limitations** — the honest limits, including the wide-terminal note (R5.10).
-11. **License** — MIT for the project, GPL for the M7b compiler patch (R5.11).
+1. **Title + subtitle** — the title, the one-line subtitle "An LLM inference engine. Written in COBOL.", and the invisible Video_Placeholder marker `<!-- DEMO_VIDEO_URL -->` directly under the title; no visible demo section anywhere (R5.2).
+2. **Overview** — at most three sentences (Llama 3.2 1B Instruct, 16 layers, GnuCOBOL; no C in the runtime; token-for-token parity with transformers on the Acceptance_Prompt), then one headline-performance sentence linking the README's own Performance section (R5.1, R5.3).
+3. **Transcript** — a real plain-mode terminal transcript in a fenced code block, verbatim (R5.4 criterion).
+4. **By the numbers** — only facts counted from the repository, each with the command that produces it: lines of COBOL + `.cob` count, the thirteen distinct foreign calls, spec/steering/hook counts, test-file counts (R5.5 criterion).
+5. **Why** — the verbatim "why COBOL" paragraph.
+6. **Built with Kiro** — the largest section: a milestones table (M1–M10, plain-words description, a resolving link under `.kiro/specs/`, the roadmap gate), a per-file steering line with a link to `.kiro/steering/`, a hooks table (the three `.kiro/hooks/*.json`, when each fires and what it does), and two file-grounded stories (the numpy oracle `tools/oracle.py`; the `-fnative-float` patch `toolchain/native-float.patch` proven by the `test-native-*` targets) (R5.6 criterion).
+7. **How it works** — the ordered stages from input prompt to streamed output tokens with a small ASCII diagram, mapped to real `cobol/` files (R5.7 criterion).
+8. **The no-C rule** — the only C called is OpenBLAS and glibc, from `cobol/blas.cob` and `cobol/platform.cob`, enforced by `tests/python/test_ffi_audit.py`; the only C in the repository is the `toolchain/` compiler patch, a build tool (R5.8 criterion).
+9. **The compiler flag** — why `-fnative-float` exists, linking `toolchain/native-float.README.md` and `docs/benchmarks.md` (R5.9 criterion).
+10. **Correctness and testing** — token-for-token parity, the numpy-oracle per-stage comparison, results under both compilers, `make test` as the entry point, linking `docs/testing.md` (R5.10 criterion).
+11. **Quick start** — prerequisites (Linux; disk for the weights; a Hugging Face token is **optional**, the ungated mirror is the default) then the existing M9 commands (`./install.sh`, its make targets, `scripts/cobotron-tui.sh`, the `--prompt`/`--no-tui` one-shot, Ctrl-C to quit), introducing no new make target; links `docs/toolchain.md` for the slow one-time detail (R5.11 criterion).
+12. **Performance** — the short-prompt and long-prompt Results_Tables copied value-for-value from `docs/benchmarks.md`, the date and CPU model, with a link to the full report (R5.12 criterion).
+13. **Limitations** — the honest limits, including the weights-not-bundled note and the wide-terminal note (R5.13 criterion).
+14. **License** — MIT for the project, GPL-3.0 for the `-fnative-float` compiler patch, and Meta's Llama 3.2 Community License for the weights (R5.14 criterion).
+
+**How the downloader chooses its source.** `checkpoint-lock.json` always lists the ungated mirror `unsloth/Llama-3.2-1B-Instruct`; the gated primary `meta-llama/Llama-3.2-1B-Instruct` entry exists only if the lock was created with a token. In `tools/download.py`, a `Download` plan with no token skips the primary ("no HF token", `REASON_NO_TOKEN`) and fetches from the mirror; with a token it tries `meta-llama` first and falls back to the mirror on any `SourceError`. So the README states the token as optional (mirror default), not required.
 
 ### Makefile targets
 
